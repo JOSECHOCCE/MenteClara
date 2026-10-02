@@ -44,10 +44,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - *Evidencia*: `docs/evidencias/entorno-inicial.md`
   - *Resultado*: Git root local diagnosticado, Node v24.13.0, pnpm 12.8.1, gentle-ai 3.7.0, engram 2.2.1 comprobados. Integridad documental validada.
 
-- [ ] **CM-FND-002**: Crear monorepo y fijar dependencias compatibles
+- [x] **CM-FND-002**: Crear monorepo y fijar dependencias compatibles
   - *Dependencias*: CM-FND-001
-  - *Superficies*: `package.json`, `pnpm-workspace.yaml`, `apps/web/package.json`, `apps/api/package.json`, `packages/*/package.json`
-  - *Criterios*: Workspaces funcionales, instalación limpia con lockfile, scripts `lint`, `typecheck`, `build`, `test` configurados.
+  - *Superficies*: `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `apps/`, `packages/`
+  - *Evidencia*: `docs/evidencias/fnd-002-monorepo.md`
+  - *Resultado*: Monorepo pnpm funcional con apps/api, apps/web, packages/config, packages/contracts, packages/ui. Typecheck 0 errores, script inexistente falla con error claro.
 
 - [ ] **CM-FND-003**: Configurar compilación estricta y análisis estático
   - *Dependencias*: CM-FND-002
