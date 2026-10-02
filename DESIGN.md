@@ -1,11 +1,11 @@
 # Sistema de Diseño Visual — CampusMente
 
-| Documento | DESIGN.md |
-|---|---|
-| **Proyecto** | CampusMente (UNSCH) |
-| **Enfoque** | Prototipos Stitch + Componentes Tailwind CSS en Next.js |
-| **Normativa de Accesibilidad** | WCAG 2.1 Nivel AA |
-| **Estado** | Base Fundacional F0 |
+| Documento                      | DESIGN.md                                               |
+| ------------------------------ | ------------------------------------------------------- |
+| **Proyecto**                   | CampusMente (UNSCH)                                     |
+| **Enfoque**                    | Prototipos Stitch + Componentes Tailwind CSS en Next.js |
+| **Normativa de Accesibilidad** | WCAG 2.1 Nivel AA                                       |
+| **Estado**                     | Base Fundacional F0                                     |
 
 ---
 
@@ -23,6 +23,7 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 ## 2. Tokens de Color
 
 ### Primario — Teal Tranquilo (Identidad y navegación)
+
 - `campus-teal-50`: `#f0fdfa` (Fondos sutiles, banners)
 - `campus-teal-100`: `#ccfbf1` (Insignias suaves)
 - `campus-teal-500`: `#14b8a6` (Interacciones y bordes activos)
@@ -31,6 +32,7 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 - `campus-teal-900`: `#134e4a` (Texto sobre fondos claros)
 
 ### Neutrales — Pizarra y Superficies
+
 - `campus-slate-50`: `#f8fafc` (Fondo de página principal)
 - `campus-slate-100`: `#f1f5f9` (Tarjetas y contenedores)
 - `campus-slate-200`: `#e2e8f0` (Bordes sutiles)
@@ -39,6 +41,7 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 - `campus-slate-900`: `#0f172a` (Encabezados y texto principal)
 
 ### Crítico / Crisis — Carmesí / Rose (Protocolo de Crisis Exclusivo)
+
 - `campus-crisis-50`: `#fff1f2` (Fondo de banner de crisis)
 - `campus-crisis-100`: `#ffe4e6` (Borde de advertencia prioritaria)
 - `campus-crisis-600`: `#e11d48` (Botón de ayuda inmediata y llamadas de emergencia)
@@ -46,6 +49,7 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 - `campus-crisis-900`: `#881337` (Texto destacado de alerta prioritaria)
 
 ### Advertencia / Orientativo Moderado — Ámbar Cálido
+
 - `campus-amber-50`: `#fffbeb` (Fondo informativo)
 - `campus-amber-500`: `#f59e0b` (Indicador moderado)
 - `campus-amber-700`: `#b45309` (Texto de recomendación)
@@ -66,19 +70,20 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 
 ## 4. Componentes Base y Accesibilidad (WCAG 2.1 AA)
 
-| Componente | Rol semántico | Comportamiento accesible |
-|---|---|---|
-| **Button** | `<button>` | Foco visible (`ring-2 ring-offset-2 ring-teal-500`), estado `aria-busy` durante carga, deshabilitado explícito. |
-| **Input** | `<input>` | Etiqueta `<label htmlFor="id">` siempre presente, `aria-invalid` ante error, error enlazado por `aria-describedby`. |
-| **Alert** | `role="alert"` o `role="status"` | Las alertas de crisis usan `role="alert"` (asertivo) para lectores de pantalla; las informativas usan `role="status"`. |
-| **Modal / Dialog** | `role="dialog"` | Foco atrapado, escape para cerrar, `aria-modal="true"`, encabezado enlazado con `aria-labelledby`. |
-| **Card** | `<article>` o `<section>` | Contenedor con borde accesible (contraste mínimo 3:1 frente al fondo). |
+| Componente         | Rol semántico                    | Comportamiento accesible                                                                                               |
+| ------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Button**         | `<button>`                       | Foco visible (`ring-2 ring-offset-2 ring-teal-500`), estado `aria-busy` durante carga, deshabilitado explícito.        |
+| **Input**          | `<input>`                        | Etiqueta `<label htmlFor="id">` siempre presente, `aria-invalid` ante error, error enlazado por `aria-describedby`.    |
+| **Alert**          | `role="alert"` o `role="status"` | Las alertas de crisis usan `role="alert"` (asertivo) para lectores de pantalla; las informativas usan `role="status"`. |
+| **Modal / Dialog** | `role="dialog"`                  | Foco atrapado, escape para cerrar, `aria-modal="true"`, encabezado enlazado con `aria-labelledby`.                     |
+| **Card**           | `<article>` o `<section>`        | Contenedor con borde accesible (contraste mínimo 3:1 frente al fondo).                                                 |
 
 ---
 
 ## 5. Referencia a Prototipos Stitch
 
 Los flujos han sido concebidos y traducidos a componentes revisados según los siguientes prototipos de referencia:
+
 1. `STITCH-PRT-01`: Pantalla de inicio institucional y bienvenida sin login previo (orientación sobre el servicio).
 2. `STITCH-PRT-02`: Flujo de consentimiento informado previo al cuestionario.
 3. `STITCH-PRT-03`: Formulario estructurado PHQ-9 / GAD-7 con opciones de escala Likert accesibles por teclado.

@@ -10,7 +10,9 @@
   "packageManager": "pnpm@12.8.1",
   "scripts": {
     "build": "pnpm --recursive run build",
-    "lint": "pnpm --recursive run lint",
+    "lint": "eslint . && node scripts/check-boundaries.mjs",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
     "typecheck": "pnpm --recursive run typecheck",
     "test": "pnpm --recursive run test",
     "test:unit": "pnpm --recursive run test:unit",
@@ -21,6 +23,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.13.0",
+    "@typescript-eslint/eslint-plugin": "^8.71.0",
+    "@typescript-eslint/parser": "^8.71.0",
+    "eslint": "^10.11.0",
     "prettier": "^3.4.2",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.3"

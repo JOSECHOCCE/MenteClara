@@ -13,6 +13,7 @@
 CampusMente es una plataforma web para detección temprana y orientación psicológica universitaria (UNSCH), orientada a complementar y preparar la atención presencial sin diagnosticar, sin agendar citas y sin sustituir la evaluación clínica.
 
 El objetivo del bloque F0 es establecer las fundaciones del sistema de forma reproducible y verificable:
+
 - Repositorio Git limpio e inicializado en la raíz del proyecto.
 - Arquitectura monorepo con `pnpm` workspaces (`apps/web`, `apps/api`, `packages/contracts`, `packages/ui`, `packages/config`).
 - TypeScript estricto, ESLint, Prettier y aislamiento de capas arquitectónicas (dominio aislado de infraestructura/Nest/Prisma).
@@ -40,65 +41,66 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
 ## 3. Plan de Tareas y Estado
 
 - [x] **CM-FND-001**: Reconocer repositorio y registrar entorno Gentle Shell
-  - *Dependencias*: Ninguna
-  - *Evidencia*: `docs/evidencias/entorno-inicial.md`
-  - *Resultado*: Git root local diagnosticado, Node v24.13.0, pnpm 12.8.1, gentle-ai 3.7.0, engram 2.2.1 comprobados. Integridad documental validada.
+  - _Dependencias_: Ninguna
+  - _Evidencia_: `docs/evidencias/entorno-inicial.md`
+  - _Resultado_: Git root local diagnosticado, Node v24.13.0, pnpm 12.8.1, gentle-ai 3.7.0, engram 2.2.1 comprobados. Integridad documental validada.
 
 - [x] **CM-FND-002**: Crear monorepo y fijar dependencias compatibles
-  - *Dependencias*: CM-FND-001
-  - *Superficies*: `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `apps/`, `packages/`
-  - *Evidencia*: `docs/evidencias/fnd-002-monorepo.md`
-  - *Resultado*: Monorepo pnpm funcional con apps/api, apps/web, packages/config, packages/contracts, packages/ui. Typecheck 0 errores, script inexistente falla con error claro.
+  - _Dependencias_: CM-FND-001
+  - _Superficies_: `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `apps/`, `packages/`
+  - _Evidencia_: `docs/evidencias/fnd-002-monorepo.md`
+  - _Resultado_: Monorepo pnpm funcional con apps/api, apps/web, packages/config, packages/contracts, packages/ui. Typecheck 0 errores, script inexistente falla con error claro.
 
-- [ ] **CM-FND-003**: Configurar compilación estricta y análisis estático
-  - *Dependencias*: CM-FND-002
-  - *Superficies*: `tsconfig.base.json`, `packages/config/`, `.eslintrc.js` / `eslint.config.mjs`, scripts en paquetes
-  - *Criterios*: TypeScript en modo estricto en todos los workspaces; reglas de límites arquitectónicos verificables (import de infraestructura en dominio falla).
+- [x] **CM-FND-003**: Configurar compilación estricta y análisis estático
+  - _Dependencias_: CM-FND-002
+  - _Superficies_: `tsconfig.base.json`, `eslint.config.mjs`, `scripts/check-boundaries.mjs`, `.prettierignore`, `package.json`
+  - _Evidencia_: `docs/evidencias/fnd-003-static-analysis.md`
+  - _Resultado_: TypeScript estricto, ESLint y verificador de límites arquitectónicos. Import prohibido en contratos detectado y falló con código 1; configuración válida pasó lint y typecheck con código 0.
 
 - [ ] **CM-FND-004**: Levantar PostgreSQL y pgvector en Docker
-  - *Dependencias*: CM-FND-002
-  - *Superficies*: `docker-compose.yml`, `docker/`
-  - *Criterios*: Definición de servicio PostgreSQL con pgvector, healthcheck y documentación de puertos y volúmenes de demo.
+  - _Dependencias_: CM-FND-002
+  - _Superficies_: `docker-compose.yml`, `docker/`
+  - _Criterios_: Definición de servicio PostgreSQL con pgvector, healthcheck y documentación de puertos y volúmenes de demo.
 
 - [ ] **CM-FND-005**: Preparar Prisma y migraciones reproducibles
-  - *Dependencias*: CM-FND-004
-  - *Superficies*: `prisma/schema.prisma`, `packages/contracts/`, migraciones iniciales
-  - *Criterios*: Modelado de tabla de infraestructura / auditoría inicial, generación de cliente Prisma tipado, migración reproducible.
+  - _Dependencias_: CM-FND-004
+  - _Superficies_: `prisma/schema.prisma`, `packages/contracts/`, migraciones iniciales
+  - _Criterios_: Modelado de tabla de infraestructura / auditoría inicial, generación de cliente Prisma tipado, migración reproducible.
 
 - [ ] **CM-FND-006**: Separar configuración pública y secreta
-  - *Dependencias*: CM-FND-002
-  - *Superficies*: `.gitignore`, `.env.example`, `packages/config/src/env.ts`
-  - *Criterios*: Validación tipada con Zod; omisión de variable requerida genera fallo redactado sin filtrar secretos; `.env` excluido en `.gitignore`.
+  - _Dependencias_: CM-FND-002
+  - _Superficies_: `.gitignore`, `.env.example`, `packages/config/src/env.ts`
+  - _Criterios_: Validación tipada con Zod; omisión de variable requerida genera fallo redactado sin filtrar secretos; `.env` excluido en `.gitignore`.
 
 - [ ] **CM-FND-007**: Configurar pruebas unitarias y API con DB temporal
-  - *Dependencias*: CM-FND-003, CM-FND-005
-  - *Superficies*: `vitest.config.ts` o `jest.config.ts`, `tests/`
-  - *Criterios*: Pruebas unitarias ejecutables en memoria y prueba de API/persistencia con guard de DATABASE_URL para evitar sobreescritura accidental.
+  - _Dependencias_: CM-FND-003, CM-FND-005
+  - _Superficies_: `vitest.config.ts` o `jest.config.ts`, `tests/`
+  - _Criterios_: Pruebas unitarias ejecutables en memoria y prueba de API/persistencia con guard de DATABASE_URL para evitar sobreescritura accidental.
 
 - [ ] **CM-FND-008**: Configurar Playwright y pruebas de navegador
-  - *Dependencias*: CM-FND-002, CM-FND-007
-  - *Superficies*: `playwright.config.ts`, `tests/e2e/`
-  - *Criterios*: Configuración de servidor local, captura de evidencias sin PII, smoke test inicial.
+  - _Dependencias_: CM-FND-002, CM-FND-007
+  - _Superficies_: `playwright.config.ts`, `tests/e2e/`
+  - _Criterios_: Configuración de servidor local, captura de evidencias sin PII, smoke test inicial.
 
 - [ ] **CM-FND-009**: Exponer salud y disponibilidad del backend
-  - *Dependencias*: CM-FND-004, CM-FND-006
-  - *Superficies*: `apps/api/src/health/`
-  - *Criterios*: `/health/live` responde OK sin depender de DB; `/health/ready` comprueba conexión a DB sin revelar secretos; códigos 200 y 503 probados.
+  - _Dependencias_: CM-FND-004, CM-FND-006
+  - _Superficies_: `apps/api/src/health/`
+  - _Criterios_: `/health/live` responde OK sin depender de DB; `/health/ready` comprueba conexión a DB sin revelar secretos; códigos 200 y 503 probados.
 
 - [ ] **CM-FND-010**: Crear pipeline CI completo
-  - *Dependencias*: CM-FND-007, CM-FND-008, CM-FND-009
-  - *Superficies*: `.github/workflows/ci.yml`
-  - *Criterios*: Workflow estructurado con lint, typecheck, test:unit, test:api, build y secret scan explícito.
+  - _Dependencias_: CM-FND-007, CM-FND-008, CM-FND-009
+  - _Superficies_: `.github/workflows/ci.yml`
+  - _Criterios_: Workflow estructurado con lint, typecheck, test:unit, test:api, build y secret scan explícito.
 
 - [ ] **CM-FND-011**: Implementar base visual y prototipos Stitch
-  - *Dependencias*: CM-FND-002
-  - *Superficies*: `DESIGN.md`, `packages/ui/`, `apps/web/`
-  - *Criterios*: Sistema de diseño documentado con tokens accesibles (WCAG AA), componentes con etiquetas y foco visibles, diseño responsive móvil y desktop.
+  - _Dependencias_: CM-FND-002
+  - _Superficies_: `DESIGN.md`, `packages/ui/`, `apps/web/`
+  - _Criterios_: Sistema de diseño documentado con tokens accesibles (WCAG AA), componentes con etiquetas y foco visibles, diseño responsive móvil y desktop.
 
 - [ ] **CM-FND-012**: Crear infraestructura de seeds sintéticos y reset acotado
-  - *Dependencias*: CM-FND-005, CM-FND-006
-  - *Superficies*: `scripts/seed.ts`, `packages/contracts/`
-  - *Criterios*: Script idempotente que rechaza ejecución en bases que no sean de demo/test; seeds estructurados para soportar expansión por bloques.
+  - _Dependencias_: CM-FND-005, CM-FND-006
+  - _Superficies_: `scripts/seed.ts`, `packages/contracts/`
+  - _Criterios_: Script idempotente que rechaza ejecución en bases que no sean de demo/test; seeds estructurados para soportar expansión por bloques.
 
 ---
 
