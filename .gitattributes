@@ -1,0 +1,3 @@
+# Preservar saltos de línea LF exactos para fuentes originales y hashes de manifest
+fuentes/merged-original.md text eol=lf
+herramientas/*.json text eol=lf
