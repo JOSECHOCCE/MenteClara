@@ -1,0 +1,305 @@
+[
+  {
+    "id": "CU-EST-01",
+    "title": "Registrarse",
+    "tasks": [
+      "CM-IDN-002",
+      "CM-IDN-004"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-02",
+    "title": "Iniciar sesión",
+    "tasks": [
+      "CM-IDN-003",
+      "CM-IDN-004"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-03",
+    "title": "Aceptar consentimiento",
+    "tasks": [
+      "CM-IDN-009",
+      "CM-IDN-010"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-04",
+    "title": "Recuperar contraseña",
+    "tasks": [
+      "CM-IDN-007",
+      "CM-IDN-008"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-05",
+    "title": "Completar evaluación",
+    "tasks": [
+      "CM-EVA-004",
+      "CM-EVA-005",
+      "CM-EVA-006",
+      "CM-EVA-007"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-06",
+    "title": "Consultar resultado orientativo",
+    "tasks": [
+      "CM-EVA-007",
+      "CM-EVA-008"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-07",
+    "title": "Acceder a protocolo de crisis",
+    "tasks": [
+      "CM-CRI-002",
+      "CM-CRI-003",
+      "CM-CRI-004"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-08",
+    "title": "Consultar recursos",
+    "tasks": [
+      "CM-CNT-006",
+      "CM-CNT-007"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-09",
+    "title": "Usar simulador de primera visita",
+    "tasks": [
+      "CM-SIM-001",
+      "CM-SIM-002",
+      "CM-SIM-003"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-10",
+    "title": "Crear checklist de visita",
+    "tasks": [
+      "CM-CHK-001",
+      "CM-CHK-002"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-11",
+    "title": "Usar copiloto de orientación",
+    "tasks": [
+      "CM-LLM-007",
+      "CM-LLM-008"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-12",
+    "title": "Crear ficha de preparación",
+    "tasks": [
+      "CM-FIC-001",
+      "CM-FIC-002",
+      "CM-LLM-009"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-13",
+    "title": "Generar pase QR",
+    "tasks": [
+      "CM-QRP-001",
+      "CM-QRP-004",
+      "CM-QRP-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-14",
+    "title": "Revocar pase QR",
+    "tasks": [
+      "CM-QRP-007"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-15",
+    "title": "Consultar pases y estado",
+    "tasks": [
+      "CM-QRP-008",
+      "CM-QRP-009",
+      "CM-QRP-010"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-EST-16",
+    "title": "Gestionar consentimiento/cuenta",
+    "tasks": [
+      "CM-IDN-011",
+      "CM-IDN-012",
+      "CM-IDN-013"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-PSY-01",
+    "title": "Iniciar sesión profesional",
+    "tasks": [
+      "CM-PSY-001"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-PSY-02",
+    "title": "Consultar pase QR",
+    "tasks": [
+      "CM-PSY-002",
+      "CM-PSY-003"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-PSY-03",
+    "title": "Revisar resumen autorizado",
+    "tasks": [
+      "CM-PSY-003",
+      "CM-PSY-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-PSY-04",
+    "title": "Marcar pase como consultado/atendido",
+    "tasks": [
+      "CM-PSY-004",
+      "CM-PSY-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-PSY-05",
+    "title": "Consultar recursos aprobados",
+    "tasks": [
+      "CM-CNT-006",
+      "CM-CNT-007"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-REV-01",
+    "title": "Crear/editar recurso",
+    "tasks": [
+      "CM-CNT-001",
+      "CM-CNT-002",
+      "CM-CNT-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-REV-02",
+    "title": "Revisar y aprobar contenido",
+    "tasks": [
+      "CM-CNT-003",
+      "CM-CNT-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-REV-03",
+    "title": "Publicar/archivar contenido",
+    "tasks": [
+      "CM-CNT-004",
+      "CM-CNT-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-REV-04",
+    "title": "Gestionar protocolo de crisis",
+    "tasks": [
+      "CM-CRI-001",
+      "CM-CRI-006"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-REV-05",
+    "title": "Proponer/aprobar reglas orientativas",
+    "tasks": [
+      "CM-RUL-001",
+      "CM-RUL-006"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-REV-06",
+    "title": "Consultar trazabilidad de contenido",
+    "tasks": [
+      "CM-RUL-005",
+      "CM-CNT-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-ADM-01",
+    "title": "Gestionar cuentas y roles",
+    "tasks": [
+      "CM-IDN-005",
+      "CM-ADM-009"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-ADM-02",
+    "title": "Consultar métricas agregadas",
+    "tasks": [
+      "CM-ADM-003",
+      "CM-ADM-004",
+      "CM-ADM-005"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-ADM-03",
+    "title": "Consultar auditoría",
+    "tasks": [
+      "CM-ADM-007"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-ADM-04",
+    "title": "Configurar parámetros operativos",
+    "tasks": [
+      "CM-ADM-008",
+      "CM-ADM-009"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-ADM-05",
+    "title": "Gestionar incidentes técnicos",
+    "tasks": [
+      "CM-ADM-010"
+    ],
+    "status": "PLANIFICADO"
+  },
+  {
+    "id": "CU-ADM-06",
+    "title": "Exportar métricas agregadas",
+    "tasks": [
+      "CM-ADM-005",
+      "CM-ADM-006"
+    ],
+    "status": "PLANIFICADO"
+  }
+]

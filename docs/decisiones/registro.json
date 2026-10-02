@@ -1,0 +1,125 @@
+[
+  {
+    "id": "CRED-GEMINI",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-LLM-011"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "DEC-P01",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-ADM-008",
+      "CM-ADM-009"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "DEC-P02",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-CRI-002",
+      "CM-EVA-002"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "DEC-P03",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-IDN-011"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "DEC-P04",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-LLM-002",
+      "CM-LLM-011"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "DESTINO-AUTORIZADO",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-OPS-006"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "PARTICIPANTES",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-ADM-011"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "VALIDACION-CLINICA",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-VAL-001"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "VALIDACION-DATOS",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-VAL-003"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  },
+  {
+    "id": "VALIDACION-INSTITUCIONAL",
+    "status": "PENDIENTE",
+    "applies_to": [
+      "CM-VAL-002"
+    ],
+    "decision": null,
+    "responsible": null,
+    "date": null,
+    "evidence": [],
+    "note": "Registrar decisión o condición observada; ningún consentimiento/aprobación se presume en este paquete."
+  }
+]

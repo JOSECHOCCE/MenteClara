@@ -1,0 +1,187 @@
+{
+  "source_sha256": "fda7cfcb824c6a8c88610e4cbafe4a0e1ee12c09a74a95edbe157cab97a7bb38",
+  "source_library_file_id": "libfile_786421366a208191a06889830fcc9419",
+  "source_size_bytes": 760945,
+  "original_documents": [
+    {
+      "file": "01-vision-y-definicion-campusmente.md",
+      "start": 4507,
+      "end": 5170,
+      "size": 34572,
+      "title": "## Sistema inteligente de detección temprana y orientación psicológica universitaria"
+    },
+    {
+      "file": "02-requisitos-funcionales-campusmente.md",
+      "start": 5171,
+      "end": 6377,
+      "size": 57748,
+      "title": "## Requisitos funcionales del sistema"
+    },
+    {
+      "file": "03-requisitos-no-funcionales-campusmente.md",
+      "start": 6378,
+      "end": 7434,
+      "size": 52287,
+      "title": "## Requisitos no funcionales del sistema"
+    },
+    {
+      "file": "04-actores-y-casos-de-uso-campusmente.md",
+      "start": 7435,
+      "end": 8348,
+      "size": 43944,
+      "title": "## Actores y casos de uso del sistema"
+    },
+    {
+      "file": "05-historias-de-usuario-campusmente.md",
+      "start": 8349,
+      "end": 10342,
+      "size": 70387,
+      "title": "## Historias de usuario y backlog inicial"
+    },
+    {
+      "file": "06-arquitectura-software-campusmente.md",
+      "start": 10343,
+      "end": 11328,
+      "size": 43027,
+      "title": "## Arquitectura de software"
+    },
+    {
+      "file": "07-vistas-c4-campusmente.md",
+      "start": 11329,
+      "end": 11998,
+      "size": 27861,
+      "title": "## Vistas C4 de arquitectura"
+    },
+    {
+      "file": "08-adr-campusmente.md",
+      "start": 11999,
+      "end": 12946,
+      "size": 40032,
+      "title": "## Architecture Decision Records (ADR)"
+    },
+    {
+      "file": "09-modelo-datos-campusmente.md",
+      "start": 370,
+      "end": 1394,
+      "size": 49510,
+      "title": "## Modelo de datos y diseño de persistencia"
+    },
+    {
+      "file": "10-api-especificacion-campusmente.md",
+      "start": 1395,
+      "end": 3068,
+      "size": 46082,
+      "title": "## Especificación de API REST"
+    },
+    {
+      "file": "11-arquitectura-llm-rag-campusmente.md",
+      "start": 3069,
+      "end": 3839,
+      "size": 32631,
+      "title": "## Arquitectura del copiloto LLM y RAG"
+    },
+    {
+      "file": "12-seguridad-y-privacidad-campusmente.md",
+      "start": 12947,
+      "end": 13591,
+      "size": 32604,
+      "title": "## Seguridad, privacidad y gestión de riesgos"
+    },
+    {
+      "file": "13-plan-de-pruebas-campusmente.md",
+      "start": 13592,
+      "end": 14151,
+      "size": 29898,
+      "title": "## Plan de pruebas y aseguramiento de calidad"
+    },
+    {
+      "file": "14-pruebas-llm-red-team-campusmente.md",
+      "start": 14152,
+      "end": 14701,
+      "size": 28278,
+      "title": "## Banco de pruebas y red-team del copiloto LLM/RAG"
+    },
+    {
+      "file": "15-plan-implementacion-campusmente.md",
+      "start": 14702,
+      "end": 15521,
+      "size": 28824,
+      "title": "## Plan de implementación y roadmap de desarrollo"
+    },
+    {
+      "file": "16-despliegue-operacion-campusmente.md",
+      "start": 15522,
+      "end": 16262,
+      "size": 25310,
+      "title": "## Despliegue, operación y demostración técnica"
+    },
+    {
+      "file": "17-manual-estudiante-campusmente.md",
+      "start": 16263,
+      "end": 16953,
+      "size": 25135,
+      "title": "## Manual de usuario para estudiantes"
+    },
+    {
+      "file": "18-manual-profesional-admin-campusmente.md",
+      "start": 3840,
+      "end": 4506,
+      "size": 25643,
+      "title": "## Manual de psicólogo, revisor clínico y administrador"
+    },
+    {
+      "file": "19-manual-demostracion-campusmente.md",
+      "start": 16954,
+      "end": 17589,
+      "size": 25693,
+      "title": "## Manual de demostración y guion de exposición"
+    },
+    {
+      "file": "20-matriz-trazabilidad-campusmente.md",
+      "start": 1,
+      "end": 369,
+      "size": 24630,
+      "title": "## Matriz de trazabilidad integral"
+    }
+  ],
+  "names_in_package": {
+    "01": "01-vision-y-definicion-campusmente.md",
+    "02": "02-requisitos-funcionales-campusmente.md",
+    "03": "03-requisitos-no-funcionales-campusmente.md",
+    "04": "04-actores-y-casos-de-uso-campusmente.md",
+    "05": "05-historias-de-usuario-campusmente.md",
+    "06": "06-arquitectura-software-campusmente.md",
+    "07": "07-vistas-c4-campusmente.md",
+    "08": "08-adr-campusmente.md",
+    "09": "09-modelo-datos-campusmente.md",
+    "10": "10-api-especificacion-campusmente.md",
+    "11": "11-arquitectura-llm-rag-campusmente.md",
+    "12": "12-seguridad-y-privacidad-campusmente.md",
+    "13": "13-plan-de-pruebas-campusmente.md",
+    "14": "14-casos-de-prueba-llm-campusmente.md",
+    "16": "16-despliegue-y-operacion-campusmente.md",
+    "17": "17-manual-de-usuario-campusmente.md",
+    "18": "18-manual-administrador-y-profesional-campusmente.md",
+    "19": "19-manual-demostracion-campusmente.md"
+  },
+  "package_version": "1.3",
+  "retired_operational_documents": {
+    "15": {
+      "previous_name": "15-plan-de-implementacion-campusmente.md",
+      "historical_source": "fuentes/merged-original.md",
+      "replaced_by": [
+        "docs/23-backlog-maestro.md",
+        "docs/backlog/tasks/",
+        "docs/planes/"
+      ]
+    },
+    "20": {
+      "previous_name": "20-matriz-trazabilidad-campusmente.md",
+      "historical_source": "fuentes/merged-original.md",
+      "replaced_by": [
+        "docs/24-matriz-cobertura.md",
+        "docs/backlog/"
+      ]
+    }
+  }
+}
