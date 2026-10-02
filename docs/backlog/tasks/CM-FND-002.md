@@ -1,6 +1,6 @@
 # CM-FND-002 — Crear monorepo y fijar dependencias compatibles
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [docs/evidencias/fnd-002-monorepo.md](../../evidencias/fnd-002-monorepo.md).
 
 ## Preparación
 

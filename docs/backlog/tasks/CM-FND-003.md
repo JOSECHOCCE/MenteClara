@@ -1,6 +1,6 @@
 # CM-FND-003 — Configurar compilación estricta y análisis estático
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [docs/evidencias/fnd-003-static-analysis.md](../../evidencias/fnd-003-static-analysis.md).
 
 ## Preparación
 
