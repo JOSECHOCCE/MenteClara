@@ -192,8 +192,10 @@
         "playwright.config.ts",
         "package.json"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-008-playwright-smoke.md"
+      ],
       "decision_gates": []
     },
     {

@@ -81,10 +81,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-007-testing-database.md`
   - _Resultado_: Guardia de seguridad `assertTestDatabase()` bloquea ejecuciones contra DBs no de prueba (`DatabaseSafetyError`). Pruebas unitarias puras en memoria para `HealthService` y pruebas de API con Supertest y persistencia real en `campusmente_test`. Total de 17 pruebas nuevas todas pasando (0 fallos).
 
-- [ ] **CM-FND-008**: Configurar Playwright y pruebas de navegador
+- [x] **CM-FND-008**: Configurar Playwright y pruebas de navegador
   - _Dependencias_: CM-FND-002, CM-FND-007
-  - _Superficies_: `playwright.config.ts`, `tests/e2e/`
-  - _Criterios_: Configuración de servidor local, captura de evidencias sin PII, smoke test inicial.
+  - _Superficies_: `playwright.config.ts`, `tests/e2e/smoke.spec.ts`, `apps/web/src/app/icon.tsx`, `apps/web/src/app/layout.tsx`, `package.json`
+  - _Evidencia_: `docs/evidencias/fnd-008-playwright-smoke.md`
+  - _Resultado_: Configuración de Playwright con servidor Next.js automatizado y captura de evidencia sin PII. Smoke tests pasando en navegador Microsoft Edge (Chromium engine) en Windows y configurados para matriz multi-navegador en CI. Verificación de encabezados accesibles, alerta ética de límites clínicos y prueba negativa de caída de servidor.
 
 - [ ] **CM-FND-009**: Exponer salud y disponibilidad del backend
   - _Dependencias_: CM-FND-004, CM-FND-006

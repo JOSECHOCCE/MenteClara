@@ -1,6 +1,6 @@
 # CM-FND-008 — Configurar Playwright y pruebas de navegador
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [fnd-008-playwright-smoke.md](../../evidencias/fnd-008-playwright-smoke.md).
 
 ## Preparación
 
