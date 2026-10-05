@@ -20,6 +20,8 @@
     "test:e2e": "playwright test",
     "db:generate": "pnpm --filter @campusmente/api run db:generate",
     "db:migrate": "pnpm --filter @campusmente/api run db:migrate",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:seed:reset": "tsx scripts/seed.ts --reset",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "audit:deps": "node scripts/audit-dependencies.mjs",
     "dev": "pnpm --parallel run dev",
@@ -33,6 +35,7 @@
     "eslint": "^10.11.0",
     "prettier": "^3.4.2",
     "rimraf": "^6.0.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   }
 }

@@ -124,3 +124,63 @@ export interface PaginatedResponse<T> {
   nextCursor?: string;
   total?: number;
 }
+
+// ------------------------------------------------------------------------------
+// Contratos de Seeds y Datos Sintéticos (CM-FND-012 / RNF-PRI-08)
+// ------------------------------------------------------------------------------
+
+/**
+ * Marcador explícito obligatorio para todo dato sintético generado en semillas (ADR-003, RNF-PRI-08).
+ * Permite distinguir datos ficticios de demostración de cualquier información operativa.
+ */
+export const SYNTHETIC_SEED_TAG = "DEMO_SYNTHETIC_UNSCH_2026";
+
+/**
+ * Identificadores de módulos de seed organizados por bloques arquitectónicos
+ */
+export enum SeedModuleId {
+  F0_FOUNDATIONS = "F0_FOUNDATIONS",
+  F1_IDENTITY = "F1_IDENTITY",
+  F2_EVALUATIONS = "F2_EVALUATIONS",
+  F3_COPILOT = "F3_COPILOT",
+  F4_APPOINTMENTS_PREP = "F4_APPOINTMENTS_PREP",
+  F5_QR_PASS = "F5_QR_PASS",
+  F6_CONTENT = "F6_CONTENT",
+}
+
+/**
+ * Resultado individual de la ejecución del seed de un módulo
+ */
+export interface SeedModuleResult {
+  moduleId: SeedModuleId | string;
+  created: number;
+  updated: number;
+  skipped: number;
+  durationMs: number;
+  details?: Record<string, unknown>;
+}
+
+/**
+ * Reporte global estructurado tras la ejecución del proceso de semillas
+ */
+export interface SeedExecutionReport {
+  success: boolean;
+  timestamp: string;
+  databaseName: string;
+  isReset: boolean;
+  modules: SeedModuleResult[];
+  totalCreated: number;
+  totalUpdated: number;
+  totalSkipped: number;
+  durationMs: number;
+}
+
+/**
+ * Estructura de una configuración sintética para system_settings
+ */
+export interface SyntheticSettingDefinition {
+  key: string;
+  scope: "SYSTEM" | "DEMO" | "FEATURE_FLAG";
+  value: Record<string, unknown> | string | number | boolean;
+  isSensitive?: boolean;
+}

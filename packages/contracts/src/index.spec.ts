@@ -7,6 +7,8 @@ import {
   CopilotTaskCode,
   QrPassStatus,
   QrShareableField,
+  SYNTHETIC_SEED_TAG,
+  SeedModuleId,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -56,5 +58,13 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
     expect(fields).toContain("CONCERNS");
     expect(fields).toContain("QUESTIONS");
     expect(fields).toContain("GOALS");
+  });
+
+  it("debe definir el marcador explícito para datos sintéticos y los módulos de seed", () => {
+    expect(SYNTHETIC_SEED_TAG).toBe("DEMO_SYNTHETIC_UNSCH_2026");
+    const moduleIds = Object.values(SeedModuleId);
+    expect(moduleIds).toContain(SeedModuleId.F0_FOUNDATIONS);
+    expect(moduleIds).toContain(SeedModuleId.F1_IDENTITY);
+    expect(moduleIds).toContain(SeedModuleId.F2_EVALUATIONS);
   });
 });

@@ -4,7 +4,7 @@
 - **Topic Engram:** `odd/f0-foundations/tasks`
 - **Bloque:** F0 (CM-FND-001 a CM-FND-012)
 - **Modo TDD:** OFF para configuración de infraestructura; verificaciones funcionales automáticas por tarea
-- **Estado global:** EN_CURSO
+- **Estado global:** COMPLETADO
 
 ---
 
@@ -99,15 +99,17 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-010-ci-pipeline.md`
   - _Resultado_: Pipeline GitHub Actions modular configurado con escaneo de secretos, auditoría de dependencias (RNF-SEC-11), Prettier, ESLint, typecheck estricto, pruebas unitarias, pruebas de API con servicio PostgreSQL 16 + pgvector, build de producción y pruebas E2E con Playwright. Todas las comprobaciones verdes localmente.
 
-- [ ] **CM-FND-011**: Implementar base visual y prototipos Stitch
+- [x] **CM-FND-011**: Implementar base visual y prototipos Stitch
   - _Dependencias_: CM-FND-002
   - _Superficies_: `DESIGN.md`, `packages/ui/`, `apps/web/`
-  - _Criterios_: Sistema de diseño documentado con tokens accesibles (WCAG AA), componentes con etiquetas y foco visibles, diseño responsive móvil y desktop.
+  - _Evidencia_: `docs/evidencias/fnd-011-visual-stitch.md`
+  - _Resultado_: Sistema de diseño desktop-only (≥ 1024px) con tokens completos en Tailwind y JS, 4 componentes accesibles WCAG AA (Button, Input, Alert, Card) con roles semánticos, focus-visible, aria-busy/invalid/describedby. Skip-link para navegación por teclado. 37 pruebas de componentes con @testing-library/react + jsdom (34 nuevas). Build y typecheck verificados.
 
-- [ ] **CM-FND-012**: Crear infraestructura de seeds sintéticos y reset acotado
+- [x] **CM-FND-012**: Crear infraestructura de seeds sintéticos y reset acotado
   - _Dependencias_: CM-FND-005, CM-FND-006
-  - _Superficies_: `scripts/seed.ts`, `packages/contracts/`
-  - _Criterios_: Script idempotente que rechaza ejecución en bases que no sean de demo/test; seeds estructurados para soportar expansión por bloques.
+  - _Superficies_: `scripts/seed.ts`, `scripts/seeders/`, `prisma/seed.ts`, `packages/contracts/`, `packages/config/`
+  - _Evidencia_: `docs/evidencias/fnd-012-synthetic-seeds.md`
+  - _Resultado_: Infraestructura modular de seeds sintéticos (`scripts/seed.ts`, `scripts/seeders/f0-foundations.seeder.ts`) con etiqueta obligatoria `DEMO_SYNTHETIC_UNSCH_2026`. Guardias estrictas de seguridad (`assertSeedableDatabase`, `assertResettableDatabase`) que impiden ejecución en producción y restringen reset destructivo únicamente a bases `demo` o `test`. Idempotencia estricta comprobada (0 duplicados en re-ejecución) y reset acotado verificado. 20 pruebas nuevas automatizadas (1 contracts, 12 config, 7 api).
 
 ---
 
@@ -118,3 +120,10 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
 - `docs/evidencias/fnd-003-static-analysis.md` (CM-FND-003: VERIFICADO)
 - `docs/evidencias/fnd-004-docker-postgres.md` (CM-FND-004: VERIFICADO)
 - `docs/evidencias/fnd-005-prisma-migrations.md` (CM-FND-005: VERIFICADO)
+- `docs/evidencias/fnd-006-config-secrets.md` (CM-FND-006: VERIFICADO)
+- `docs/evidencias/fnd-007-testing-database.md` (CM-FND-007: VERIFICADO)
+- `docs/evidencias/fnd-008-playwright-smoke.md` (CM-FND-008: VERIFICADO)
+- `docs/evidencias/fnd-009-health-endpoints.md` (CM-FND-009: VERIFICADO)
+- `docs/evidencias/fnd-010-ci-pipeline.md` (CM-FND-010: VERIFICADO)
+- `docs/evidencias/fnd-011-visual-stitch.md` (CM-FND-011: VERIFICADO)
+- `docs/evidencias/fnd-012-synthetic-seeds.md` (CM-FND-012: VERIFICADO)
