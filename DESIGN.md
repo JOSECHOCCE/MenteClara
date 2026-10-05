@@ -16,7 +16,7 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 1. **Calma, confianza y claridad:** La interfaz evita estilos fríos o burocráticos, así como metáforas gráficas alarmistas. Se priorizan tonos cálidos y tranquilos que reducen la ansiedad ante la primera consulta.
 2. **Aislamiento del color rojo:** El color rojo/carmesí se reserva **exclusivamente** para el protocolo de crisis, advertencias de emergencia o errores críticos de validación. Nunca se utiliza para resultados ordinarios de cuestionarios, evitando etiquetar al estudiante de forma estigmatizante.
 3. **Control y transparencia del estudiante:** Cada pantalla comunica claramente el propósito de los datos, el consentimiento y el carácter voluntario y orientativo (no diagnóstico) del sistema.
-4. **Diseño Mobile-First accesible:** Las evaluaciones, simulador y pase QR deben completarse sin esfuerzo en dispositivos móviles de cualquier tamaño sin desplazamiento horizontal.
+4. **Diseño Desktop accesible:** El sistema está orientado exclusivamente a estaciones de trabajo de escritorio universitarias. Las evaluaciones, simulador y pase QR deben completarse sin esfuerzo en resoluciones ≥ 1024px, con foco visible y soporte completo de navegación por teclado.
 
 ---
 

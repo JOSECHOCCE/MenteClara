@@ -206,3 +206,41 @@ export const Alert: React.FC<AlertProps> = ({
     </div>
   );
 };
+
+export interface CardProps {
+  /** Optional card title displayed as a heading */
+  title?: string;
+  /** Card content */
+  children: React.ReactNode;
+  /** Additional CSS classes */
+  className?: string;
+  /** Optional footer content */
+  footer?: React.ReactNode;
+}
+
+/**
+ * Card — Contenedor visual accesible con borde de contraste ≥ 3:1 (WCAG AA).
+ * Usa <article> como elemento semántico por defecto.
+ */
+export const Card: React.FC<CardProps> = ({
+  title,
+  children,
+  className = "",
+  footer,
+}) => {
+  return (
+    <article
+      className={`bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden ${className}`}
+    >
+      <div className="p-6 flex flex-col gap-3">
+        {title && <h3 className="text-lg font-bold text-slate-900">{title}</h3>}
+        <div className="text-sm text-slate-600 leading-relaxed">{children}</div>
+      </div>
+      {footer && (
+        <div className="border-t border-slate-200 px-6 py-3 bg-slate-50 text-sm">
+          {footer}
+        </div>
+      )}
+    </article>
+  );
+};

@@ -20,6 +20,9 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="antialiased bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+        <a href="#main-content" className="skip-link">
+          Saltar al contenido principal
+        </a>
         {children}
       </body>
     </html>
