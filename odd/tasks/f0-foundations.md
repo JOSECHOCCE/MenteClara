@@ -57,10 +57,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-003-static-analysis.md`
   - _Resultado_: TypeScript estricto, ESLint y verificador de límites arquitectónicos. Import prohibido en contratos detectado y falló con código 1; configuración válida pasó lint y typecheck con código 0.
 
-- [ ] **CM-FND-004**: Levantar PostgreSQL y pgvector en Docker
+- [x] **CM-FND-004**: Levantar PostgreSQL y pgvector en Docker
   - _Dependencias_: CM-FND-002
-  - _Superficies_: `docker-compose.yml`, `docker/`
-  - _Criterios_: Definición de servicio PostgreSQL con pgvector, healthcheck y documentación de puertos y volúmenes de demo.
+  - _Superficies_: `docker-compose.yml`, `docker/`, `.env.example`
+  - _Evidencia_: `docs/evidencias/fnd-004-docker-postgres.md`
+  - _Resultado_: Contenedor `pgvector/pgvector:pg16` corriendo y healthy en puerto 5433 (evitando colisión con PostgreSQL local en 5432). Extensiones `vector` v0.8.7 y `uuid-ossp` v1.1 activas en `campusmente_db` y `campusmente_test`. TCP host test y pruebas negativas comprobadas.
 
 - [ ] **CM-FND-005**: Preparar Prisma y migraciones reproducibles
   - _Dependencias_: CM-FND-004
@@ -107,3 +108,6 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
 ## 4. Registro de Evidencias
 
 - `docs/evidencias/entorno-inicial.md` (CM-FND-001: VERIFICADO)
+- `docs/evidencias/fnd-002-monorepo.md` (CM-FND-002: VERIFICADO)
+- `docs/evidencias/fnd-003-static-analysis.md` (CM-FND-003: VERIFICADO)
+- `docs/evidencias/fnd-004-docker-postgres.md` (CM-FND-004: VERIFICADO)

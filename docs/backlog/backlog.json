@@ -45,8 +45,10 @@
         "apps/**",
         "packages/**"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-002-monorepo.md"
+      ],
       "decision_gates": []
     },
     {
@@ -67,8 +69,10 @@
         "apps/**",
         "package.json"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-003-static-analysis.md"
+      ],
       "decision_gates": []
     },
     {
@@ -89,8 +93,10 @@
         "docker/**",
         "docs/evidencias/**"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-004-docker-postgres.md"
+      ],
       "decision_gates": []
     },
     {

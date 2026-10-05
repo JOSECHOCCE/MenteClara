@@ -1,6 +1,6 @@
 # CM-FND-004 — Levantar PostgreSQL y pgvector en Docker
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [docs/evidencias/fnd-004-docker-postgres.md](../../evidencias/fnd-004-docker-postgres.md).
 
 ## Preparación
 
