@@ -1,6 +1,6 @@
 # CM-FND-010 — Crear pipeline CI completo
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [fnd-010-ci-pipeline.md](../../evidencias/fnd-010-ci-pipeline.md).
 
 ## Preparación
 

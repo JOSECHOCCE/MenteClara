@@ -243,8 +243,10 @@
         "package.json",
         "docs/evidencias/**"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-010-ci-pipeline.md"
+      ],
       "decision_gates": []
     },
     {

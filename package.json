@@ -21,6 +21,7 @@
     "db:generate": "pnpm --filter @campusmente/api run db:generate",
     "db:migrate": "pnpm --filter @campusmente/api run db:migrate",
     "scan:secrets": "node scripts/scan-secrets.mjs",
+    "audit:deps": "node scripts/audit-dependencies.mjs",
     "dev": "pnpm --parallel run dev",
     "clean": "pnpm --recursive exec rimraf dist .turbo .next"
   },

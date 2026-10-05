@@ -93,10 +93,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-009-health-endpoints.md`
   - _Resultado_: `/health/live` desacoplado que responde 200 OK independientemente del estado de la DB. `/health/ready` valida conectividad a PostgreSQL y aplicación de migraciones, degradando a 503 ante fallos con cero fuga de secretos o stack traces (RNF-DISP-04). 10 pruebas unitarias y de integración pasando al 100%.
 
-- [ ] **CM-FND-010**: Crear pipeline CI completo
+- [x] **CM-FND-010**: Crear pipeline CI completo
   - _Dependencias_: CM-FND-007, CM-FND-008, CM-FND-009
-  - _Superficies_: `.github/workflows/ci.yml`
-  - _Criterios_: Workflow estructurado con lint, typecheck, test:unit, test:api, build y secret scan explícito.
+  - _Superficies_: `.github/workflows/ci.yml`, `scripts/audit-dependencies.mjs`, `docs/seguridad/auditoria-dependencias.md`, `package.json`
+  - _Evidencia_: `docs/evidencias/fnd-010-ci-pipeline.md`
+  - _Resultado_: Pipeline GitHub Actions modular configurado con escaneo de secretos, auditoría de dependencias (RNF-SEC-11), Prettier, ESLint, typecheck estricto, pruebas unitarias, pruebas de API con servicio PostgreSQL 16 + pgvector, build de producción y pruebas E2E con Playwright. Todas las comprobaciones verdes localmente.
 
 - [ ] **CM-FND-011**: Implementar base visual y prototipos Stitch
   - _Dependencias_: CM-FND-002

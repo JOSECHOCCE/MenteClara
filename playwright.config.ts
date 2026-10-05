@@ -21,31 +21,32 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: process.env.CI
-    ? [
-        {
-          name: "chromium",
-          use: { ...devices["Desktop Chrome"] },
-        },
-        {
-          name: "firefox",
-          use: { ...devices["Desktop Firefox"] },
-        },
-        {
-          name: "webkit",
-          use: { ...devices["Desktop Safari"] },
-        },
-        {
-          name: "mobile-chrome",
-          use: { ...devices["Pixel 5"] },
-        },
-      ]
-    : [
-        {
-          name: "msedge",
-          use: { ...devices["Desktop Edge"], channel: "msedge" },
-        },
-      ],
+  projects: [
+    {
+      name: "msedge",
+      use: { ...devices["Desktop Edge"], channel: "msedge" },
+    },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    ...(process.env.CI
+      ? [
+          {
+            name: "firefox",
+            use: { ...devices["Desktop Firefox"] },
+          },
+          {
+            name: "webkit",
+            use: { ...devices["Desktop Safari"] },
+          },
+          {
+            name: "mobile-chrome",
+            use: { ...devices["Pixel 5"] },
+          },
+        ]
+      : []),
+  ],
   webServer: {
     command: "pnpm --filter @campusmente/web exec next start -p 3000",
     url: "http://localhost:3000",
