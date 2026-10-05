@@ -87,10 +87,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-008-playwright-smoke.md`
   - _Resultado_: Configuración de Playwright con servidor Next.js automatizado y captura de evidencia sin PII. Smoke tests pasando en navegador Microsoft Edge (Chromium engine) en Windows y configurados para matriz multi-navegador en CI. Verificación de encabezados accesibles, alerta ética de límites clínicos y prueba negativa de caída de servidor.
 
-- [ ] **CM-FND-009**: Exponer salud y disponibilidad del backend
+- [x] **CM-FND-009**: Exponer salud y disponibilidad del backend
   - _Dependencias_: CM-FND-004, CM-FND-006
-  - _Superficies_: `apps/api/src/health/`
-  - _Criterios_: `/health/live` responde OK sin depender de DB; `/health/ready` comprueba conexión a DB sin revelar secretos; códigos 200 y 503 probados.
+  - _Superficies_: `apps/api/src/health/health.service.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/src/health/health.service.spec.ts`, `apps/api/test/app.api.spec.ts`
+  - _Evidencia_: `docs/evidencias/fnd-009-health-endpoints.md`
+  - _Resultado_: `/health/live` desacoplado que responde 200 OK independientemente del estado de la DB. `/health/ready` valida conectividad a PostgreSQL y aplicación de migraciones, degradando a 503 ante fallos con cero fuga de secretos o stack traces (RNF-DISP-04). 10 pruebas unitarias y de integración pasando al 100%.
 
 - [ ] **CM-FND-010**: Crear pipeline CI completo
   - _Dependencias_: CM-FND-007, CM-FND-008, CM-FND-009

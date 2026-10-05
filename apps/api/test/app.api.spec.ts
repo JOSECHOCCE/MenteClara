@@ -44,7 +44,7 @@ describe("API & Database Integration Tests (CM-FND-007)", () => {
   });
 
   describe("API Endpoints de Salud (Supertest)", () => {
-    it("GET /health/live debe responder 200 OK con payload de liveness", async () => {
+    it("GET /health/live debe responder 200 OK con payload de liveness y sin secretos", async () => {
       const response = await request(app.getHttpServer())
         .get("/health/live")
         .expect(200);
@@ -53,9 +53,15 @@ describe("API & Database Integration Tests (CM-FND-007)", () => {
       expect(response.body.status).toBe("ok");
       expect(response.body.timestamp).toBeDefined();
       expect(typeof response.body.uptimeSeconds).toBe("number");
+
+      // Cero secretos o datos internos en respuesta
+      const raw = JSON.stringify(response.body);
+      expect(raw).not.toContain("password");
+      expect(raw).not.toContain("localhost");
+      expect(raw).not.toContain("postgresql");
     });
 
-    it("GET /health/ready debe responder 200 OK con readiness de infraestructura", async () => {
+    it("GET /health/ready debe responder 200 OK con readiness de infraestructura y migraciones", async () => {
       const response = await request(app.getHttpServer())
         .get("/health/ready")
         .expect(200);
@@ -63,7 +69,51 @@ describe("API & Database Integration Tests (CM-FND-007)", () => {
       expect(response.body).toBeDefined();
       expect(response.body.status).toBe("ok");
       expect(response.body.database).toBe("connected");
+      expect(response.body.checks).toBeDefined();
+      expect(response.body.checks.database).toBe("connected");
+      expect(response.body.checks.migrations).toBe("applied");
       expect(response.body.timestamp).toBeDefined();
+
+      // Cero secretos en readiness OK
+      const raw = JSON.stringify(response.body);
+      expect(raw).not.toContain("password");
+      expect(raw).not.toContain("campusmente_password");
+      expect(raw).not.toContain("postgresql");
+    });
+
+    it("ante DB caída: /health/live debe mantenerse en 200 OK y /health/ready debe degradar a 503 Service Unavailable (Prueba Negativa)", async () => {
+      const { HealthService } = await import("../src/health/health.service.js");
+      const healthService = app.get(HealthService);
+
+      try {
+        // Simular que la base de datos deja de responder
+        healthService.setDatabaseChecker(async () => false);
+
+        // 1. Liveness sigue respondiendo 200 OK (el proceso está vivo)
+        const liveResponse = await request(app.getHttpServer())
+          .get("/health/live")
+          .expect(200);
+
+        expect(liveResponse.body.status).toBe("ok");
+
+        // 2. Readiness falla con 503 (el servicio no está listo para tráfico)
+        const readyResponse = await request(app.getHttpServer())
+          .get("/health/ready")
+          .expect(503);
+
+        expect(readyResponse.body.status).toBe("error");
+        expect(readyResponse.body.database).toBe("disconnected");
+        expect(readyResponse.body.checks.database).toBe("disconnected");
+
+        // 3. Confirmar que la respuesta 503 no filtra secretos ni stack traces (RNF-DISP-04)
+        const raw = JSON.stringify(readyResponse.body);
+        expect(raw).not.toContain("password");
+        expect(raw).not.toContain("stack");
+        expect(raw).not.toContain("Error:");
+      } finally {
+        // Restaurar checker normal
+        healthService.setDatabaseChecker(null as any);
+      }
     });
   });
 

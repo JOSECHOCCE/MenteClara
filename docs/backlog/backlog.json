@@ -216,8 +216,10 @@
         "apps/api/src/health/**",
         "tests/**"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-009-health-endpoints.md"
+      ],
       "decision_gates": []
     },
     {

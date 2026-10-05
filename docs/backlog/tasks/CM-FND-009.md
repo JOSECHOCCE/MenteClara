@@ -1,6 +1,6 @@
 # CM-FND-009 — Exponer salud y disponibilidad del backend
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [fnd-009-health-endpoints.md](../../evidencias/fnd-009-health-endpoints.md).
 
 ## Preparación
 
