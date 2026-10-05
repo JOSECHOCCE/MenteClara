@@ -18,6 +18,8 @@
     "test:unit": "pnpm --recursive run test:unit",
     "test:api": "pnpm --filter @campusmente/api run test:api",
     "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @campusmente/api run db:generate",
+    "db:migrate": "pnpm --filter @campusmente/api run db:migrate",
     "dev": "pnpm --parallel run dev",
     "clean": "pnpm --recursive exec rimraf dist .turbo .next"
   },

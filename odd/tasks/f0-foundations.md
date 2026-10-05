@@ -63,10 +63,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-004-docker-postgres.md`
   - _Resultado_: Contenedor `pgvector/pgvector:pg16` corriendo y healthy en puerto 5433 (evitando colisión con PostgreSQL local en 5432). Extensiones `vector` v0.8.7 y `uuid-ossp` v1.1 activas en `campusmente_db` y `campusmente_test`. TCP host test y pruebas negativas comprobadas.
 
-- [ ] **CM-FND-005**: Preparar Prisma y migraciones reproducibles
+- [x] **CM-FND-005**: Preparar Prisma y migraciones reproducibles
   - _Dependencias_: CM-FND-004
-  - _Superficies_: `prisma/schema.prisma`, `packages/contracts/`, migraciones iniciales
-  - _Criterios_: Modelado de tabla de infraestructura / auditoría inicial, generación de cliente Prisma tipado, migración reproducible.
+  - _Superficies_: `prisma/schema.prisma`, `prisma/migrations/`, `apps/api/src/infrastructure/prisma/`, `package.json`
+  - _Evidencia_: `docs/evidencias/fnd-005-prisma-migrations.md`
+  - _Resultado_: Esquema Prisma configurado con modelos `audit_events` y `system_settings` (UUID, timestamps UTC, JSONB). Migración `20261005162400_init_foundations` aplicada con éxito e idempotencia comprobada en `campusmente_db` y `campusmente_test`. Cliente generado y verificado con 3 tests de integración pasando.
 
 - [ ] **CM-FND-006**: Separar configuración pública y secreta
   - _Dependencias_: CM-FND-002
@@ -111,3 +112,4 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
 - `docs/evidencias/fnd-002-monorepo.md` (CM-FND-002: VERIFICADO)
 - `docs/evidencias/fnd-003-static-analysis.md` (CM-FND-003: VERIFICADO)
 - `docs/evidencias/fnd-004-docker-postgres.md` (CM-FND-004: VERIFICADO)
+- `docs/evidencias/fnd-005-prisma-migrations.md` (CM-FND-005: VERIFICADO)

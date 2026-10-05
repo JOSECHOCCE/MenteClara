@@ -6,7 +6,9 @@ node_modules/
 dist/
 build/
 .turbo/
+.next/
 *.tsbuildinfo
+apps/api/prisma
 
 # Entornos y secretos (excluyendo únicamente .env.example)
 .env

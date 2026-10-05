@@ -9,8 +9,8 @@
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "test": "vitest run",
-    "test:unit": "vitest run src/**/*.spec.ts",
-    "test:api": "vitest run test/**/*.api.spec.ts",
+    "test:unit": "vitest run --dir src",
+    "test:api": "vitest run --dir test",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts"

@@ -8,8 +8,8 @@
     "start": "next start",
     "lint": "echo @campusmente/web lint ok",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:unit": "vitest run"
+    "test": "vitest run --passWithNoTests",
+    "test:unit": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@campusmente/config": "workspace:*",

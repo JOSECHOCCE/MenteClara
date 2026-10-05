@@ -117,8 +117,10 @@
         "apps/api/src/infrastructure/**",
         "package.json"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-005-prisma-migrations.md"
+      ],
       "decision_gates": []
     },
     {

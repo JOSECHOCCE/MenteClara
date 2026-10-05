@@ -1,6 +1,6 @@
 # CM-FND-005 — Preparar Prisma y migraciones reproducibles
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [docs/evidencias/fnd-005-prisma-migrations.md](../../evidencias/fnd-005-prisma-migrations.md).
 
 ## Preparación
 
