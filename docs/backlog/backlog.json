@@ -168,8 +168,10 @@
         "apps/api/**",
         "package.json"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-007-testing-database.md"
+      ],
       "decision_gates": []
     },
     {

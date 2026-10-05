@@ -1,6 +1,6 @@
 # CM-FND-007 — Configurar pruebas unitarias y API con DB temporal
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [fnd-007-testing-database.md](../../evidencias/fnd-007-testing-database.md).
 
 ## Preparación
 

@@ -1,0 +1,151 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test, TestingModule } from "@nestjs/testing";
+import { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import { AppModule } from "../src/app.module.js";
+import { PrismaService } from "../src/infrastructure/prisma/prisma.service.js";
+import { cleanTestDatabase } from "./setup.js";
+import {
+  createSyntheticAuditEvent,
+  createSyntheticSystemSetting,
+} from "./factories/fnd-factories.js";
+import { assertTestDatabase, DatabaseSafetyError } from "@campusmente/config";
+
+describe("API & Database Integration Tests (CM-FND-007)", () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+
+  beforeAll(async () => {
+    // 1. Verificar estrictamente que estamos en base de datos de prueba
+    assertTestDatabase(process.env.DATABASE_URL);
+
+    // 2. Levantar aplicación NestJS con AppModule completo
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    await app.init();
+
+    prisma = app.get<PrismaService>(PrismaService);
+
+    // 3. Limpiar cualquier remanente de ejecuciones previas
+    await cleanTestDatabase(prisma);
+  });
+
+  afterAll(async () => {
+    // 4. Limpieza final de datos de prueba y cierre seguro
+    if (prisma) {
+      await cleanTestDatabase(prisma);
+    }
+    if (app) {
+      await app.close();
+    }
+  });
+
+  describe("API Endpoints de Salud (Supertest)", () => {
+    it("GET /health/live debe responder 200 OK con payload de liveness", async () => {
+      const response = await request(app.getHttpServer())
+        .get("/health/live")
+        .expect(200);
+
+      expect(response.body).toBeDefined();
+      expect(response.body.status).toBe("ok");
+      expect(response.body.timestamp).toBeDefined();
+      expect(typeof response.body.uptimeSeconds).toBe("number");
+    });
+
+    it("GET /health/ready debe responder 200 OK con readiness de infraestructura", async () => {
+      const response = await request(app.getHttpServer())
+        .get("/health/ready")
+        .expect(200);
+
+      expect(response.body).toBeDefined();
+      expect(response.body.status).toBe("ok");
+      expect(response.body.database).toBe("connected");
+      expect(response.body.timestamp).toBeDefined();
+    });
+  });
+
+  describe("Persistencia Real en Base de Datos de Prueba (campusmente_test)", () => {
+    it("debe persistir un AuditEvent sintético y recuperarlo con tipos e integridad íntegros", async () => {
+      const testAction = `TEST_AUDIT_${Date.now()}`;
+      const created = await createSyntheticAuditEvent(prisma, {
+        action: testAction,
+        actorRole: "PSYCHOLOGIST",
+        outcome: "SUCCESS",
+        metadata: {
+          sessionContext: "integration-test-fnd-007",
+          verified: true,
+        },
+      });
+
+      expect(created).toBeDefined();
+      expect(created.id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      );
+      expect(created.action).toBe(testAction);
+      expect(created.actorRole).toBe("PSYCHOLOGIST");
+
+      // Consultar directamente la base de datos para confirmar persistencia real
+      const queried = await prisma.auditEvent.findUnique({
+        where: { id: created.id },
+      });
+
+      expect(queried).not.toBeNull();
+      expect(queried?.id).toBe(created.id);
+      expect(queried?.createdAt).toBeInstanceOf(Date);
+      expect(queried?.metadata).toEqual({
+        sessionContext: "integration-test-fnd-007",
+        verified: true,
+      });
+    });
+
+    it("debe persistir un SystemSetting sintético y validar campos JSONB", async () => {
+      const testKey = `TEST_CONFIG_${Date.now()}`;
+      const setting = await createSyntheticSystemSetting(prisma, {
+        key: testKey,
+        scope: "SYSTEM",
+        valueJson: {
+          maxUploadSizeBytes: 10485760,
+          allowedMimeTypes: ["image/png", "application/pdf"],
+        },
+      });
+
+      expect(setting).toBeDefined();
+      expect(setting.key).toBe(testKey);
+
+      const queried = await prisma.systemSetting.findUnique({
+        where: { key: testKey },
+      });
+
+      expect(queried).not.toBeNull();
+      expect(queried?.scope).toBe("SYSTEM");
+      expect(queried?.valueJson).toEqual({
+        maxUploadSizeBytes: 10485760,
+        allowedMimeTypes: ["image/png", "application/pdf"],
+      });
+    });
+  });
+
+  describe("Protección de Base de Datos (Database Safety Guard)", () => {
+    it("debe rechazar explícitamente operaciones contra base de datos no de prueba", () => {
+      const devUrl =
+        "postgresql://campusmente_dev:password@localhost:5433/campusmente_db";
+
+      expect(() => {
+        assertTestDatabase(devUrl);
+      }).toThrowError(DatabaseSafetyError);
+    });
+
+    it("debe rechazar cadenas vacías o indefinidas para prevenir ejecución desprotegida", () => {
+      expect(() => {
+        assertTestDatabase("");
+      }).toThrowError(DatabaseSafetyError);
+
+      expect(() => {
+        assertTestDatabase(undefined);
+      }).toThrowError(DatabaseSafetyError);
+    });
+  });
+});

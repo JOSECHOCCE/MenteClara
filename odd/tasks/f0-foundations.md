@@ -75,10 +75,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-006-config-secrets.md`
   - _Resultado_: Validación tipada con Zod (`apiEnvSchema`, `webEnvSchema`). Omisión de variables obligatorias genera fallo redactado sin filtrar secretos (input sensible omitido). Frontend web estrictamente aislado sin variables privadas. Escáner `scripts/scan-secrets.mjs` verificado con 0 fugas y 5 pruebas unitarias automatizadas pasando.
 
-- [ ] **CM-FND-007**: Configurar pruebas unitarias y API con DB temporal
+- [x] **CM-FND-007**: Configurar pruebas unitarias y API con DB temporal
   - _Dependencias_: CM-FND-003, CM-FND-005
-  - _Superficies_: `vitest.config.ts` o `jest.config.ts`, `tests/`
-  - _Criterios_: Pruebas unitarias ejecutables en memoria y prueba de API/persistencia con guard de DATABASE_URL para evitar sobreescritura accidental.
+  - _Superficies_: `packages/config/src/database-guard.ts`, `packages/config/src/database-guard.spec.ts`, `apps/api/src/health/health.service.spec.ts`, `apps/api/test/setup.ts`, `apps/api/test/factories/fnd-factories.ts`, `apps/api/test/app.api.spec.ts`, `apps/api/vitest.config.ts`
+  - _Evidencia_: `docs/evidencias/fnd-007-testing-database.md`
+  - _Resultado_: Guardia de seguridad `assertTestDatabase()` bloquea ejecuciones contra DBs no de prueba (`DatabaseSafetyError`). Pruebas unitarias puras en memoria para `HealthService` y pruebas de API con Supertest y persistencia real en `campusmente_test`. Total de 17 pruebas nuevas todas pasando (0 fallos).
 
 - [ ] **CM-FND-008**: Configurar Playwright y pruebas de navegador
   - _Dependencias_: CM-FND-002, CM-FND-007

@@ -1,10 +1,12 @@
-import { Controller, Get, Res, HttpStatus } from "@nestjs/common";
+import { Controller, Get, Res, HttpStatus, Inject } from "@nestjs/common";
 import { Response } from "express";
 import { HealthService } from "./health.service.js";
 
 @Controller("health")
 export class HealthController {
-  constructor(private readonly healthService: HealthService) {}
+  constructor(
+    @Inject(HealthService) private readonly healthService: HealthService,
+  ) {}
 
   @Get("live")
   getLive() {
