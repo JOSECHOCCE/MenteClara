@@ -13,6 +13,13 @@ import {
   PermissionAction,
   AuthenticatedUser,
   evaluateAccessPermission,
+  buildSessionCookieOptions,
+  buildCsrfCookieOptions,
+  buildCorsConfig,
+  isOriginAllowed,
+  isSafeHttpMethod,
+  validateCsrfTokens,
+  validateOriginOrReferer,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -210,6 +217,157 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       });
       expect(decisionDeactivated.granted).toBe(false);
       expect(decisionDeactivated.reason).toBe("ACCOUNT_DEACTIVATED");
+    });
+  });
+
+  describe("Políticas de Seguridad de Cookies, CORS y CSRF (CM-SEC-002)", () => {
+    it("genera opciones seguras de cookie de sesión (HttpOnly, SameSite=Strict)", () => {
+      const devOptions = buildSessionCookieOptions(false);
+      expect(devOptions.name).toBe("cm_session");
+      expect(devOptions.httpOnly).toBe(true);
+      expect(devOptions.secure).toBe(false); // HTTP local
+      expect(devOptions.sameSite).toBe("strict");
+      expect(devOptions.path).toBe("/");
+      expect(devOptions.maxAge).toBeGreaterThan(0);
+
+      const prodOptions = buildSessionCookieOptions(true);
+      expect(prodOptions.secure).toBe(true); // HTTPS obligatorio en producción
+      expect(prodOptions.httpOnly).toBe(true);
+      expect(prodOptions.sameSite).toBe("strict");
+    });
+
+    it("genera opciones de cookie CSRF legibles por JS para doble submit (SameSite=Strict)", () => {
+      const devOptions = buildCsrfCookieOptions(false);
+      expect(devOptions.name).toBe("cm_csrf");
+      expect(devOptions.httpOnly).toBe(false); // Cliente JS debe leerla para el header
+      expect(devOptions.secure).toBe(false);
+      expect(devOptions.sameSite).toBe("strict");
+
+      const prodOptions = buildCsrfCookieOptions(true);
+      expect(prodOptions.secure).toBe(true);
+      expect(prodOptions.httpOnly).toBe(false);
+    });
+
+    it("genera configuración CORS restrictiva con credentials=true y cabeceras CSRF autorizadas", () => {
+      const corsDev = buildCorsConfig("http://localhost:3000", false);
+      expect(corsDev.credentials).toBe(true);
+      expect(corsDev.allowedOrigins).toContain("http://localhost:3000");
+      expect(corsDev.allowedOrigins).toContain("http://127.0.0.1:3000");
+      expect(corsDev.allowedHeaders).toContain("X-CSRF-Token");
+      expect(corsDev.allowedHeaders).toContain("Content-Type");
+      expect(corsDev.exposedHeaders).toContain("X-CSRF-Token");
+
+      const corsProd = buildCorsConfig(
+        "https://campusmente.unsch.edu.pe",
+        true,
+      );
+      expect(corsProd.credentials).toBe(true);
+      expect(corsProd.allowedOrigins).toEqual([
+        "https://campusmente.unsch.edu.pe",
+      ]);
+      expect(corsProd.allowedOrigins).not.toContain("http://localhost:3000");
+    });
+
+    it("valida orígenes permitidos y rechaza sitios maliciosos en CORS", () => {
+      const allowed = [
+        "https://campusmente.unsch.edu.pe",
+        "http://localhost:3000",
+      ];
+      expect(isOriginAllowed("https://campusmente.unsch.edu.pe", allowed)).toBe(
+        true,
+      );
+      expect(isOriginAllowed("http://localhost:3000", allowed)).toBe(true);
+      expect(isOriginAllowed("https://evil-phishing.com", allowed)).toBe(false);
+      expect(isOriginAllowed("http://localhost:4000", allowed)).toBe(false);
+    });
+
+    it("identifica métodos HTTP seguros y de mutación para CSRF", () => {
+      expect(isSafeHttpMethod("GET")).toBe(true);
+      expect(isSafeHttpMethod("head")).toBe(true);
+      expect(isSafeHttpMethod("OPTIONS")).toBe(true);
+
+      expect(isSafeHttpMethod("POST")).toBe(false);
+      expect(isSafeHttpMethod("PUT")).toBe(false);
+      expect(isSafeHttpMethod("PATCH")).toBe(false);
+      expect(isSafeHttpMethod("DELETE")).toBe(false);
+    });
+
+    it("valida correspondencia de tokens CSRF con comparación segura", () => {
+      const validToken = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6";
+
+      // Coincidencia exacta
+      expect(validateCsrfTokens(validToken, validToken)).toEqual({
+        valid: true,
+      });
+
+      // Ausencia de cookie
+      expect(validateCsrfTokens(undefined, validToken)).toEqual({
+        valid: false,
+        reason: "MISSING_CSRF_COOKIE",
+      });
+
+      // Ausencia de header
+      expect(validateCsrfTokens(validToken, undefined)).toEqual({
+        valid: false,
+        reason: "MISSING_CSRF_HEADER",
+      });
+
+      // Discrepancia de tokens
+      expect(
+        validateCsrfTokens(validToken, "different-token-attacker-forge1234"),
+      ).toEqual({
+        valid: false,
+        reason: "CSRF_TOKEN_MISMATCH",
+      });
+
+      // Longitud insuficiente
+      expect(validateCsrfTokens("short", "short")).toEqual({
+        valid: false,
+        reason: "INVALID_TOKEN_LENGTH",
+      });
+    });
+
+    it("valida origen y referer para peticiones de mutación frente a cross-site forgery", () => {
+      const allowedOrigins = [
+        "https://campusmente.unsch.edu.pe",
+        "http://localhost:3000",
+      ];
+
+      // Origen válido
+      expect(
+        validateOriginOrReferer(
+          "http://localhost:3000",
+          undefined,
+          allowedOrigins,
+        ),
+      ).toEqual({ valid: true });
+
+      // Origen malicioso
+      expect(
+        validateOriginOrReferer(
+          "https://evil-hacker.com",
+          undefined,
+          allowedOrigins,
+        ),
+      ).toEqual({ valid: false, reason: "ORIGIN_NOT_ALLOWED" });
+
+      // Sin origen pero con referer legítimo
+      expect(
+        validateOriginOrReferer(
+          undefined,
+          "https://campusmente.unsch.edu.pe/estudiante/evaluacion",
+          allowedOrigins,
+        ),
+      ).toEqual({ valid: true });
+
+      // Referer malicioso
+      expect(
+        validateOriginOrReferer(
+          undefined,
+          "https://evil-hacker.com/phishing",
+          allowedOrigins,
+        ),
+      ).toEqual({ valid: false, reason: "REFERER_NOT_ALLOWED" });
     });
   });
 });

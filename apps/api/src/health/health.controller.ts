@@ -1,7 +1,11 @@
 import { Controller, Get, Res, HttpStatus, Inject } from "@nestjs/common";
 import { Response } from "express";
 import { HealthService } from "./health.service.js";
+import { Public } from "../common/security/decorators/public.decorator.js";
+import { CsrfExempt } from "../common/security/decorators/csrf-exempt.decorator.js";
 
+@Public()
+@CsrfExempt()
 @Controller("health")
 export class HealthController {
   constructor(

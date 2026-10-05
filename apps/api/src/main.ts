@@ -1,15 +1,29 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module.js";
 import { validateApiEnv } from "@campusmente/config";
+import { buildCorsConfig } from "@campusmente/contracts";
 
 async function bootstrap() {
   const env = validateApiEnv(process.env);
   const app = await NestFactory.create(AppModule);
 
+  // 1. Parser de cookies con soporte para cookies de sesión HttpOnly y tokens CSRF
+  app.use(cookieParser());
+
+  // 2. Política CORS restrictiva con credentials y cabeceras CSRF
+  const corsConfig = buildCorsConfig(
+    env.FRONTEND_URL,
+    env.NODE_ENV === "production",
+  );
   app.enableCors({
-    origin: [env.FRONTEND_URL, "http://localhost:3000"],
-    credentials: true,
+    origin: corsConfig.allowedOrigins,
+    credentials: corsConfig.credentials,
+    methods: corsConfig.allowedMethods,
+    allowedHeaders: corsConfig.allowedHeaders,
+    exposedHeaders: corsConfig.exposedHeaders,
+    maxAge: corsConfig.maxAge,
   });
 
   await app.listen(env.PORT, env.HOST);

@@ -389,3 +389,218 @@ export function evaluateAccessPermission(
   // 10. Denegación por defecto
   return { granted: false, reason: "DEFAULT_DENY" };
 }
+
+// ------------------------------------------------------------------------------
+// Políticas de Cookies, CORS y CSRF Transversal (CM-SEC-002 / RNF-SEC-04, 05)
+// ------------------------------------------------------------------------------
+
+/**
+ * Nombres estandarizados de cookies de seguridad en CampusMente
+ */
+export const COOKIE_NAMES = {
+  SESSION: "cm_session",
+  CSRF: "cm_csrf",
+} as const;
+
+export type SameSitePolicy = "strict" | "lax" | "none";
+
+/**
+ * Opciones de seguridad para cookies HTTP
+ */
+export interface CookieSecurityOptions {
+  name: string;
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: SameSitePolicy;
+  path: string;
+  maxAge: number;
+}
+
+/**
+ * Genera opciones seguras para la cookie de sesión (HttpOnly, SameSite=Strict).
+ * En producción fuerza secure=true para HTTPS estricto.
+ */
+export function buildSessionCookieOptions(
+  isProduction: boolean,
+): CookieSecurityOptions {
+  return {
+    name: COOKIE_NAMES.SESSION,
+    httpOnly: true, // Mitiga XSS impidiendo acceso a la sesión desde JavaScript
+    secure: isProduction, // En producción exige HTTPS
+    sameSite: "strict", // Máxima protección contra CSRF
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días de duración
+  };
+}
+
+/**
+ * Genera opciones seguras para la cookie de token CSRF (SameSite=Strict).
+ * httpOnly es false para que el frontend pueda leer el valor y enviarlo en X-CSRF-Token.
+ */
+export function buildCsrfCookieOptions(
+  isProduction: boolean,
+): CookieSecurityOptions {
+  return {
+    name: COOKIE_NAMES.CSRF,
+    httpOnly: false, // El cliente JS debe leerla para inyectarla en la cabecera X-CSRF-Token
+    secure: isProduction,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 24 * 60 * 60 * 1000, // 24 horas
+  };
+}
+
+/**
+ * Configuración central de CORS para el API
+ */
+export interface CorsSecurityConfig {
+  allowedOrigins: string[];
+  credentials: boolean;
+  allowedMethods: string[];
+  allowedHeaders: string[];
+  exposedHeaders: string[];
+  maxAge: number;
+}
+
+/**
+ * Construye la política CORS restrictiva para CampusMente.
+ * En desarrollo permite el origen del frontend configurado y localhost:3000.
+ * En producción restringe estrictamente al dominio oficial del frontend.
+ */
+export function buildCorsConfig(
+  frontendUrl: string,
+  isProduction: boolean,
+): CorsSecurityConfig {
+  const allowedOrigins = isProduction
+    ? [frontendUrl]
+    : Array.from(
+        new Set([
+          frontendUrl,
+          "http://localhost:3000",
+          "http://127.0.0.1:3000",
+        ]),
+      );
+
+  return {
+    allowedOrigins,
+    credentials: true,
+    allowedMethods: [
+      "GET",
+      "HEAD",
+      "PUT",
+      "PATCH",
+      "POST",
+      "DELETE",
+      "OPTIONS",
+    ],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-CSRF-Token",
+      "X-Requested-With",
+      "Accept",
+    ],
+    exposedHeaders: ["X-CSRF-Token"],
+    maxAge: 86400, // 24 horas de caché para preflight
+  };
+}
+
+/**
+ * Verifica si un origen está en la lista blanca de CORS
+ */
+export function isOriginAllowed(
+  origin: string | undefined,
+  allowedOrigins: string[],
+): boolean {
+  if (!origin) return false;
+  return allowedOrigins.includes(origin);
+}
+
+/**
+ * Cabecera estándar HTTP para el token CSRF
+ */
+export const CSRF_HEADER_NAME = "x-csrf-token";
+
+/**
+ * Métodos HTTP seguros que no mutan estado y no requieren verificación CSRF
+ */
+export const SAFE_HTTP_METHODS: readonly string[] = ["GET", "HEAD", "OPTIONS"];
+
+/**
+ * Indica si un método HTTP es seguro frente a mutaciones
+ */
+export function isSafeHttpMethod(method: string): boolean {
+  return SAFE_HTTP_METHODS.includes(method.toUpperCase());
+}
+
+/**
+ * Resultado de validación de seguridad CSRF
+ */
+export interface CsrfValidationResult {
+  valid: boolean;
+  reason?: string;
+}
+
+/**
+ * Comparación en tiempo constante para mitigar timing attacks en tokens CSRF
+ */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return result === 0;
+}
+
+/**
+ * Valida la correspondencia entre la cookie CSRF y la cabecera X-CSRF-Token enviada en la mutación
+ */
+export function validateCsrfTokens(
+  cookieToken: string | undefined,
+  headerToken: string | undefined,
+): CsrfValidationResult {
+  if (!cookieToken) {
+    return { valid: false, reason: "MISSING_CSRF_COOKIE" };
+  }
+  if (!headerToken) {
+    return { valid: false, reason: "MISSING_CSRF_HEADER" };
+  }
+  if (cookieToken.length < 16 || headerToken.length < 16) {
+    return { valid: false, reason: "INVALID_TOKEN_LENGTH" };
+  }
+  if (!constantTimeEqual(cookieToken, headerToken)) {
+    return { valid: false, reason: "CSRF_TOKEN_MISMATCH" };
+  }
+  return { valid: true };
+}
+
+/**
+ * Valida Origin y Referer contra orígenes autorizados para prevenir peticiones de mutación entre sitios
+ */
+export function validateOriginOrReferer(
+  origin: string | undefined,
+  referer: string | undefined,
+  allowedOrigins: string[],
+): CsrfValidationResult {
+  if (origin) {
+    if (allowedOrigins.includes(origin)) {
+      return { valid: true };
+    }
+    return { valid: false, reason: "ORIGIN_NOT_ALLOWED" };
+  }
+
+  if (referer) {
+    try {
+      const parsedUrl = new URL(referer);
+      if (allowedOrigins.includes(parsedUrl.origin)) {
+        return { valid: true };
+      }
+      return { valid: false, reason: "REFERER_NOT_ALLOWED" };
+    } catch {
+      return { valid: false, reason: "MALFORMED_REFERER" };
+    }
+  }
+
+  return { valid: false, reason: "MISSING_ORIGIN_AND_REFERER" };
+}

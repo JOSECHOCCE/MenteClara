@@ -40,7 +40,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/common/security/`, `apps/api/test/`
   - _Criterios_: Matriz endpoint/rol/propiedad y guards con denegación por defecto; prohibición de admin en fichas clínicas; pruebas de IDOR y cuenta suspendida.
   - _Evidencia_: [`docs/evidencias/sec-001-permissions-ownership.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-001-permissions-ownership.md)
-- [ ] **CM-SEC-002**: Proteger cookies, CORS y CSRF de escrituras
+- [x] **CM-SEC-002**: Proteger cookies, CORS y CSRF de escrituras
+  - _Dependencias_: CM-SEC-001
+  - _Superficies_: `packages/contracts/`, `apps/api/src/common/security/`, `apps/api/test/`
+  - _Criterios_: Cookies de sesión `HttpOnly` y `SameSite=Strict`; CORS con credenciales y lista blanca; CSRF estricto por doble token para mutaciones (POST/PUT/PATCH/DELETE).
+  - _Evidencia_: [`docs/evidencias/sec-002-cookies-cors-csrf.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-002-cookies-cors-csrf.md)
 - [ ] **CM-SEC-003**: Normalizar validación, errores y límites de tamaño
 - [ ] **CM-SEC-004**: Crear auditoría append-only y logs redactados
 - [ ] **CM-SEC-005**: Implementar idempotencia transaccional
@@ -71,3 +75,5 @@ Principios rectores:
 ## 4. Registro de Evidencias
 
 - [`docs/evidencias/sec-001-permissions-ownership.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-001-permissions-ownership.md) — Matriz de permisos centrales, denegación por defecto, Anti-IDOR (404) y aislamiento clínico de ADMIN. Total pruebas: 119 (+27 nuevas).
+- [`docs/evidencias/sec-002-cookies-cors-csrf.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-002-cookies-cors-csrf.md) — Cookies de sesión HttpOnly y SameSite=Strict, CORS institucional con credentials y protección Anti-CSRF por doble submit. Total pruebas: 146 (+27 nuevas).
+
