@@ -9,6 +9,10 @@ import {
   QrShareableField,
   SYNTHETIC_SEED_TAG,
   SeedModuleId,
+  ResourceKind,
+  PermissionAction,
+  AuthenticatedUser,
+  evaluateAccessPermission,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -66,5 +70,146 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
     expect(moduleIds).toContain(SeedModuleId.F0_FOUNDATIONS);
     expect(moduleIds).toContain(SeedModuleId.F1_IDENTITY);
     expect(moduleIds).toContain(SeedModuleId.F2_EVALUATIONS);
+  });
+
+  describe("Matriz de Seguridad y Ownership Central (CM-SEC-001 / RNF-SEC-03, RNF-SEC-04)", () => {
+    const studentUser: AuthenticatedUser = {
+      id: "student-1",
+      email: "estudiante1@unsch.edu.pe",
+      roles: [UserRole.STUDENT],
+      status: AccountStatus.ACTIVE,
+    };
+
+    const adminUser: AuthenticatedUser = {
+      id: "admin-1",
+      email: "admin@unsch.edu.pe",
+      roles: [UserRole.ADMIN],
+      status: AccountStatus.ACTIVE,
+    };
+
+    const psychologistUser: AuthenticatedUser = {
+      id: "psico-1",
+      email: "psicologo@unsch.edu.pe",
+      roles: [UserRole.PSYCHOLOGIST],
+      status: AccountStatus.ACTIVE,
+    };
+
+    const reviewerUser: AuthenticatedUser = {
+      id: "revisor-1",
+      email: "revisor@unsch.edu.pe",
+      roles: [UserRole.CLINICAL_REVIEWER],
+      status: AccountStatus.ACTIVE,
+    };
+
+    it("permite a un estudiante acceder a sus propios recursos privados (Ownership legítimo)", () => {
+      const decision = evaluateAccessPermission({
+        user: studentUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.ASSESSMENT_DRAFT,
+        resourceOwnerId: "student-1",
+      });
+      expect(decision.granted).toBe(true);
+    });
+
+    it("bloquea con OWNERSHIP_VIOLATION_IDOR si StudentA intenta acceder a recurso de StudentB (RNF-SEC-04)", () => {
+      const decision = evaluateAccessPermission({
+        user: studentUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.ASSESSMENT_DRAFT,
+        resourceOwnerId: "student-2", // Dueño diferente
+      });
+      expect(decision.granted).toBe(false);
+      expect(decision.reason).toBe("OWNERSHIP_VIOLATION_IDOR");
+    });
+
+    it("prohíbe terminantemente al ADMIN acceder a evaluaciones o fichas clínicas individuales (RNF-SEC-03/CA-02)", () => {
+      const decision = evaluateAccessPermission({
+        user: adminUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.ASSESSMENT,
+        resourceOwnerId: "student-1",
+      });
+      expect(decision.granted).toBe(false);
+      expect(decision.reason).toBe("ADMIN_CLINICAL_ACCESS_PROHIBITED");
+    });
+
+    it("bloquea a un estudiante acceder a rutas de configuración de reglas o admin (RNF-SEC-03/CA-01)", () => {
+      const decisionRules = evaluateAccessPermission({
+        user: studentUser,
+        action: PermissionAction.UPDATE,
+        resource: ResourceKind.RULE_CONFIGURATION,
+      });
+      expect(decisionRules.granted).toBe(false);
+      expect(decisionRules.reason).toBe("ROLE_NOT_CLINICAL_REVIEWER");
+
+      const decisionAdmin = evaluateAccessPermission({
+        user: studentUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.ADMIN_METRICS,
+      });
+      expect(decisionAdmin.granted).toBe(false);
+      expect(decisionAdmin.reason).toBe("ROLE_NOT_ADMIN");
+    });
+
+    it("permite a un psicólogo consultar pases QR pero no editar reglas clínicas", () => {
+      const decisionQr = evaluateAccessPermission({
+        user: psychologistUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.QR_PASS,
+        resourceOwnerId: "student-1",
+      });
+      expect(decisionQr.granted).toBe(true);
+
+      const decisionRules = evaluateAccessPermission({
+        user: psychologistUser,
+        action: PermissionAction.UPDATE,
+        resource: ResourceKind.RULE_CONFIGURATION,
+      });
+      expect(decisionRules.granted).toBe(false);
+    });
+
+    it("permite al revisor clínico gestionar reglas psicométricas y protocolos de crisis", () => {
+      const decisionRules = evaluateAccessPermission({
+        user: reviewerUser,
+        action: PermissionAction.UPDATE,
+        resource: ResourceKind.RULE_CONFIGURATION,
+      });
+      expect(decisionRules.granted).toBe(true);
+
+      const decisionCrisis = evaluateAccessPermission({
+        user: reviewerUser,
+        action: PermissionAction.UPDATE,
+        resource: ResourceKind.CRISIS_PROTOCOL,
+      });
+      expect(decisionCrisis.granted).toBe(true);
+    });
+
+    it("deniega de forma absoluta cualquier operación si la cuenta está SUSPENDIDA o DESACTIVADA", () => {
+      const suspendedUser: AuthenticatedUser = {
+        ...studentUser,
+        status: AccountStatus.SUSPENDED,
+      };
+      const decisionSuspended = evaluateAccessPermission({
+        user: suspendedUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.ASSESSMENT_DRAFT,
+        resourceOwnerId: suspendedUser.id,
+      });
+      expect(decisionSuspended.granted).toBe(false);
+      expect(decisionSuspended.reason).toBe("ACCOUNT_SUSPENDED");
+
+      const deactivatedUser: AuthenticatedUser = {
+        ...studentUser,
+        status: AccountStatus.DEACTIVATED,
+      };
+      const decisionDeactivated = evaluateAccessPermission({
+        user: deactivatedUser,
+        action: PermissionAction.READ,
+        resource: ResourceKind.ASSESSMENT_DRAFT,
+        resourceOwnerId: deactivatedUser.id,
+      });
+      expect(decisionDeactivated.granted).toBe(false);
+      expect(decisionDeactivated.reason).toBe("ACCOUNT_DEACTIVATED");
+    });
   });
 });

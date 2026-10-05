@@ -1,0 +1,73 @@
+# Feature: F1 — Identidad, Consentimientos y Seguridad Transversal
+
+- **Documento:** `odd/tasks/f1-identity-security.md`
+- **Topic Engram:** `odd/f1-identity-security/tasks`
+- **Bloque:** F1 (CM-SEC-001 a CM-SEC-007, CM-IDN-001 a CM-IDN-013)
+- **Modo TDD:** ON para contratos, políticas de autorización y guards de backend
+- **Estado global:** EN_CURSO
+
+---
+
+## 1. Contexto y Objetivo
+
+El objetivo del bloque F1 es implementar la capa integral de seguridad transversal, modelo de identidad institucional, autenticación con sesiones server-side, control de accesos basado en roles (RBAC), control estricto de propiedad (Ownership), consentimiento informado ético versionado y mecanismos de revocabilidad/privacidad del estudiante de la UNSCH.
+
+Principios rectores:
+
+1. **Denegación por defecto:** Toda ruta requiere autenticación explícita salvo que esté rotulada como pública.
+2. **Aislamiento absoluto entre estudiantes:** El Estudiante A jamás puede consultar, inferir ni mutar información del Estudiante B (prevención radical de IDOR).
+3. **Aislamiento clínico:** El Administrador (`ADMIN`) no clínico no tiene acceso a respuestas de cuestionarios (PHQ-9/GAD-7) ni notas personales del estudiante.
+4. **Consentimiento previo obligatorio:** Las autoevaluaciones, el copiloto LLM y el pase QR exigen consentimiento informado vigente y aceptado.
+5. **Prioridad ética de crisis:** El agotamiento de cuotas de LLM o el rate limiting jamás bloquean el acceso al protocolo de crisis ni a los teléfonos de emergencia (Línea 113, psicología presencial).
+
+---
+
+## 2. Restricciones y Contratos
+
+1. **Sin tokens JWT en localStorage:** La autenticación se maneja con cookies seguras (`HttpOnly`, `Secure`, `SameSite=Strict/Lax`) e invalidación inmediata en el servidor (tabla `sessions`).
+2. **Contraseñas seguras:** Hashing unidireccional y robusto (Argon2id o Bcrypt) con salt único.
+3. **Cero PII en logs:** Prohibido registrar contraseñas, tokens de sesión o respuestas íntimas en archivos de log o consola.
+4. **Auditoría inmutable:** Modificaciones de roles, suspensiones de cuenta y eventos de acceso se registran en `audit_events`.
+
+---
+
+## 3. Plan de Tareas y Estado
+
+### A. Seguridad Transversal
+
+- [x] **CM-SEC-001**: Definir permisos y ownership centrales
+  - _Dependencias_: CM-FND-005, CM-FND-007
+  - _Superficies_: `packages/contracts/`, `apps/api/src/common/security/`, `apps/api/test/`
+  - _Criterios_: Matriz endpoint/rol/propiedad y guards con denegación por defecto; prohibición de admin en fichas clínicas; pruebas de IDOR y cuenta suspendida.
+  - _Evidencia_: [`docs/evidencias/sec-001-permissions-ownership.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-001-permissions-ownership.md)
+- [ ] **CM-SEC-002**: Proteger cookies, CORS y CSRF de escrituras
+- [ ] **CM-SEC-003**: Normalizar validación, errores y límites de tamaño
+- [ ] **CM-SEC-004**: Crear auditoría append-only y logs redactados
+- [ ] **CM-SEC-005**: Implementar idempotencia transaccional
+- [ ] **CM-SEC-006**: Configurar rate limits sin bloquear ayuda por cuota LLM
+- [ ] **CM-SEC-007**: Sanitizar renderizado y aplicar encabezados web
+
+### B. Identidad, Cuentas y Autenticación
+
+- [ ] **CM-IDN-001**: Crear modelo y contratos de identidad
+- [ ] **CM-IDN-002**: Implementar registro con hash de contraseña
+- [ ] **CM-IDN-003**: Implementar sesiones y login/logout
+- [ ] **CM-IDN-004**: Construir pantallas de acceso y dashboard por rol
+- [ ] **CM-IDN-005**: Implementar gestión de roles y estados con autorización
+- [ ] **CM-IDN-006**: Conectar correo capturado de demo
+- [ ] **CM-IDN-007**: Implementar recuperación y confirmación de contraseña
+- [ ] **CM-IDN-008**: Construir recuperación en navegador
+
+### C. Consentimiento Informado y Privacidad
+
+- [ ] **CM-IDN-009**: Versionar textos y aceptaciones de consentimiento
+- [ ] **CM-IDN-010**: Aplicar guards y pantallas de consentimiento
+- [ ] **CM-IDN-011**: Revocar consentimiento y cascadas de acceso
+- [ ] **CM-IDN-012**: Implementar solicitud de desactivación y eliminación demo
+- [ ] **CM-IDN-013**: Construir gestión propia de privacidad y cuenta
+
+---
+
+## 4. Registro de Evidencias
+
+- [`docs/evidencias/sec-001-permissions-ownership.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-001-permissions-ownership.md) — Matriz de permisos centrales, denegación por defecto, Anti-IDOR (404) y aislamiento clínico de ADMIN. Total pruebas: 119 (+27 nuevas).
