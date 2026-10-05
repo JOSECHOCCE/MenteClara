@@ -1,6 +1,6 @@
 # CM-FND-006 — Separar configuración pública y secreta
 
-Bloque: F0. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F0. Estado: **VERIFICADO**. Evidencia: [fnd-006-config-secrets.md](../../evidencias/fnd-006-config-secrets.md).
 
 ## Preparación
 

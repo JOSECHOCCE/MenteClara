@@ -69,10 +69,11 @@ El objetivo del bloque F0 es establecer las fundaciones del sistema de forma rep
   - _Evidencia_: `docs/evidencias/fnd-005-prisma-migrations.md`
   - _Resultado_: Esquema Prisma configurado con modelos `audit_events` y `system_settings` (UUID, timestamps UTC, JSONB). Migración `20261005162400_init_foundations` aplicada con éxito e idempotencia comprobada en `campusmente_db` y `campusmente_test`. Cliente generado y verificado con 3 tests de integración pasando.
 
-- [ ] **CM-FND-006**: Separar configuración pública y secreta
+- [x] **CM-FND-006**: Separar configuración pública y secreta
   - _Dependencias_: CM-FND-002
-  - _Superficies_: `.gitignore`, `.env.example`, `packages/config/src/env.ts`
-  - _Criterios_: Validación tipada con Zod; omisión de variable requerida genera fallo redactado sin filtrar secretos; `.env` excluido en `.gitignore`.
+  - _Superficies_: `.gitignore`, `.env.example`, `apps/web/.env.example`, `apps/api/.env.example`, `packages/config/src/env.ts`, `packages/config/src/env.spec.ts`, `scripts/scan-secrets.mjs`
+  - _Evidencia_: `docs/evidencias/fnd-006-config-secrets.md`
+  - _Resultado_: Validación tipada con Zod (`apiEnvSchema`, `webEnvSchema`). Omisión de variables obligatorias genera fallo redactado sin filtrar secretos (input sensible omitido). Frontend web estrictamente aislado sin variables privadas. Escáner `scripts/scan-secrets.mjs` verificado con 0 fugas y 5 pruebas unitarias automatizadas pasando.
 
 - [ ] **CM-FND-007**: Configurar pruebas unitarias y API con DB temporal
   - _Dependencias_: CM-FND-003, CM-FND-005

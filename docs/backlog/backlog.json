@@ -144,8 +144,10 @@
         "apps/api/**",
         "packages/config/**"
       ],
-      "status": "PLANIFICADO",
-      "evidence": [],
+      "status": "VERIFICADO",
+      "evidence": [
+        "docs/evidencias/fnd-006-config-secrets.md"
+      ],
       "decision_gates": []
     },
     {
