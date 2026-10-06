@@ -4,10 +4,13 @@ import {
   Optional,
   BadRequestException,
   ConflictException,
+  UnauthorizedException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
 import { PasswordHasherService } from "./password-hasher.service.js";
+import { SessionService } from "./session.service.js";
 import {
   normalizeEmail,
   isValidEmail,
@@ -32,8 +35,28 @@ export interface RegisterStudentParams {
   requestId?: string;
 }
 
+export interface LoginParams {
+  email: string;
+  password: string;
+  clientIp?: string;
+  userAgent?: string;
+  requestId?: string;
+}
+
+export interface LoginResult {
+  sessionToken: string;
+  user: UserProfileDto;
+}
+
+export interface LogoutParams {
+  sessionToken?: string;
+  userId?: string;
+  clientIp?: string;
+  requestId?: string;
+}
+
 /**
- * Servicio de dominio de Identidad y Cuentas (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-SEC-02)
+ * Servicio de dominio de Identidad, Cuentas y Sesiones (CM-IDN-001, CM-IDN-002, CM-IDN-003)
  */
 @Injectable()
 export class IdentityService {
@@ -42,6 +65,8 @@ export class IdentityService {
     private readonly prisma: PrismaService,
     @Inject(PasswordHasherService)
     private readonly passwordHasher: PasswordHasherService,
+    @Inject(SessionService)
+    private readonly sessionService: SessionService,
     @Optional()
     @Inject(AuditService)
     private readonly auditService?: AuditService,
@@ -158,6 +183,152 @@ export class IdentityService {
         });
       }
       throw err;
+    }
+  }
+
+  /**
+   * Autentica a un usuario verificando contraseña contra hash y emite una sesión persistente (RF-AUTH-03, RNF-SEC-05)
+   * Devuelve mensaje genérico ante credenciales inválidas para evitar enumeración de cuentas (RF-AUTH-03/CA-02, HU-AUTH-02/CA-02).
+   */
+  async login(params: LoginParams): Promise<LoginResult> {
+    const normalized = normalizeEmail(params.email);
+
+    const genericInvalidError = new UnauthorizedException({
+      code: ApiErrorCode.INVALID_CREDENTIALS,
+      message:
+        "Correo electrónico o contraseña incorrectos (RF-AUTH-03/CA-02, HU-AUTH-02/CA-02).",
+    });
+
+    if (!normalized || !params.password) {
+      throw genericInvalidError;
+    }
+
+    const user = await this.findByEmail(normalized);
+
+    if (!user) {
+      await this.recordLoginFailure(params, genericInvalidError);
+      throw genericInvalidError;
+    }
+
+    const isMatch = await this.passwordHasher.verify(
+      params.password,
+      user.passwordHash,
+    );
+
+    if (!isMatch) {
+      await this.recordLoginFailure(params, genericInvalidError, user.id);
+      throw genericInvalidError;
+    }
+
+    // Control de estados de cuenta bloqueados
+    if (user.status === AccountStatus.SUSPENDED) {
+      await this.recordLoginFailure(params, genericInvalidError, user.id);
+      throw new ForbiddenException({
+        code: ApiErrorCode.FORBIDDEN,
+        message:
+          "Cuenta suspendida: No tiene autorización para ingresar al sistema.",
+      });
+    }
+
+    if (user.status === AccountStatus.DEACTIVATED) {
+      throw new ForbiddenException({
+        code: ApiErrorCode.FORBIDDEN,
+        message: "Cuenta desactivada: Acceso restringido.",
+      });
+    }
+
+    // Creación de sesión persistente con hash SHA-256
+    const { sessionToken } = await this.sessionService.createSession({
+      userId: user.id,
+      userAgent: params.userAgent,
+      ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+    });
+
+    // Actualización de actividad en user
+    try {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { updatedAt: new Date() },
+      });
+    } catch {
+      // No bloqueante
+    }
+
+    // Auditoría de login exitoso
+    if (this.auditService) {
+      try {
+        const primaryRole =
+          user.userRoles?.[0]?.role?.code || UserRole.STUDENT;
+        await this.auditService.record({
+          action: AuditAction.AUTH_LOGIN,
+          entityType: "USER",
+          entityId: user.id,
+          actorId: user.id,
+          actorRole: primaryRole as UserRole,
+          outcome: AuditOutcome.SUCCESS,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+        });
+      } catch {
+        // Fallo de auditoría no bloquea login
+      }
+    }
+
+    return {
+      sessionToken,
+      user: sanitizeUserDto(user),
+    };
+  }
+
+  /**
+   * Cierra la sesión activa invalidando el registro en base de datos (RNF-SEC-05/CA-01)
+   */
+  async logout(params: LogoutParams): Promise<void> {
+    if (params.sessionToken) {
+      await this.sessionService.invalidateSession(params.sessionToken);
+    }
+
+    if (this.auditService && params.userId) {
+      try {
+        await this.auditService.record({
+          action: AuditAction.AUTH_LOGOUT,
+          entityType: "USER",
+          entityId: params.userId,
+          actorId: params.userId,
+          actorRole: UserRole.STUDENT,
+          outcome: AuditOutcome.SUCCESS,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+  }
+
+  private async recordLoginFailure(
+    params: LoginParams,
+    _error: Error,
+    userId?: string,
+  ): Promise<void> {
+    if (this.auditService) {
+      try {
+        await this.auditService.record({
+          action: AuditAction.AUTH_LOGIN_FAILED,
+          entityType: "USER",
+          entityId: userId || "unauthenticated-attempt",
+          actorId: userId || "anonymous",
+          actorRole: UserRole.STUDENT,
+          outcome: AuditOutcome.FAILED,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+          metadata: {
+            attemptedEmail: normalizeEmail(params.email),
+          },
+        });
+      } catch {
+        // No bloqueante
+      }
     }
   }
 

@@ -83,7 +83,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/identity/`, `apps/api/test/`
   - _Criterios_: Derivación de contraseñas con `scrypt` y sal aleatoria independiente de 16 bytes (`RNF-SEC-02/CA-01`, `RF-AUTH-01/CA-04`); verificación en tiempo constante con `timingSafeEqual`; validación de política de longitud (8-128 chars); endpoint público `POST /auth/register` con lista blanca estricta Zod y sanitización; rol inmutable `STUDENT`; auditoría inmutable de `USER_REGISTERED`.
   - _Evidencia_: [`docs/evidencias/idn-002-registration-password-hashing.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-002-registration-password-hashing.md)
-- [ ] **CM-IDN-003**: Implementar sesiones y login/logout
+- [x] **CM-IDN-003**: Implementar sesiones y login/logout
+  - _Dependencias_: CM-IDN-002, CM-SEC-002, CM-SEC-004
+  - _Superficies_: `packages/contracts/`, `apps/api/src/identity/`, `apps/api/src/common/security/`, `apps/api/src/app.module.ts`, `apps/api/test/`
+  - _Criterios_: Hash SHA-256 de token de sesión en BD (`token_hash`); cookie HttpOnly, SameSite=Strict (`cm_session`); middleware de autenticación por sesión (`SessionAuthMiddleware`) que hidrata `req.user`; login genérico (`POST /auth/login`) con HTTP 401 ante credenciales inválidas; logout (`POST /auth/logout`) con invalidación en BD (`is_valid=false`) y limpieza de cookie; rechazo de sesión expirada o revocada y cuenta suspendida (403); auditoría append-only de `AUTH_LOGIN`, `AUTH_LOGIN_FAILED`, `AUTH_LOGOUT`.
+  - _Evidencia_: [`docs/evidencias/idn-003-sessions-login-logout.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-003-sessions-login-logout.md)
 - [ ] **CM-IDN-004**: Construir pantallas de acceso y dashboard por rol
 - [ ] **CM-IDN-005**: Implementar gestión de roles y estados con autorización
 - [ ] **CM-IDN-006**: Conectar correo capturado de demo
@@ -111,5 +115,6 @@ Principios rectores:
 - [`docs/evidencias/sec-007-web-headers-sanitization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-007-web-headers-sanitization.md) — Sanitización de renderizado contra XSS (`SafeHtml`, `SafeMarkdown`), encabezados de seguridad web (CSP, Anti-framing DENY, nosniff, Referrer-Policy, HSTS) y directivas anti-caché en API. Total pruebas: 266 (+22 nuevas).
 - [`docs/evidencias/idn-001-identity-model-contracts.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-001-identity-model-contracts.md) — Modelo relacional de identidad y sesiones en PostgreSQL/Prisma, contratos de dominio puros (normalización, rol inicial forzado STUDENT, sanitización sin secretos) y captura de colisiones 409 USER_ALREADY_EXISTS. Total pruebas: 279 (+13 nuevas).
 - [`docs/evidencias/idn-002-registration-password-hashing.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-002-registration-password-hashing.md) — Derivación criptográfica de contraseñas con scrypt y sal aleatoria independiente, endpoint público POST /auth/register con lista blanca estricta Zod y verificación con timingSafeEqual. Total pruebas: 295 (+16 nuevas).
+- [`docs/evidencias/idn-003-sessions-login-logout.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-003-sessions-login-logout.md) — Sesiones de autenticación con hash SHA-256 persistente, cookies HttpOnly SameSite=Strict, middleware de resolución de identidad, login con respuesta genérica anti-enumeración y revocación en logout. Total pruebas: 313 (+18 nuevas).
 
 

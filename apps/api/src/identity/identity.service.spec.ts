@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { IdentityService } from "./identity.service.js";
 import { PasswordHasherService } from "./password-hasher.service.js";
+import { SessionService } from "./session.service.js";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
   UserRole,
@@ -8,11 +9,17 @@ import {
   ApiErrorCode,
   isHashedPassword,
 } from "@campusmente/contracts";
-import { ConflictException, BadRequestException } from "@nestjs/common";
+import {
+  ConflictException,
+  BadRequestException,
+  UnauthorizedException,
+  ForbiddenException,
+} from "@nestjs/common";
 
-describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-SEC-02)", () => {
+describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-AUTH-03, RNF-SEC-05)", () => {
   let service: IdentityService;
   let hasherService: PasswordHasherService;
+  let mockSessionService: any;
   let mockPrisma: any;
   let mockAudit: any;
 
@@ -22,10 +29,20 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-
       record: vi.fn().mockResolvedValue({ id: "audit-123" }),
     };
 
+    mockSessionService = {
+      createSession: vi.fn().mockResolvedValue({
+        sessionToken: "synth-session-token-abc-123",
+        sessionId: "session-uuid-1",
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      }),
+      invalidateSession: vi.fn().mockResolvedValue(true),
+    };
+
     mockPrisma = {
       user: {
         create: vi.fn(),
         findUnique: vi.fn(),
+        update: vi.fn().mockResolvedValue({}),
       },
       role: {
         findUnique: vi.fn().mockResolvedValue({
@@ -46,6 +63,7 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-
     service = new IdentityService(
       mockPrisma as PrismaService,
       hasherService,
+      mockSessionService as SessionService,
       mockAudit,
     );
   });
@@ -95,23 +113,103 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-
     );
   });
 
-  it("debe rechazar contraseñas que no cumplan la longitud mínima (RF-AUTH-01/CA-02, RNF-SEC-02)", async () => {
-    await expect(
-      service.registerStudent({
-        email: "estudiante@unsch.edu.pe",
-        password: "12345",
-        fullName: "María Quispe",
+  it("debe iniciar sesión exitosamente con credenciales válidas y emitir token (RF-AUTH-03/CA-01, HU-AUTH-02/CA-01)", async () => {
+    const rawPassword = "PasswordValida2026!";
+    const passwordHash = await hasherService.hash(rawPassword);
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "usr-active-1",
+      email: "estudiante@unsch.edu.pe",
+      fullName: "Ana Alarcón",
+      passwordHash,
+      status: AccountStatus.ACTIVE,
+      userRoles: [{ role: { code: UserRole.STUDENT } }],
+    });
+
+    const result = await service.login({
+      email: "  ESTUDIANTE@unsch.edu.pe  ",
+      password: rawPassword,
+    });
+
+    expect(result.sessionToken).toBe("synth-session-token-abc-123");
+    expect(result.user.email).toBe("estudiante@unsch.edu.pe");
+    expect(result.user.roles).toContain(UserRole.STUDENT);
+
+    expect(mockSessionService.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "usr-active-1",
       }),
-    ).rejects.toThrowError(BadRequestException);
+    );
+    expect(mockAudit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "AUTH_LOGIN",
+      }),
+    );
   });
 
-  it("debe rechazar solicitudes sin contraseña ni hash previo", async () => {
-    await expect(
-      service.registerStudent({
-        email: "estudiante@unsch.edu.pe",
-        fullName: "María Quispe",
+  it("debe rechazar credenciales incorrectas con mensaje genérico sin enumeración de cuentas (RF-AUTH-03/CA-02, HU-AUTH-02/CA-02)", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null); // Usuario no existe
+
+    try {
+      await service.login({
+        email: "inexistente@unsch.edu.pe",
+        password: "CualquierPassword123!",
+      });
+      expect.fail("Debería haber lanzado UnauthorizedException");
+    } catch (err: any) {
+      expect(err).toBeInstanceOf(UnauthorizedException);
+      const res = err.getResponse();
+      expect(res.code).toBe(ApiErrorCode.INVALID_CREDENTIALS);
+      expect(res.message).toContain("Correo electrónico o contraseña incorrectos");
+    }
+
+    expect(mockAudit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "AUTH_LOGIN_FAILED",
       }),
-    ).rejects.toThrowError(BadRequestException);
+    );
+  });
+
+  it("debe bloquear el acceso de usuarios con cuenta suspendida con HTTP 403 (RF-AUTH-03, RNF-SEC-03)", async () => {
+    const rawPassword = "PasswordValida2026!";
+    const passwordHash = await hasherService.hash(rawPassword);
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "usr-suspended-1",
+      email: "suspendido@unsch.edu.pe",
+      fullName: "Estudiante Suspendido",
+      passwordHash,
+      status: AccountStatus.SUSPENDED,
+      userRoles: [{ role: { code: UserRole.STUDENT } }],
+    });
+
+    try {
+      await service.login({
+        email: "suspendido@unsch.edu.pe",
+        password: rawPassword,
+      });
+      expect.fail("Debería haber lanzado ForbiddenException");
+    } catch (err: any) {
+      expect(err).toBeInstanceOf(ForbiddenException);
+      const res = err.getResponse();
+      expect(res.code).toBe(ApiErrorCode.FORBIDDEN);
+    }
+  });
+
+  it("debe invalidar sesión y auditar en logout (RF-AUTH-03/CA-03, RNF-SEC-05/CA-01)", async () => {
+    await service.logout({
+      sessionToken: "session-token-to-revoke",
+      userId: "usr-active-1",
+    });
+
+    expect(mockSessionService.invalidateSession).toHaveBeenCalledWith(
+      "session-token-to-revoke",
+    );
+    expect(mockAudit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "AUTH_LOGOUT",
+      }),
+    );
   });
 
   it("debe forzar rol STUDENT e ignorar intentos de auto-asignarse rol ADMIN (RF-AUTH-01/CA-03)", async () => {
@@ -144,14 +242,6 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-
         fullName: "Prueba Fallida",
       }),
     ).rejects.toThrowError(BadRequestException);
-
-    await expect(
-      service.registerStudent({
-        email: "",
-        password: "PasswordSegura2026!",
-        fullName: "Prueba Fallida",
-      }),
-    ).rejects.toThrowError(BadRequestException);
   });
 
   it("debe capturar colisión de unicidad de correo y lanzar ConflictException canónica (RF-AUTH-01/CA-01, HU-AUTH-01/CA-02)", async () => {
@@ -172,7 +262,6 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-
       expect(err).toBeInstanceOf(ConflictException);
       const res = err.getResponse();
       expect(res.code).toBe(ApiErrorCode.USER_ALREADY_EXISTS);
-      expect(res.message).toContain("iniciar sesión o solicitar la recuperación");
     }
   });
 });

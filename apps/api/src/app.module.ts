@@ -15,7 +15,7 @@ import {
   RateLimiterGuard,
   SecurityHeadersMiddleware,
 } from "./common/index.js";
-import { IdentityModule } from "./identity/index.js";
+import { IdentityModule, SessionAuthMiddleware } from "./identity/index.js";
 
 @Module({
   imports: [
@@ -56,7 +56,9 @@ import { IdentityModule } from "./identity/index.js";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(SecurityHeadersMiddleware).forRoutes("*");
+    consumer
+      .apply(SecurityHeadersMiddleware, SessionAuthMiddleware)
+      .forRoutes("*");
   }
 }
 

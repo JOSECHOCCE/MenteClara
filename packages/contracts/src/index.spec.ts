@@ -62,6 +62,9 @@ import {
   verifyPassword,
   isHashedPassword,
   IDENTITY_CONSTRAINTS,
+  hashSessionToken,
+  isSessionExpired,
+  SESSION_CONSTRAINTS,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -1116,6 +1119,42 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
     it("debe incluir USER_REGISTERED en el catálogo de eventos auditables (RNF-AUD-01)", () => {
       expect(AuditAction.USER_REGISTERED).toBe("USER_REGISTERED");
+    });
+  });
+
+  describe("Sesiones y Autenticación (CM-IDN-003 / RF-AUTH-03, RNF-SEC-05)", () => {
+    it("debe generar hash SHA-256 determinista para tokens de sesión (RNF-SEC-02/CA-01)", () => {
+      const rawToken = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+      const hash1 = hashSessionToken(rawToken);
+      const hash2 = hashSessionToken(rawToken);
+
+      expect(hash1).toBe(hash2);
+      expect(hash1).toHaveLength(64);
+      expect(hash1).toMatch(/^[a-f0-9]{64}$/);
+
+      // Manejo de valores vacíos
+      expect(hashSessionToken("")).toBe("");
+      expect(hashSessionToken(null as any)).toBe("");
+    });
+
+    it("debe evaluar correctamente la expiración de sesiones (RNF-SEC-05/CA-02)", () => {
+      // Fecha en el pasado -> expirada
+      const pastDate = new Date(Date.now() - 60000);
+      expect(isSessionExpired(pastDate)).toBe(true);
+
+      // Fecha en el futuro -> activa
+      const futureDate = new Date(Date.now() + 60000);
+      expect(isSessionExpired(futureDate)).toBe(false);
+
+      // Valores nulos o inválidos -> tratados como expirados por seguridad
+      expect(isSessionExpired(null as any)).toBe(true);
+      expect(isSessionExpired("fecha-invalida")).toBe(true);
+    });
+
+    it("debe definir las constantes y duración canónica de sesión (7 días)", () => {
+      expect(SESSION_CONSTRAINTS.TOKEN_BYTES).toBe(32);
+      expect(SESSION_CONSTRAINTS.DEFAULT_DURATION_MS).toBe(7 * 24 * 60 * 60 * 1000);
+      expect(SESSION_CONSTRAINTS.INACTIVITY_LIMIT_MS).toBe(24 * 60 * 60 * 1000);
     });
   });
 });

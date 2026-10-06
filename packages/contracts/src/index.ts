@@ -229,6 +229,7 @@ export interface AuthenticatedUser {
   email: string;
   roles: UserRole[];
   status: AccountStatus;
+  fullName?: string;
 }
 
 /**
@@ -1753,6 +1754,58 @@ export function isHashedPassword(value: string): boolean {
     value.startsWith("$2a$")
   );
 }
+
+// ------------------------------------------------------------------------------
+// Contratos de Sesión y Autenticación (CM-IDN-003 / RF-AUTH-03, RNF-SEC-05)
+// ------------------------------------------------------------------------------
+
+/**
+ * Constantes y restricciones operativas de sesión
+ */
+export const SESSION_CONSTRAINTS = {
+  TOKEN_BYTES: 32,
+  DEFAULT_DURATION_MS: 7 * 24 * 60 * 60 * 1000, // 7 días en milisegundos
+  INACTIVITY_LIMIT_MS: 24 * 60 * 60 * 1000, // 24 horas de inactividad
+} as const;
+
+/**
+ * Genera hash SHA-256 seguro del token de sesión para persistencia en base de datos (RNF-SEC-02/CA-01)
+ * El token original solo reside en la cookie HttpOnly del navegador, jamás en texto plano en la BD.
+ */
+export function hashSessionToken(token: string): string {
+  if (!token || typeof token !== "string") return "";
+  return crypto.createHash("sha256").update(token.trim()).digest("hex");
+}
+
+/**
+ * Evalúa si una fecha de expiración ya ha sido superada (RNF-SEC-05/CA-02)
+ */
+export function isSessionExpired(expiresAt: Date | string): boolean {
+  if (!expiresAt) return true;
+  const expTime = expiresAt instanceof Date ? expiresAt.getTime() : new Date(expiresAt).getTime();
+  if (isNaN(expTime)) return true;
+  return Date.now() >= expTime;
+}
+
+/**
+ * DTO para solicitud de inicio de sesión (RF-AUTH-03)
+ */
+export interface LoginRequestDto {
+  email: string;
+  password: string;
+}
+
+/**
+ * DTO seguro de sesión activa
+ */
+export interface SessionDto {
+  id: string;
+  userId: string;
+  expiresAt: Date | string;
+  isValid: boolean;
+  createdAt: Date | string;
+}
+
 
 
 
