@@ -621,6 +621,7 @@ export enum ApiErrorCode {
   NOT_FOUND = "NOT_FOUND",
   CONFLICT = "CONFLICT",
   REVISION_CONFLICT = "REVISION_CONFLICT",
+  IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT",
   GONE = "GONE",
   PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE",
   UNPROCESSABLE_ENTITY = "UNPROCESSABLE_ENTITY",
@@ -646,6 +647,7 @@ export function getHttpCodeForError(errorCode: ApiErrorCode): number {
       return 404;
     case ApiErrorCode.CONFLICT:
     case ApiErrorCode.REVISION_CONFLICT:
+    case ApiErrorCode.IDEMPOTENCY_CONFLICT:
       return 409;
     case ApiErrorCode.GONE:
       return 410;
@@ -961,4 +963,129 @@ export function hashIpAddress(
     .createHash("sha256")
     .update(`${salt}:${ip.trim()}`)
     .digest("hex");
+}
+
+// ------------------------------------------------------------------------------
+// Idempotencia Transaccional (CM-SEC-005 / RNF-REL-05, RNF-REL-06, DOC-22)
+// ------------------------------------------------------------------------------
+
+/**
+ * Nombre de cabecera HTTP estándar para idempotencia
+ */
+export const IDEMPOTENCY_HEADER_NAME = "idempotency-key";
+
+/**
+ * Tiempo de retención de clave de idempotencia en entorno demo (24 horas según DOC-22)
+ */
+export const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60; // 86400 segundos
+
+/**
+ * Estados del ciclo de vida de un registro de idempotencia
+ */
+export enum IdempotencyStatus {
+  IN_PROGRESS = "IN_PROGRESS",
+  COMPLETED = "COMPLETED",
+  FAILED = "FAILED",
+}
+
+/**
+ * Valida si una clave de idempotencia cumple con el formato seguro (16 a 128 caracteres, alfanumérico y guiones)
+ */
+export function isValidIdempotencyKey(key: unknown): boolean {
+  if (typeof key !== "string") return false;
+  const trimmed = key.trim();
+  if (trimmed.length < 16 || trimmed.length > 128) return false;
+  return /^[a-zA-Z0-9_\-]+$/.test(trimmed);
+}
+
+/**
+ * Normaliza recursivamente un valor u objeto JSON ordenando sus propiedades para hashing determinista
+ */
+export function canonicalizeJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalizeJson(item)).join(",")}]`;
+  }
+  const keys = Object.keys(value as Record<string, unknown>).sort();
+  const entries = keys.map(
+    (k) => `"${k}":${canonicalizeJson((value as Record<string, unknown>)[k])}`,
+  );
+  return `{${entries.join(",")}}`;
+}
+
+/**
+ * Genera hash SHA-256 determinista e independiente del orden de atributos del payload
+ */
+export function hashPayload(payload: unknown): string {
+  const canonical = canonicalizeJson(payload ?? {});
+  return crypto.createHash("sha256").update(canonical).digest("hex");
+}
+
+/**
+ * Genera hash SHA-256 determinista para la clave de idempotencia
+ */
+export function hashIdempotencyKey(
+  key: string,
+  salt: string = "campusmente-idempotency-2026",
+): string {
+  if (!key) return "";
+  return crypto
+    .createHash("sha256")
+    .update(`${salt}:${key.trim()}`)
+    .digest("hex");
+}
+
+/**
+ * Parámetros para evaluar si una respuesta previa puede ser reproducida (replay)
+ */
+export interface ReplayEvaluationParams {
+  status: IdempotencyStatus | string;
+  actorAuthorized: boolean;
+  resourceRevoked?: boolean;
+}
+
+/**
+ * Resultado de evaluación de replay sensible
+ */
+export interface ReplayEvaluationResult {
+  canReplay: boolean;
+  reason?: "RESOURCE_REVOKED" | "UNAUTHORIZED_ACTOR" | "NOT_COMPLETED";
+}
+
+/**
+ * Evalúa si una respuesta idempotente previa puede ser devuelta como replay sensible (DOC-22 fila 41, 89)
+ * La revocación del recurso o la pérdida de autorización impiden el replay y prevalecen sobre respuestas pasadas.
+ */
+export function canReplayIdempotentResult(
+  params: ReplayEvaluationParams,
+): ReplayEvaluationResult {
+  if (params.status !== IdempotencyStatus.COMPLETED) {
+    return { canReplay: false, reason: "NOT_COMPLETED" };
+  }
+  if (!params.actorAuthorized) {
+    return { canReplay: false, reason: "UNAUTHORIZED_ACTOR" };
+  }
+  if (params.resourceRevoked) {
+    return { canReplay: false, reason: "RESOURCE_REVOKED" };
+  }
+  return { canReplay: true };
+}
+
+/**
+ * Registro de idempotencia en base de datos o almacenamiento en memoria
+ */
+export interface IdempotencyRecordDto {
+  id: string;
+  actorId: string;
+  operation: string;
+  keyHash: string;
+  payloadHash: string;
+  status: IdempotencyStatus;
+  statusCode?: number;
+  responseBody?: unknown;
+  authorizedResultReference?: string;
+  createdAt: Date | string;
+  expiresAt: Date | string;
 }

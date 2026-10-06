@@ -55,7 +55,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/common/audit/`, `apps/api/test/`
   - _Criterios_: Registro inmutable de eventos críticos en `audit_events` (bloqueo de update/delete con `AuditImmutabilityError`); anonimización de IP (`ipHash`); logs estructurados JSON con `requestId` y redacción de contraseñas/secretos.
   - _Evidencia_: [`docs/evidencias/sec-004-audit-logging.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-004-audit-logging.md)
-- [ ] **CM-SEC-005**: Implementar idempotencia transaccional
+- [x] **CM-SEC-005**: Implementar idempotencia transaccional
+  - _Dependencias_: CM-SEC-001, CM-SEC-003, CM-FND-005
+  - _Superficies_: `packages/contracts/`, `apps/api/src/common/idempotency/`, `prisma/`, `apps/api/test/`
+  - _Criterios_: Clave acotada por actor/operación; persistencia en `idempotency_records` con TTL 24h demo; hashing determinista de payload (SHA-256); conflicto 409 ante payload mismatch u operación en proceso; revalidación ética de revocación antes de replay sensible (410 Gone).
+  - _Evidencia_: [`docs/evidencias/sec-005-transactional-idempotency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-005-transactional-idempotency.md)
 - [ ] **CM-SEC-006**: Configurar rate limits sin bloquear ayuda por cuota LLM
 - [ ] **CM-SEC-007**: Sanitizar renderizado y aplicar encabezados web
 
@@ -86,4 +90,5 @@ Principios rectores:
 - [`docs/evidencias/sec-002-cookies-cors-csrf.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-002-cookies-cors-csrf.md) — Cookies de sesión HttpOnly y SameSite=Strict, CORS institucional con credentials y protección Anti-CSRF por doble submit. Total pruebas: 146 (+27 nuevas).
 - [`docs/evidencias/sec-003-validation-errors-limits.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-003-validation-errors-limits.md) — DTOs con lista blanca estricta (forbidNonWhitelisted), filtro global de excepciones sin fugas ni stacks, bloqueo de cargas multipart (415) y límites de payload. Total pruebas: 179 (+33 nuevas).
 - [`docs/evidencias/sec-004-audit-logging.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-004-audit-logging.md) — Auditoría append-only inmutable (`audit_events`), logs estructurados JSON con `requestId`, redacción de PII y anonimización de IP (`ipHash`). Total pruebas: 195 (+16 nuevas).
+- [`docs/evidencias/sec-005-transactional-idempotency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-005-transactional-idempotency.md) — Idempotencia transaccional (`idempotency_records`), hashing SHA-256 de payload, detección de conflicto 409, TTL 24h demo y revalidación de revocación antes de replay sensible. Total pruebas: 225 (+30 nuevas).
 

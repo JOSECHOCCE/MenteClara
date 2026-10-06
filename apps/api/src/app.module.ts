@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD, APP_FILTER } from "@nestjs/core";
+import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module.js";
 import {
@@ -9,15 +9,21 @@ import {
   BlockFileUploadsGuard,
   GlobalExceptionFilter,
   AuditModule,
+  IdempotencyModule,
+  IdempotencyInterceptor,
 } from "./common/index.js";
 
 @Module({
-  imports: [HealthModule, PrismaModule, AuditModule],
+  imports: [HealthModule, PrismaModule, AuditModule, IdempotencyModule],
   controllers: [CsrfController],
   providers: [
     {
       provide: APP_FILTER,
       useClass: GlobalExceptionFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: IdempotencyInterceptor,
     },
     {
       provide: APP_GUARD,

@@ -51,3 +51,25 @@ model SystemSetting {
   @@index([scope], map: "idx_system_settings_scope")
   @@map("system_settings")
 }
+
+// ------------------------------------------------------------------------------
+// Dominio Seguridad / Transversal — Registros de Idempotencia (DOC-09 / DOC-22 / CM-SEC-005)
+// ------------------------------------------------------------------------------
+model IdempotencyRecord {
+  id                        String    @id @default(uuid()) @db.Uuid
+  actorId                   String    @map("actor_id") @db.VarChar(100)
+  operation                 String    @db.VarChar(100)
+  keyHash                   String    @map("key_hash") @db.VarChar(128)
+  payloadHash               String    @map("payload_hash") @db.VarChar(128)
+  status                    String    @default("IN_PROGRESS") @db.VarChar(30) // IN_PROGRESS, COMPLETED, FAILED
+  statusCode                Int?      @map("status_code")
+  responseBody              Json?     @map("response_body") @db.JsonB
+  authorizedResultReference String?   @map("authorized_result_reference") @db.VarChar(150)
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt                 DateTime  @map("expires_at") @db.Timestamptz(6)
+
+  @@unique([actorId, operation, keyHash], map: "uq_idempotency_actor_operation_key")
+  @@index([expiresAt], map: "idx_idempotency_expires_at")
+  @@map("idempotency_records")
+}
+

@@ -34,6 +34,13 @@ import {
   sanitizeAuditMetadata,
   createStructuredLog,
   hashIpAddress,
+  IDEMPOTENCY_HEADER_NAME,
+  IDEMPOTENCY_TTL_SECONDS,
+  isValidIdempotencyKey,
+  hashPayload,
+  hashIdempotencyKey,
+  IdempotencyStatus,
+  canReplayIdempotentResult,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -604,6 +611,101 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(hash1).toBe(hash2); // Determinista para la misma IP y salt
       expect(hash1).not.toBe(hashOtherIp); // Diferente para distinta IP
       expect(hash1).not.toContain("192.168.1.100"); // Sin texto plano
+    });
+  });
+
+  describe("Idempotencia Transaccional (CM-SEC-005 / RNF-REL-05, RNF-REL-06, DOC-22)", () => {
+    it("debe definir la cabecera estándar y el TTL de 24 horas demo", () => {
+      expect(IDEMPOTENCY_HEADER_NAME).toBe("idempotency-key");
+      expect(IDEMPOTENCY_TTL_SECONDS).toBe(24 * 60 * 60); // 86400s
+    });
+
+    it("debe validar formato seguro de clave de idempotencia (16-128 caracteres)", () => {
+      expect(
+        isValidIdempotencyKey("123e4567-e89b-12d3-a456-426614174000"),
+      ).toBe(true);
+      expect(isValidIdempotencyKey("custom-idem-key-user-123456789")).toBe(
+        true,
+      );
+      expect(isValidIdempotencyKey("")).toBe(false);
+      expect(isValidIdempotencyKey("short")).toBe(false); // < 16
+      expect(isValidIdempotencyKey("a".repeat(129))).toBe(false); // > 128
+      expect(isValidIdempotencyKey("key with spaces!!$$")).toBe(false);
+    });
+
+    it("debe calcular hash determinista e insensible al orden de propiedades del payload (SHA-256)", () => {
+      const payload1 = {
+        assessmentId: "123",
+        answers: [1, 2, 3],
+        metadata: { note: "ok" },
+      };
+      const payload2 = {
+        answers: [1, 2, 3],
+        metadata: { note: "ok" },
+        assessmentId: "123",
+      };
+      const payloadDifferent = {
+        assessmentId: "123",
+        answers: [1, 2, 4],
+        metadata: { note: "ok" },
+      };
+
+      const hash1 = hashPayload(payload1);
+      const hash2 = hashPayload(payload2);
+      const hashDiff = hashPayload(payloadDifferent);
+
+      expect(hash1).toMatch(/^[a-f0-9]{64}$/);
+      expect(hash1).toBe(hash2);
+      expect(hash1).not.toBe(hashDiff);
+    });
+
+    it("debe calcular hash determinista para la clave de idempotencia", () => {
+      const key = "test-key-uuid-1234-5678";
+      const hash = hashIdempotencyKey(key);
+      expect(hash).toMatch(/^[a-f0-9]{64}$/);
+      expect(hash).toBe(hashIdempotencyKey(key));
+    });
+
+    it("debe mapear ApiErrorCode.IDEMPOTENCY_CONFLICT a código HTTP 409", () => {
+      expect(ApiErrorCode.IDEMPOTENCY_CONFLICT).toBe("IDEMPOTENCY_CONFLICT");
+      expect(getHttpCodeForError(ApiErrorCode.IDEMPOTENCY_CONFLICT)).toBe(409);
+    });
+
+    it("debe evaluar adecuadamente condiciones de replay sensible impidiendo replay si el recurso está revocado (DOC-22)", () => {
+      // Caso 1: Todo válido
+      const validReplay = canReplayIdempotentResult({
+        status: IdempotencyStatus.COMPLETED,
+        actorAuthorized: true,
+        resourceRevoked: false,
+      });
+      expect(validReplay.canReplay).toBe(true);
+
+      // Caso 2: Recurso revocado -> Replay denegado con RESOURCE_REVOKED
+      const revokedReplay = canReplayIdempotentResult({
+        status: IdempotencyStatus.COMPLETED,
+        actorAuthorized: true,
+        resourceRevoked: true,
+      });
+      expect(revokedReplay.canReplay).toBe(false);
+      expect(revokedReplay.reason).toBe("RESOURCE_REVOKED");
+
+      // Caso 3: Actor ya no autorizado -> Replay denegado con UNAUTHORIZED_ACTOR
+      const unauthorizedReplay = canReplayIdempotentResult({
+        status: IdempotencyStatus.COMPLETED,
+        actorAuthorized: false,
+        resourceRevoked: false,
+      });
+      expect(unauthorizedReplay.canReplay).toBe(false);
+      expect(unauthorizedReplay.reason).toBe("UNAUTHORIZED_ACTOR");
+
+      // Caso 4: Operación no completada (en progreso o fallida) -> NOT_COMPLETED
+      const inProgressReplay = canReplayIdempotentResult({
+        status: IdempotencyStatus.IN_PROGRESS,
+        actorAuthorized: true,
+        resourceRevoked: false,
+      });
+      expect(inProgressReplay.canReplay).toBe(false);
+      expect(inProgressReplay.reason).toBe("NOT_COMPLETED");
     });
   });
 });
