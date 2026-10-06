@@ -12,6 +12,8 @@ export const metadata: Metadata = {
     "Sistema web de detección temprana orientativa y preparación para el servicio presencial de psicología de la Universidad Nacional de San Cristóbal de Huamanga.",
 };
 
+import { Providers } from "./providers";
+
 export default function RootLayout({
   children,
 }: {
@@ -23,7 +25,7 @@ export default function RootLayout({
         <a href="#main-content" className="skip-link">
           Saltar al contenido principal
         </a>
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

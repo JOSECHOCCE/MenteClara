@@ -228,8 +228,19 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   roles: UserRole[];
+  role?: UserRole;
   status: AccountStatus;
   fullName?: string;
+}
+
+/**
+ * Retorna el rol principal del usuario autenticado
+ */
+export function getUserPrimaryRole(user: AuthenticatedUser): UserRole {
+  if (user.role) return user.role;
+  const firstRole = user.roles?.[0];
+  if (firstRole) return firstRole;
+  return UserRole.STUDENT;
 }
 
 /**
@@ -1805,6 +1816,16 @@ export interface SessionDto {
   isValid: boolean;
   createdAt: Date | string;
 }
+
+/**
+ * DTO para solicitud de registro de estudiante (RF-AUTH-01)
+ */
+export interface RegisterRequestDto {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
 
 
 

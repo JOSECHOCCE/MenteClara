@@ -65,6 +65,7 @@ import {
   hashSessionToken,
   isSessionExpired,
   SESSION_CONSTRAINTS,
+  getUserPrimaryRole,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -1157,6 +1158,36 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(SESSION_CONSTRAINTS.INACTIVITY_LIMIT_MS).toBe(24 * 60 * 60 * 1000);
     });
   });
+
+  describe("Resolución de Rol Principal (CM-IDN-004)", () => {
+    it("debe resolver el rol prioritario del usuario autenticado", () => {
+      const userWithRole: AuthenticatedUser = {
+        id: "u-1",
+        email: "admin@unsch.edu.pe",
+        roles: [UserRole.ADMIN],
+        role: UserRole.ADMIN,
+        status: AccountStatus.ACTIVE,
+      };
+      expect(getUserPrimaryRole(userWithRole)).toBe(UserRole.ADMIN);
+
+      const userWithRolesOnly: AuthenticatedUser = {
+        id: "u-2",
+        email: "psico@unsch.edu.pe",
+        roles: [UserRole.PSYCHOLOGIST, UserRole.STUDENT],
+        status: AccountStatus.ACTIVE,
+      };
+      expect(getUserPrimaryRole(userWithRolesOnly)).toBe(UserRole.PSYCHOLOGIST);
+
+      const emptyUser: AuthenticatedUser = {
+        id: "u-3",
+        email: "nuevo@unsch.edu.pe",
+        roles: [],
+        status: AccountStatus.ACTIVE,
+      };
+      expect(getUserPrimaryRole(emptyUser)).toBe(UserRole.STUDENT);
+    });
+  });
 });
+
 
 

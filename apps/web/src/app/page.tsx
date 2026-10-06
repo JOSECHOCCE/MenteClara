@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import { Button, Alert } from "@campusmente/ui";
 
 export default function HomePage() {
@@ -27,12 +28,16 @@ export default function HomePage() {
             className="flex items-center gap-3"
             aria-label="Navegación principal"
           >
-            <Button variant="outline" id="nav-login-btn">
-              Iniciar Sesión
-            </Button>
-            <Button variant="primary" id="nav-register-btn">
-              Crear Cuenta
-            </Button>
+            <Link href="/login">
+              <Button variant="outline" id="nav-login-btn">
+                Iniciar Sesión
+              </Button>
+            </Link>
+            <Link href="/register">
+              <Button variant="primary" id="nav-register-btn">
+                Crear Cuenta
+              </Button>
+            </Link>
           </nav>
         </div>
       </header>
