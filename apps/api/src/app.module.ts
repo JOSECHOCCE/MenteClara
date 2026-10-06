@@ -11,10 +11,18 @@ import {
   AuditModule,
   IdempotencyModule,
   IdempotencyInterceptor,
+  RateLimitModule,
+  RateLimiterGuard,
 } from "./common/index.js";
 
 @Module({
-  imports: [HealthModule, PrismaModule, AuditModule, IdempotencyModule],
+  imports: [
+    HealthModule,
+    PrismaModule,
+    AuditModule,
+    IdempotencyModule,
+    RateLimitModule,
+  ],
   controllers: [CsrfController],
   providers: [
     {
@@ -36,6 +44,10 @@ import {
     {
       provide: APP_GUARD,
       useClass: BlockFileUploadsGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RateLimiterGuard,
     },
   ],
 })

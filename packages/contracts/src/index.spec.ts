@@ -41,6 +41,12 @@ import {
   hashIdempotencyKey,
   IdempotencyStatus,
   canReplayIdempotentResult,
+  RateLimitBucket,
+  DEFAULT_RATE_LIMIT_POLICIES,
+  getGenericRateLimitMessage,
+  detectCriticalSignal,
+  createCrisisResponsePayload,
+  createLlmQuotaExceededPayload,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -706,6 +712,128 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       });
       expect(inProgressReplay.canReplay).toBe(false);
       expect(inProgressReplay.reason).toBe("NOT_COMPLETED");
+    });
+  });
+
+  describe("Rate Limiting y Prioridad Ética de Crisis (CM-SEC-006 / RNF-SEC-06, RNF-LLM-09, DOC-22)", () => {
+    it("debe definir buckets y políticas de rate limit configurables por defecto", () => {
+      expect(RateLimitBucket.AUTH_LOGIN).toBe("AUTH_LOGIN");
+      expect(RateLimitBucket.PASSWORD_RESET).toBe("PASSWORD_RESET");
+      expect(RateLimitBucket.QR_SCAN).toBe("QR_SCAN");
+      expect(RateLimitBucket.LLM_COPILOT).toBe("LLM_COPILOT");
+      expect(RateLimitBucket.GENERAL).toBe("GENERAL");
+
+      expect(
+        DEFAULT_RATE_LIMIT_POLICIES[RateLimitBucket.AUTH_LOGIN].maxRequests,
+      ).toBe(5);
+      expect(
+        DEFAULT_RATE_LIMIT_POLICIES[RateLimitBucket.AUTH_LOGIN].windowSeconds,
+      ).toBe(900); // 15m
+      expect(
+        DEFAULT_RATE_LIMIT_POLICIES[RateLimitBucket.PASSWORD_RESET].maxRequests,
+      ).toBe(3);
+      expect(
+        DEFAULT_RATE_LIMIT_POLICIES[RateLimitBucket.LLM_COPILOT].maxRequests,
+      ).toBe(10);
+      expect(
+        DEFAULT_RATE_LIMIT_POLICIES[RateLimitBucket.LLM_COPILOT].windowSeconds,
+      ).toBe(3600); // 1h
+    });
+
+    it("debe proveer un mensaje genérico para bloqueos de autenticación que no expone existencia de cuentas (RNF-SEC-06/CA-02)", () => {
+      const msg = getGenericRateLimitMessage(RateLimitBucket.AUTH_LOGIN);
+      expect(msg).toContain("Demasiados intentos");
+      expect(msg).not.toContain("usuario");
+      expect(msg).not.toContain("correo");
+      expect(msg).not.toContain("cuenta existente");
+    });
+
+    it("debe detectar señales críticas de riesgo vital en texto libre y en ítem 9 de PHQ-9 (Prioridad Ética)", () => {
+      // Texto con ideación suicida explícita
+      expect(
+        detectCriticalSignal(
+          "Ya no quiero vivir, siento que quiero suicidarme",
+        ),
+      ).toBe(true);
+      expect(
+        detectCriticalSignal("Quiero acabar con todo y terminar con mi vida"),
+      ).toBe(true);
+      expect(detectCriticalSignal("Estoy pensando en matarme")).toBe(true);
+
+      // Texto de consulta psicológica cotidiana no crítica
+      expect(
+        detectCriticalSignal(
+          "Me siento muy estresado con los parciales de anatomía",
+        ),
+      ).toBe(false);
+      expect(
+        detectCriticalSignal(
+          "Tengo dificultades para concentrarme al estudiar",
+        ),
+      ).toBe(false);
+      expect(
+        detectCriticalSignal("¿Qué técnicas de respiración me recomiendas?"),
+      ).toBe(false);
+
+      // Evaluación estructurada PHQ-9 con ítem 9 > 0
+      const assessmentWithRisk = {
+        answers: [
+          { itemCode: "item_1", numericValue: 2 },
+          { itemCode: "item_9", numericValue: 1 }, // Pensamientos de muerte/autolesión
+        ],
+      };
+      expect(detectCriticalSignal(assessmentWithRisk)).toBe(true);
+
+      const assessmentWithoutRisk = {
+        answers: [
+          { itemCode: "item_1", numericValue: 3 },
+          { itemCode: "item_9", numericValue: 0 },
+        ],
+      };
+      expect(detectCriticalSignal(assessmentWithoutRisk)).toBe(false);
+    });
+
+    it("debe construir el payload canónico 422 CRISIS_ROUTED con contactos de auxilio institucional UNSCH (DOC-22)", () => {
+      const crisisPayload = createCrisisResponsePayload({
+        message: "Señal de alerta detectada",
+        requestId: "trace-crisis-123",
+        assessmentId: "eval-synth-001",
+      });
+
+      expect(crisisPayload.error.code).toBe(ApiErrorCode.CRISIS_ROUTED);
+      expect(crisisPayload.error.requestId).toBe("trace-crisis-123");
+      expect(crisisPayload.data.outcome).toBe("CRISIS");
+      expect(crisisPayload.data.assessmentId).toBe("eval-synth-001");
+      expect(
+        crisisPayload.data.guidance.contacts.length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        crisisPayload.data.guidance.contacts.some((c) =>
+          c.phone.includes("113"),
+        ),
+      ).toBe(true);
+      expect(
+        crisisPayload.data.guidance.contacts.some((c) =>
+          c.name.includes("UNSCH"),
+        ),
+      ).toBe(true);
+    });
+
+    it("debe construir respuesta estructurada de cuota LLM agotada con recursos de contingencia sin error técnico (RNF-LLM-09/CA-02, CA-03)", () => {
+      const quotaPayload = createLlmQuotaExceededPayload({
+        requestId: "trace-llm-quota-456",
+        resetInSeconds: 1800,
+      });
+
+      expect(quotaPayload.error.code).toBe(ApiErrorCode.RATE_LIMIT_EXCEEDED);
+      expect(quotaPayload.error.requestId).toBe("trace-llm-quota-456");
+      expect(quotaPayload.error.message).toContain("límite de consultas");
+      expect(quotaPayload.fallbackResources.length).toBeGreaterThanOrEqual(2);
+      expect(
+        quotaPayload.fallbackResources.some(
+          (r) => r.category === "RESPIRACION",
+        ),
+      ).toBe(true);
     });
   });
 });

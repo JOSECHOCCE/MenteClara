@@ -54,8 +54,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           "El tamaño del cuerpo de la solicitud supera el límite permitido de 100 KB.";
       } else if (typeof res === "object" && res !== null) {
         const resObj = res as Record<string, any>;
-        code = resObj.code || this.mapStatusToErrorCode(status);
-        message = resObj.message || exception.message;
+        const innerError =
+          resObj.error && typeof resObj.error === "object"
+            ? resObj.error
+            : null;
+        code =
+          innerError?.code || resObj.code || this.mapStatusToErrorCode(status);
+        message = innerError?.message || resObj.message || exception.message;
         if (Array.isArray(resObj.fieldErrors)) {
           fieldErrors = resObj.fieldErrors;
         }
@@ -111,12 +116,28 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     this.logger.error(safeErrorLog);
 
     // 4. Payload canónico estricto: CERO stack traces al cliente
-    const errorPayload = createApiErrorPayload(
+    const errorPayload: any = createApiErrorPayload(
       code,
       message,
       requestId,
       fieldErrors,
     );
+
+    // Adjuntar datos enriquecidos canónicos (Crisis 422 o contingencia 429 de LLM)
+    if (typeof (exception as any)?.getResponse === "function") {
+      const res = (exception as any).getResponse();
+      if (typeof res === "object" && res !== null) {
+        if (res.data) {
+          errorPayload.data = res.data;
+        }
+        if (res.fallbackResources) {
+          errorPayload.fallbackResources = res.fallbackResources;
+        }
+        if (res.retryAfterSeconds !== undefined) {
+          errorPayload.retryAfterSeconds = res.retryAfterSeconds;
+        }
+      }
+    }
 
     response.status(status).json(errorPayload);
   }

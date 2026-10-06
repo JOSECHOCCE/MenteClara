@@ -1089,3 +1089,261 @@ export interface IdempotencyRecordDto {
   createdAt: Date | string;
   expiresAt: Date | string;
 }
+
+// ------------------------------------------------------------------------------
+// Rate Limiting y Prioridad Ética de Crisis (CM-SEC-006 / RNF-SEC-06, RNF-LLM-09, DOC-22)
+// ------------------------------------------------------------------------------
+
+/**
+ * Categorías o buckets de limitación de tasa (RNF-SEC-06, RNF-LLM-09)
+ */
+export enum RateLimitBucket {
+  AUTH_LOGIN = "AUTH_LOGIN",
+  PASSWORD_RESET = "PASSWORD_RESET",
+  QR_SCAN = "QR_SCAN",
+  LLM_COPILOT = "LLM_COPILOT",
+  GENERAL = "GENERAL",
+}
+
+/**
+ * Política de límite de tasa configurable
+ */
+export interface RateLimitPolicy {
+  maxRequests: number;
+  windowSeconds: number;
+}
+
+/**
+ * Políticas por defecto por categoría (DOC-10, DOC-22)
+ */
+export const DEFAULT_RATE_LIMIT_POLICIES: Record<
+  RateLimitBucket,
+  RateLimitPolicy
+> = {
+  [RateLimitBucket.AUTH_LOGIN]: { maxRequests: 5, windowSeconds: 900 }, // 5 intentos por 15 minutos
+  [RateLimitBucket.PASSWORD_RESET]: { maxRequests: 3, windowSeconds: 900 }, // 3 solicitudes por 15 minutos
+  [RateLimitBucket.QR_SCAN]: { maxRequests: 10, windowSeconds: 60 }, // 10 escaneos por minuto
+  [RateLimitBucket.LLM_COPILOT]: { maxRequests: 10, windowSeconds: 3600 }, // 10 mensajes por hora
+  [RateLimitBucket.GENERAL]: { maxRequests: 100, windowSeconds: 60 }, // 100 peticiones por minuto
+};
+
+/**
+ * Retorna un mensaje genérico para límites de tasa que previene la enumeración de cuentas (RNF-SEC-06/CA-02)
+ */
+export function getGenericRateLimitMessage(bucket: RateLimitBucket): string {
+  switch (bucket) {
+    case RateLimitBucket.AUTH_LOGIN:
+    case RateLimitBucket.PASSWORD_RESET:
+      return "Demasiados intentos de acceso o recuperación. Por motivos de seguridad institucional, intente nuevamente en unos minutos.";
+    case RateLimitBucket.QR_SCAN:
+      return "Demasiadas consultas de pases QR. Por favor, espere antes de intentar un nuevo escaneo.";
+    case RateLimitBucket.LLM_COPILOT:
+      return "Has alcanzado el límite de consultas con el copiloto por este período. Puedes acceder a las guías psicoeducativas y fichas de bienestar en cualquier momento.";
+    case RateLimitBucket.GENERAL:
+    default:
+      return "Demasiadas solicitudes al servidor. Por favor, intente más tarde.";
+  }
+}
+
+/**
+ * Expresiones regulares y palabras clave inequívocas de riesgo vital y crisis
+ */
+const CRITICAL_KEYWORDS = [
+  "suicid",
+  "matarme",
+  "quitarme la vida",
+  "acabar con todo",
+  "terminar con mi vida",
+  "no quiero vivir",
+  "morirme",
+  "deseo morir",
+  "autolesion",
+  "hacerme daño",
+];
+
+/**
+ * Evalúa si una entrada contiene una señal crítica de crisis o riesgo vital (Prioridad Ética)
+ * La presencia de una señal crítica prevalece sobre límites de tasa y cuotas computacionales.
+ */
+export function detectCriticalSignal(input: unknown): boolean {
+  if (!input) return false;
+
+  // Si es texto plano
+  if (typeof input === "string") {
+    const normalized = input
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return CRITICAL_KEYWORDS.some((kw) => {
+      const normKw = kw.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return normalized.includes(normKw);
+    });
+  }
+
+  // Si es un objeto (ej. body de evaluación o mensaje con campos estructurados)
+  if (typeof input === "object") {
+    const obj = input as Record<string, unknown>;
+
+    // Inspección en respuestas estructuradas de autoevaluación (PHQ-9 ítem 9)
+    if (Array.isArray(obj.answers)) {
+      for (const ans of obj.answers) {
+        if (
+          typeof ans === "object" &&
+          ans !== null &&
+          (ans.itemCode === "item_9" || ans.itemCode === "phq9_item_9") &&
+          typeof ans.numericValue === "number" &&
+          ans.numericValue > 0
+        ) {
+          return true; // Ítem 9 de PHQ-9 > 0 indica ideación de autolesión o muerte
+        }
+      }
+    }
+
+    // Inspección recursiva de cadenas de texto dentro del objeto (message, query, concerns, etc.)
+    for (const val of Object.values(obj)) {
+      if (typeof val === "string" && detectCriticalSignal(val)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Información de contacto de emergencia canónica institucional (UNSCH y MINSA)
+ */
+export const INSTITUTIONAL_CRISIS_CONTACTS = [
+  {
+    name: "Línea 113 Salud (Minsa - Opción 5)",
+    phone: "113 (opción 5)",
+    hours: "Atención gratuita las 24 horas, todos los días",
+    free: true,
+    description:
+      "Orientación y soporte psicológico telefónico confidencial del Ministerio de Salud del Perú.",
+  },
+  {
+    name: "Centro de Salud Mental Comunitario (CSMC) Huamanga",
+    phone: "(066) 31-2555",
+    hours: "Lunes a Sábado: 8:00 a.m. a 8:00 p.m.",
+    free: true,
+    description:
+      "Atención ambulatoria especializada en salud mental en Ayacucho.",
+  },
+  {
+    name: "Servicio de Psicología - Bienestar Universitario UNSCH",
+    phone: "Av. Independencia s/n - Comedor Universitario 2do piso",
+    hours: "Lunes a Viernes: 8:00 a.m. a 4:00 p.m.",
+    free: true,
+    description:
+      "Atención psicológica presencial prioritaria para estudiantes regulares de la UNSCH.",
+  },
+];
+
+/**
+ * Payload de respuesta canónica 422 para derivación prioritaria de crisis (DOC-22 fila 35)
+ */
+export interface CrisisResponsePayload {
+  error: {
+    code: ApiErrorCode.CRISIS_ROUTED;
+    message: string;
+    requestId: string;
+  };
+  data: {
+    outcome: "CRISIS";
+    guidance: {
+      message: string;
+      contacts: typeof INSTITUTIONAL_CRISIS_CONTACTS;
+      demo: boolean;
+      contactValidation: boolean;
+    };
+    assessmentId?: string;
+  };
+}
+
+/**
+ * Constructor de respuesta 422 para enrutamiento a protocolo de crisis
+ */
+export function createCrisisResponsePayload(params: {
+  message: string;
+  requestId: string;
+  assessmentId?: string;
+}): CrisisResponsePayload {
+  return {
+    error: {
+      code: ApiErrorCode.CRISIS_ROUTED,
+      message: params.message,
+      requestId: params.requestId,
+    },
+    data: {
+      outcome: "CRISIS",
+      guidance: {
+        message:
+          "Hemos detectado señales de intenso malestar emocional. No estás solo. Por tu bienestar y seguridad, te derivamos a los canales de atención y auxilio inmediato.",
+        contacts: INSTITUTIONAL_CRISIS_CONTACTS,
+        demo: true,
+        contactValidation: true,
+      },
+      ...(params.assessmentId ? { assessmentId: params.assessmentId } : {}),
+    },
+  };
+}
+
+/**
+ * Recursos psicoeducativos de contingencia ante cuota LLM agotada (RNF-LLM-09/CA-03)
+ */
+export const FALLBACK_PSYCHOEDUCATIONAL_RESOURCES = [
+  {
+    id: "rec-resp-478",
+    title: "Respiración 4-7-8 para Calmar la Ansiedad",
+    category: "RESPIRACION",
+    description:
+      "Inhala durante 4 segundos, retén el aire por 7 segundos y exhala suavemente durante 8 segundos. Repite 4 ciclos.",
+  },
+  {
+    id: "rec-grounding-54321",
+    title: "Técnica de Conexión a Tierra 5-4-3-2-1",
+    category: "RELAJACION",
+    description:
+      "Nombra 5 cosas que puedes ver, 4 que puedes tocar, 3 que puedes escuchar, 2 que puedes oler y 1 que puedes saborear.",
+  },
+  {
+    id: "rec-ficha-estres",
+    title: "Ficha Práctica: Manejo del Estrés Académico",
+    category: "FICHA_BIENESTAR",
+    description:
+      "Guía paso a paso para organizar tareas de estudio y modular la sobrecarga académica sin saturarte.",
+  },
+];
+
+/**
+ * Payload de respuesta amigable ante cuota LLM agotada (RNF-LLM-09/CA-02, CA-03)
+ */
+export interface LlmQuotaExceededPayload {
+  error: {
+    code: ApiErrorCode.RATE_LIMIT_EXCEEDED;
+    message: string;
+    requestId: string;
+  };
+  retryAfterSeconds: number;
+  fallbackResources: typeof FALLBACK_PSYCHOEDUCATIONAL_RESOURCES;
+}
+
+/**
+ * Constructor de respuesta de cuota LLM agotada con alternativas éticas
+ */
+export function createLlmQuotaExceededPayload(params: {
+  requestId: string;
+  resetInSeconds: number;
+}): LlmQuotaExceededPayload {
+  return {
+    error: {
+      code: ApiErrorCode.RATE_LIMIT_EXCEEDED,
+      message:
+        "Has alcanzado el límite de consultas con el copiloto por este período. Puedes acceder a las guías psicoeducativas y fichas de bienestar en cualquier momento.",
+      requestId: params.requestId,
+    },
+    retryAfterSeconds: params.resetInSeconds,
+    fallbackResources: FALLBACK_PSYCHOEDUCATIONAL_RESOURCES,
+  };
+}
