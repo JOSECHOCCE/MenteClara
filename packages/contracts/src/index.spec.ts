@@ -29,6 +29,11 @@ import {
   sanitizeCsvCell,
   redactSensitiveData,
   isPayloadWithinLimit,
+  AuditAction,
+  AuditOutcome,
+  sanitizeAuditMetadata,
+  createStructuredLog,
+  hashIpAddress,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -499,6 +504,106 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       ).toBe(false);
       expect(isPayloadWithinLimit(50, 40)).toBe(false);
       expect(isPayloadWithinLimit(30, 40)).toBe(true);
+    });
+  });
+
+  describe("Auditoría Append-Only y Logs Redactados (CM-SEC-004 / RNF-AUD-01, 02, RNF-OBS-01, 04)", () => {
+    it("debe contener el catálogo de eventos críticos de auditoría (RNF-AUD-01/CA-01)", () => {
+      expect(AuditAction.ROLE_ASSIGNED).toBe("ROLE_ASSIGNED");
+      expect(AuditAction.ROLE_REVOKED).toBe("ROLE_REVOKED");
+      expect(AuditAction.AUTH_LOGIN).toBe("AUTH_LOGIN");
+      expect(AuditAction.AUTH_LOGIN_FAILED).toBe("AUTH_LOGIN_FAILED");
+      expect(AuditAction.ACCOUNT_SUSPENDED).toBe("ACCOUNT_SUSPENDED");
+      expect(AuditAction.QR_PASS_CREATED).toBe("QR_PASS_CREATED");
+      expect(AuditAction.QR_PASS_CONSULTED).toBe("QR_PASS_CONSULTED");
+      expect(AuditAction.QR_PASS_REVOKED).toBe("QR_PASS_REVOKED");
+      expect(AuditAction.CONTENT_PUBLISHED).toBe("CONTENT_PUBLISHED");
+      expect(AuditAction.RULE_CONFIGURATION_UPDATED).toBe(
+        "RULE_CONFIGURATION_UPDATED",
+      );
+      expect(AuditAction.CRISIS_PROTOCOL_TRIGGERED).toBe(
+        "CRISIS_PROTOCOL_TRIGGERED",
+      );
+      expect(AuditAction.LLM_PROMPT_INJECTION_BLOCKED).toBe(
+        "LLM_PROMPT_INJECTION_BLOCKED",
+      );
+      expect(AuditAction.SECURITY_VIOLATION_IDOR).toBe(
+        "SECURITY_VIOLATION_IDOR",
+      );
+      expect(AuditAction.SECURITY_CSRF_REJECTED).toBe("SECURITY_CSRF_REJECTED");
+      expect(AuditAction.CRITICAL_SYSTEM_ERROR).toBe("CRITICAL_SYSTEM_ERROR");
+    });
+
+    it("debe contener los resultados posibles de eventos de auditoría (AuditOutcome)", () => {
+      expect(AuditOutcome.SUCCESS).toBe("SUCCESS");
+      expect(AuditOutcome.DENIED).toBe("DENIED");
+      expect(AuditOutcome.FAILED).toBe("FAILED");
+    });
+
+    it("debe sanitizar metadata de auditoría redactando contraseñas, tokens y respuestas íntimas", () => {
+      const rawMetadata = {
+        instrumentCode: "PHQ9",
+        count: 9,
+        requestId: "req-123",
+        password: "SuperSecretPassword!",
+        sessionToken: "cm_session_secret_token_abc",
+        apiKey: "AIzaSyTestApiKey_12345",
+        answers: [3, 2, 3], // PII clínica íntima que no debe ir a auditoría genérica
+        clinicalNotes: "Estudiante manifiesta ideación depresiva",
+        nested: {
+          secretKey: "nested-secret",
+          safeSetting: "dark-mode",
+        },
+      };
+
+      const sanitized = sanitizeAuditMetadata(rawMetadata);
+
+      expect(sanitized.instrumentCode).toBe("PHQ9");
+      expect(sanitized.count).toBe(9);
+      expect(sanitized.requestId).toBe("req-123");
+      expect(sanitized.password).toBe("[REDACTED]");
+      expect(sanitized.sessionToken).toBe("[REDACTED]");
+      expect(sanitized.apiKey).toBe("[REDACTED]");
+      expect(sanitized.answers).toBe("[REDACTED]");
+      expect(sanitized.clinicalNotes).toBe("[REDACTED]");
+      expect((sanitized.nested as any).secretKey).toBe("[REDACTED]");
+      expect((sanitized.nested as any).safeSetting).toBe("dark-mode");
+    });
+
+    it("debe estructurar logs con requestId, módulo, nivel y redacción de secretos (RNF-OBS-01, 04)", () => {
+      const log = createStructuredLog({
+        level: "INFO",
+        requestId: "corr-trace-888",
+        module: "SecurityModule",
+        event: "AUTH_LOGIN_SUCCESS",
+        message: "Usuario inició sesión con contraseña: secretPass999",
+        metadata: {
+          token: "secret-token-value",
+          userId: "usr-456",
+        },
+      });
+
+      expect(log.timestamp).toBeDefined();
+      expect(log.level).toBe("INFO");
+      expect(log.requestId).toBe("corr-trace-888");
+      expect(log.module).toBe("SecurityModule");
+      expect(log.event).toBe("AUTH_LOGIN_SUCCESS");
+      expect(log.message).not.toContain("secretPass999");
+      expect(log.message).toContain("[REDACTED]");
+      expect(log.metadata?.token).toBe("[REDACTED]");
+      expect(log.metadata?.userId).toBe("usr-456");
+    });
+
+    it("debe anonimizar direcciones IP generando hash SHA-256 unidireccional (RNF-AUD-01)", () => {
+      const ip = "192.168.1.100";
+      const hash1 = hashIpAddress(ip, "salt-test");
+      const hash2 = hashIpAddress(ip, "salt-test");
+      const hashOtherIp = hashIpAddress("192.168.1.101", "salt-test");
+
+      expect(hash1).toMatch(/^[a-f0-9]{64}$/);
+      expect(hash1).toBe(hash2); // Determinista para la misma IP y salt
+      expect(hash1).not.toBe(hashOtherIp); // Diferente para distinta IP
+      expect(hash1).not.toContain("192.168.1.100"); // Sin texto plano
     });
   });
 });

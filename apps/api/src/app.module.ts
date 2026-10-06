@@ -8,10 +8,11 @@ import {
   CsrfGuard,
   BlockFileUploadsGuard,
   GlobalExceptionFilter,
+  AuditModule,
 } from "./common/index.js";
 
 @Module({
-  imports: [HealthModule, PrismaModule],
+  imports: [HealthModule, PrismaModule, AuditModule],
   controllers: [CsrfController],
   providers: [
     {

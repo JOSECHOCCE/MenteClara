@@ -1,3 +1,5 @@
+import crypto from "node:crypto";
+
 /**
  * @campusmente/contracts
  * Contratos de dominio puros e independientes de frameworks o persistencia.
@@ -779,4 +781,184 @@ export function isPayloadWithinLimit(
   maxBytes: number = SECURITY_LIMITS.MAX_JSON_BODY_BYTES,
 ): boolean {
   return byteLength <= maxBytes;
+}
+
+// ------------------------------------------------------------------------------
+// Auditoría Append-Only y Trazabilidad Estructurada (CM-SEC-004 / RNF-AUD-01, 02, RNF-OBS-01, 04)
+// ------------------------------------------------------------------------------
+
+/**
+ * Catálogo canónico de eventos auditables del sistema (RNF-AUD-01/CA-01)
+ */
+export enum AuditAction {
+  ROLE_ASSIGNED = "ROLE_ASSIGNED",
+  ROLE_REVOKED = "ROLE_REVOKED",
+  AUTH_LOGIN = "AUTH_LOGIN",
+  AUTH_LOGOUT = "AUTH_LOGOUT",
+  AUTH_LOGIN_FAILED = "AUTH_LOGIN_FAILED",
+  ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED",
+  ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED",
+  PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED",
+  PASSWORD_RESET_COMPLETED = "PASSWORD_RESET_COMPLETED",
+  QR_PASS_CREATED = "QR_PASS_CREATED",
+  QR_PASS_CONSULTED = "QR_PASS_CONSULTED",
+  QR_PASS_REVOKED = "QR_PASS_REVOKED",
+  CONTENT_PUBLISHED = "CONTENT_PUBLISHED",
+  CONTENT_ARCHIVED = "CONTENT_ARCHIVED",
+  RULE_CONFIGURATION_UPDATED = "RULE_CONFIGURATION_UPDATED",
+  RULE_CONFIGURATION_PUBLISHED = "RULE_CONFIGURATION_PUBLISHED",
+  CRISIS_PROTOCOL_TRIGGERED = "CRISIS_PROTOCOL_TRIGGERED",
+  LLM_PROMPT_INJECTION_BLOCKED = "LLM_PROMPT_INJECTION_BLOCKED",
+  LLM_QUOTA_EXCEEDED = "LLM_QUOTA_EXCEEDED",
+  SECURITY_VIOLATION_IDOR = "SECURITY_VIOLATION_IDOR",
+  SECURITY_CSRF_REJECTED = "SECURITY_CSRF_REJECTED",
+  CRITICAL_SYSTEM_ERROR = "CRITICAL_SYSTEM_ERROR",
+}
+
+/**
+ * Resultados posibles de un evento de auditoría
+ */
+export enum AuditOutcome {
+  SUCCESS = "SUCCESS",
+  DENIED = "DENIED",
+  FAILED = "FAILED",
+}
+
+/**
+ * Carga de datos requerida para persistir un evento de auditoría inmutable
+ */
+export interface AuditEventPayload {
+  action: AuditAction | string;
+  entityType: string;
+  entityId?: string;
+  actorId?: string;
+  actorRole?: UserRole | string;
+  outcome?: AuditOutcome | "SUCCESS" | "DENIED" | "FAILED";
+  metadata?: Record<string, unknown>;
+  ipHash?: string;
+  requestId?: string;
+}
+
+/**
+ * Estructura canónica de un log estructurado (RNF-OBS-01, 04)
+ */
+export interface StructuredLogEntry {
+  timestamp: string;
+  level: "INFO" | "WARN" | "ERROR" | "DEBUG";
+  requestId: string;
+  module: string;
+  event: string;
+  message: string;
+  metadata?: Record<string, unknown>;
+  error?: {
+    name?: string;
+    code?: string;
+    message?: string;
+  };
+}
+
+/**
+ * Patrones de campos sensibles que jamás deben persistirse en metadata de auditoría
+ */
+const SENSITIVE_AUDIT_KEYS = [
+  "password",
+  "contraseña",
+  "token",
+  "sessiontoken",
+  "refreshtoken",
+  "secret",
+  "secretkey",
+  "apikey",
+  "answers",
+  "respuestas",
+  "clinicalnotes",
+  "rawprompt",
+  "systemprompt",
+];
+
+/**
+ * Sanitiza recursivamente objetos de metadatos de auditoría para asegurar cero PII o secretos
+ */
+export function sanitizeAuditMetadata(
+  metadata: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!metadata || typeof metadata !== "object") return {};
+  const cleaned: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(metadata)) {
+    const lowerKey = key.toLowerCase();
+    if (
+      SENSITIVE_AUDIT_KEYS.some((sensitive) => lowerKey.includes(sensitive))
+    ) {
+      cleaned[key] = "[REDACTED]";
+    } else if (
+      value !== null &&
+      typeof value === "object" &&
+      !Array.isArray(value)
+    ) {
+      cleaned[key] = sanitizeAuditMetadata(value as Record<string, unknown>);
+    } else if (Array.isArray(value)) {
+      if (
+        SENSITIVE_AUDIT_KEYS.some((sensitive) => lowerKey.includes(sensitive))
+      ) {
+        cleaned[key] = "[REDACTED]";
+      } else {
+        cleaned[key] = value.map((item) =>
+          typeof item === "object" && item !== null
+            ? sanitizeAuditMetadata(item as Record<string, unknown>)
+            : item,
+        );
+      }
+    } else if (typeof value === "string") {
+      cleaned[key] = redactSensitiveData(value);
+    } else {
+      cleaned[key] = value;
+    }
+  }
+
+  return cleaned;
+}
+
+/**
+ * Construye un registro de log estructurado garantizando redacción de datos sensibles (RNF-OBS-01)
+ */
+export function createStructuredLog(
+  entry: Omit<StructuredLogEntry, "timestamp">,
+): StructuredLogEntry {
+  return {
+    timestamp: new Date().toISOString(),
+    level: entry.level,
+    requestId: entry.requestId,
+    module: entry.module,
+    event: entry.event,
+    message: redactSensitiveData(entry.message),
+    ...(entry.metadata
+      ? { metadata: sanitizeAuditMetadata(entry.metadata) }
+      : {}),
+    ...(entry.error
+      ? {
+          error: {
+            name: entry.error.name,
+            code: entry.error.code,
+            message: entry.error.message
+              ? redactSensitiveData(entry.error.message)
+              : undefined,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * Anonimiza una dirección IP generando un hash SHA-256 determinista sin persistir PII (RNF-AUD-01)
+ */
+export function hashIpAddress(
+  ip: string,
+  salt: string = "campusmente-ip-salt-2026",
+): string {
+  if (!ip) return "";
+  return crypto
+    .createHash("sha256")
+    .update(`${salt}:${ip.trim()}`)
+    .digest("hex");
 }
