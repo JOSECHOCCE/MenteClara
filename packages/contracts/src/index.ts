@@ -817,6 +817,7 @@ export enum AuditAction {
   AUTH_LOGIN_FAILED = "AUTH_LOGIN_FAILED",
   ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED",
   ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED",
+  ACCOUNT_ACTIVATED = "ACCOUNT_ACTIVATED",
   PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED",
   PASSWORD_RESET_COMPLETED = "PASSWORD_RESET_COMPLETED",
   QR_PASS_CREATED = "QR_PASS_CREATED",
@@ -1604,7 +1605,15 @@ export function sanitizeUserDto(user: any): UserProfileDto {
             ? (r as UserRole)
             : (r.code || r.role?.code || UserRole.STUDENT),
         )
-      : [UserRole.STUDENT],
+      : Array.isArray(user.userRoles)
+        ? user.userRoles.map((ur: any) =>
+            typeof ur.role?.code === "string"
+              ? (ur.role.code as UserRole)
+              : typeof ur.code === "string"
+                ? (ur.code as UserRole)
+                : UserRole.STUDENT,
+          )
+        : [UserRole.STUDENT],
     status: (user.status as AccountStatus) || AccountStatus.ACTIVE,
     createdAt: user.createdAt || user.created_at || new Date(),
   };
@@ -1825,6 +1834,35 @@ export interface RegisterRequestDto {
   email: string;
   password: string;
 }
+
+/**
+ * DTO para cambio de rol institucional (RF-AUTH-05, RF-ADMIN-01)
+ */
+export interface UpdateUserRoleRequestDto {
+  role: UserRole;
+}
+
+/**
+ * DTO para cambio de estado de cuenta (RF-ADMIN-01, RNF-SEC-03)
+ */
+export interface UpdateUserStatusRequestDto {
+  status: AccountStatus;
+  reason?: string;
+}
+
+/**
+ * DTO de usuario para listado administrativo sin datos clínicos (RF-ADMIN-01/CA-01, RNF-SEC-01)
+ */
+export interface AdminUserListItemDto {
+  id: string;
+  email: string;
+  fullName: string;
+  roles: UserRole[];
+  status: AccountStatus;
+  createdAt: Date | string;
+  updatedAt?: Date | string;
+}
+
 
 
 

@@ -4,11 +4,12 @@ import { PasswordHasherService } from "./password-hasher.service.js";
 import { SessionService } from "./session.service.js";
 import { SessionAuthMiddleware } from "./session-auth.middleware.js";
 import { AuthController } from "./auth.controller.js";
+import { AdminUsersController } from "./admin-users.controller.js";
 import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
 
 @Module({
   imports: [PrismaModule],
-  controllers: [AuthController],
+  controllers: [AuthController, AdminUsersController],
   providers: [
     IdentityService,
     PasswordHasherService,

@@ -27,6 +27,7 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
     hasherService = new PasswordHasherService();
     mockAudit = {
       record: vi.fn().mockResolvedValue({ id: "audit-123" }),
+      logEvent: vi.fn().mockResolvedValue({ id: "audit-123" }),
     };
 
     mockSessionService = {
@@ -36,12 +37,14 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       }),
       invalidateSession: vi.fn().mockResolvedValue(true),
+      invalidateAllUserSessions: vi.fn().mockResolvedValue(2),
     };
 
     mockPrisma = {
       user: {
         create: vi.fn(),
         findUnique: vi.fn(),
+        findMany: vi.fn(),
         update: vi.fn().mockResolvedValue({}),
       },
       role: {
@@ -56,6 +59,8 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
       },
       userRoleAssignment: {
         create: vi.fn(),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+        count: vi.fn().mockResolvedValue(2),
       },
       $transaction: vi.fn(async (cb: any) => cb(mockPrisma)),
     };
@@ -264,4 +269,145 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
       expect(res.code).toBe(ApiErrorCode.USER_ALREADY_EXISTS);
     }
   });
+
+  describe("Gestión Administrativa de Roles y Estados (CM-IDN-005 / RF-AUTH-05, RF-ADMIN-01, RNF-SEC-01)", () => {
+    const adminUser = {
+      id: "admin-uuid-1",
+      email: "admin@unsch.edu.pe",
+      roles: [UserRole.ADMIN],
+      status: AccountStatus.ACTIVE,
+      fullName: "Admin Principal",
+    };
+
+    it("listUsersForAdmin retorna usuarios sin contraseñas ni datos clínicos (RF-ADMIN-01/CA-01, RNF-SEC-01)", async () => {
+      mockPrisma.user.findMany.mockResolvedValue([
+        {
+          id: "u-1",
+          email: "student@unsch.edu.pe",
+          fullName: "Estudiante Uno",
+          status: AccountStatus.ACTIVE,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          userRoles: [{ role: { code: UserRole.STUDENT } }],
+        },
+      ]);
+
+      const result = await service.listUsersForAdmin();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].email).toBe("student@unsch.edu.pe");
+      expect(result[0].roles).toEqual([UserRole.STUDENT]);
+      expect((result[0] as any).passwordHash).toBeUndefined();
+    });
+
+    it("updateUserRole actualiza rol y audita ROLE_ASSIGNED (RF-AUTH-05/CA-02, CA-03)", async () => {
+      const targetUser = {
+        id: "target-uuid-1",
+        email: "profesional@unsch.edu.pe",
+        fullName: "Licenciado Nuevo",
+        status: AccountStatus.ACTIVE,
+        userRoles: [{ role: { code: UserRole.STUDENT } }],
+      };
+
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(targetUser) // findById inicial
+        .mockResolvedValueOnce({
+          ...targetUser,
+          userRoles: [{ role: { code: UserRole.PSYCHOLOGIST } }],
+        }); // findById post update
+
+      mockPrisma.role.findUnique.mockResolvedValue({
+        id: "role-psico-uuid",
+        code: UserRole.PSYCHOLOGIST,
+      });
+
+      const updated = await service.updateUserRole({
+        adminUser,
+        targetUserId: "target-uuid-1",
+        newRole: UserRole.PSYCHOLOGIST,
+      });
+
+      expect(updated.roles).toContain(UserRole.PSYCHOLOGIST);
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "ROLE_ASSIGNED",
+          entityType: "User",
+          entityId: "target-uuid-1",
+          actorId: adminUser.id,
+        }),
+      );
+    });
+
+    it("updateUserRole rechaza auto-degradación si es el único admin activo (RF-AUTH-05)", async () => {
+      const adminDbUser = {
+        id: adminUser.id,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        status: AccountStatus.ACTIVE,
+        userRoles: [{ role: { code: UserRole.ADMIN } }],
+      };
+
+      mockPrisma.user.findUnique.mockResolvedValue(adminDbUser);
+      // count de otros admins activos = 0
+      mockPrisma.userRoleAssignment.count.mockResolvedValue(0);
+
+      await expect(
+        service.updateUserRole({
+          adminUser,
+          targetUserId: adminUser.id,
+          newRole: UserRole.STUDENT,
+        }),
+      ).rejects.toThrowError(ForbiddenException);
+    });
+
+    it("updateUserStatus suspende cuenta, invalida todas las sesiones y audita ACCOUNT_SUSPENDED (RF-ADMIN-01/CA-02, RNF-SEC-03, RNF-SEC-05)", async () => {
+      const targetUser = {
+        id: "target-uuid-2",
+        email: "infractor@unsch.edu.pe",
+        fullName: "Usuario Infractor",
+        status: AccountStatus.ACTIVE,
+        userRoles: [{ role: { code: UserRole.STUDENT } }],
+      };
+
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(targetUser)
+        .mockResolvedValueOnce({ ...targetUser, status: AccountStatus.SUSPENDED });
+
+      const updated = await service.updateUserStatus({
+        adminUser,
+        targetUserId: "target-uuid-2",
+        newStatus: AccountStatus.SUSPENDED,
+        reason: "Violación de términos de servicio",
+      });
+
+      expect(updated.status).toBe(AccountStatus.SUSPENDED);
+      expect(mockSessionService.invalidateAllUserSessions).toHaveBeenCalledWith("target-uuid-2");
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "ACCOUNT_SUSPENDED",
+          entityType: "User",
+          entityId: "target-uuid-2",
+          actorId: adminUser.id,
+        }),
+      );
+    });
+
+    it("updateUserStatus rechaza auto-suspensión del propio admin (RF-ADMIN-01)", async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: adminUser.id,
+        email: adminUser.email,
+        status: AccountStatus.ACTIVE,
+        userRoles: [{ role: { code: UserRole.ADMIN } }],
+      });
+
+      await expect(
+        service.updateUserStatus({
+          adminUser,
+          targetUserId: adminUser.id,
+          newStatus: AccountStatus.SUSPENDED,
+        }),
+      ).rejects.toThrowError(ForbiddenException);
+    });
+  });
 });
+

@@ -6,6 +6,7 @@ import {
   ConflictException,
   UnauthorizedException,
   ForbiddenException,
+  NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
@@ -19,6 +20,8 @@ import {
   DEFAULT_REGISTRATION_ROLE,
   sanitizeUserDto,
   UserProfileDto,
+  AdminUserListItemDto,
+  AuthenticatedUser,
   ApiErrorCode,
   AuditAction,
   AuditOutcome,
@@ -51,6 +54,23 @@ export interface LoginResult {
 export interface LogoutParams {
   sessionToken?: string;
   userId?: string;
+  clientIp?: string;
+  requestId?: string;
+}
+
+export interface UpdateUserRoleParams {
+  adminUser: AuthenticatedUser;
+  targetUserId: string;
+  newRole: UserRole;
+  clientIp?: string;
+  requestId?: string;
+}
+
+export interface UpdateUserStatusParams {
+  adminUser: AuthenticatedUser;
+  targetUserId: string;
+  newStatus: AccountStatus;
+  reason?: string;
   clientIp?: string;
   requestId?: string;
 }
@@ -366,5 +386,226 @@ export class IdentityService {
         },
       },
     });
+  }
+
+  /**
+   * Lista usuarios para administración institucional garantizando aislamiento de datos clínicos (RF-ADMIN-01/CA-01, RNF-SEC-01)
+   */
+  async listUsersForAdmin(): Promise<AdminUserListItemDto[]> {
+    const users = await this.prisma.user.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
+      },
+    });
+
+    return users.map((user) => {
+      const roles = Array.isArray(user.userRoles)
+        ? user.userRoles.map((ur) => ur.role.code as UserRole)
+        : [UserRole.STUDENT];
+
+      return {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        roles,
+        status: user.status as AccountStatus,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      };
+    });
+  }
+
+  /**
+   * Actualiza el rol institucional de un usuario con auditoría inmutable (RF-AUTH-05, RF-ADMIN-01)
+   * Previene la auto-degradación del último administrador activo.
+   */
+  async updateUserRole(params: UpdateUserRoleParams): Promise<UserProfileDto> {
+    const { adminUser, targetUserId, newRole, clientIp, requestId } = params;
+
+    const targetUser = await this.findById(targetUserId);
+    if (!targetUser) {
+      throw new NotFoundException("Usuario no encontrado.");
+    }
+
+    // Salvaguarda: si el admin intenta degradar su propia cuenta, verificar que no sea el único admin activo
+    if (adminUser.id === targetUserId && newRole !== UserRole.ADMIN) {
+      const activeAdminCount = await this.prisma.userRoleAssignment.count({
+        where: {
+          role: { code: UserRole.ADMIN },
+          user: {
+            status: AccountStatus.ACTIVE,
+            id: { not: adminUser.id },
+          },
+        },
+      });
+
+      if (activeAdminCount === 0) {
+        throw new ForbiddenException(
+          "No puedes degradar tu propia cuenta ya que eres el único administrador activo del sistema.",
+        );
+      }
+    }
+
+    const role = await this.prisma.role.findUnique({
+      where: { code: newRole },
+    });
+
+    if (!role) {
+      throw new NotFoundException(`El rol ${newRole} no se encuentra registrado en el sistema.`);
+    }
+
+    const previousRoles = Array.isArray(targetUser.userRoles)
+      ? targetUser.userRoles.map((ur) => ur.role.code as UserRole)
+      : [UserRole.STUDENT];
+
+    await this.prisma.$transaction(async (tx) => {
+      // Eliminar roles previos
+      await tx.userRoleAssignment.deleteMany({
+        where: { userId: targetUserId },
+      });
+
+      // Asignar nuevo rol
+      await tx.userRoleAssignment.create({
+        data: {
+          userId: targetUserId,
+          roleId: role.id,
+          assignedBy: adminUser.id,
+        },
+      });
+
+      await tx.user.update({
+        where: { id: targetUserId },
+        data: { updatedAt: new Date() },
+      });
+    });
+
+    // Auditoría inmutable de cambio de rol (RF-AUTH-05/CA-03, RF-ADMIN-01/CA-02)
+    if (this.auditService) {
+      try {
+        await this.auditService.record({
+          action: AuditAction.ROLE_ASSIGNED,
+          entityType: "User",
+          entityId: targetUserId,
+          actorId: adminUser.id,
+          actorRole: UserRole.ADMIN,
+          outcome: AuditOutcome.SUCCESS,
+          requestId,
+          ipHash: clientIp ? hashIpAddress(clientIp) : undefined,
+          metadata: {
+            previousRoles,
+            newRole,
+          },
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+
+    const updated = await this.findById(targetUserId);
+    if (!updated) {
+      throw new NotFoundException("Error al recargar el usuario modificado.");
+    }
+
+    return sanitizeUserDto(updated);
+  }
+
+  /**
+   * Modifica el estado de cuenta de un usuario (ACTIVE, SUSPENDED, DEACTIVATED).
+   * Al suspender o desactivar, invalida de inmediato todas sus sesiones activas (RNF-SEC-03, RF-ADMIN-01/CA-02).
+   */
+  async updateUserStatus(params: UpdateUserStatusParams): Promise<UserProfileDto> {
+    const { adminUser, targetUserId, newStatus, reason, clientIp, requestId } = params;
+
+    const targetUser = await this.findById(targetUserId);
+    if (!targetUser) {
+      throw new NotFoundException("Usuario no encontrado.");
+    }
+
+    // Salvaguarda: el administrador no puede auto-suspenderse ni auto-desactivarse
+    if (adminUser.id === targetUserId && newStatus !== AccountStatus.ACTIVE) {
+      throw new ForbiddenException(
+        "No puedes suspender o desactivar tu propia cuenta de administrador.",
+      );
+    }
+
+    // Salvaguarda: no suspender al único admin activo si el target es admin
+    const targetIsAdmin =
+      Array.isArray(targetUser.userRoles) &&
+      targetUser.userRoles.some((ur) => ur.role.code === UserRole.ADMIN);
+
+    if (targetIsAdmin && newStatus !== AccountStatus.ACTIVE) {
+      const otherActiveAdminCount = await this.prisma.userRoleAssignment.count({
+        where: {
+          role: { code: UserRole.ADMIN },
+          user: {
+            status: AccountStatus.ACTIVE,
+            id: { not: targetUserId },
+          },
+        },
+      });
+
+      if (otherActiveAdminCount === 0) {
+        throw new ForbiddenException(
+          "No se puede suspender al único administrador activo del sistema.",
+        );
+      }
+    }
+
+    const previousStatus = targetUser.status as AccountStatus;
+
+    await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: {
+        status: newStatus,
+        updatedAt: new Date(),
+      },
+    });
+
+    // Invalida inmediatamente todas las sesiones activas ante suspensión o desactivación (RNF-SEC-05)
+    if (newStatus === AccountStatus.SUSPENDED || newStatus === AccountStatus.DEACTIVATED) {
+      await this.sessionService.invalidateAllUserSessions(targetUserId);
+    }
+
+    // Auditoría inmutable de cambio de estado (RF-ADMIN-01/CA-02)
+    if (this.auditService) {
+      try {
+        const action =
+          newStatus === AccountStatus.SUSPENDED
+            ? AuditAction.ACCOUNT_SUSPENDED
+            : newStatus === AccountStatus.DEACTIVATED
+              ? AuditAction.ACCOUNT_DEACTIVATED
+              : AuditAction.ACCOUNT_ACTIVATED;
+
+        await this.auditService.record({
+          action,
+          entityType: "User",
+          entityId: targetUserId,
+          actorId: adminUser.id,
+          actorRole: UserRole.ADMIN,
+          outcome: AuditOutcome.SUCCESS,
+          requestId,
+          ipHash: clientIp ? hashIpAddress(clientIp) : undefined,
+          metadata: {
+            previousStatus,
+            newStatus,
+            reason: reason || "Modificación administrativa de estado",
+          },
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+
+    const updated = await this.findById(targetUserId);
+    if (!updated) {
+      throw new NotFoundException("Error al recargar el usuario modificado.");
+    }
+
+    return sanitizeUserDto(updated);
   }
 }
