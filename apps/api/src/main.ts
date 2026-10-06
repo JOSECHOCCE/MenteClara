@@ -1,15 +1,25 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import express from "express";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module.js";
 import { validateApiEnv } from "@campusmente/config";
-import { buildCorsConfig } from "@campusmente/contracts";
+import { buildCorsConfig, SECURITY_LIMITS } from "@campusmente/contracts";
 
 async function bootstrap() {
   const env = validateApiEnv(process.env);
   const app = await NestFactory.create(AppModule);
 
-  // 1. Parser de cookies con soporte para cookies de sesión HttpOnly y tokens CSRF
+  // 1. Parser de cuerpo con límite estricto de 100 KB para mitigar DoS (RNF-PERF-09)
+  app.use(express.json({ limit: `${SECURITY_LIMITS.MAX_JSON_BODY_BYTES}b` }));
+  app.use(
+    express.urlencoded({
+      limit: `${SECURITY_LIMITS.MAX_JSON_BODY_BYTES}b`,
+      extended: true,
+    }),
+  );
+
+  // 2. Parser de cookies con soporte para cookies de sesión HttpOnly y tokens CSRF
   app.use(cookieParser());
 
   // 2. Política CORS restrictiva con credentials y cabeceras CSRF

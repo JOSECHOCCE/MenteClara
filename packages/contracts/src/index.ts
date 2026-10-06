@@ -604,3 +604,179 @@ export function validateOriginOrReferer(
 
   return { valid: false, reason: "MISSING_ORIGIN_AND_REFERER" };
 }
+
+// ------------------------------------------------------------------------------
+// Normalización de Validación, Errores Canónicos y Límites (CM-SEC-003 / RNF-SEC-07, 10, RNF-PERF-09)
+// ------------------------------------------------------------------------------
+
+/**
+ * Catálogo canónico de códigos de error de la API (DOC-22 sección 3)
+ */
+export enum ApiErrorCode {
+  VALIDATION_ERROR = "VALIDATION_ERROR",
+  UNAUTHENTICATED = "UNAUTHENTICATED",
+  FORBIDDEN = "FORBIDDEN",
+  NOT_FOUND = "NOT_FOUND",
+  CONFLICT = "CONFLICT",
+  REVISION_CONFLICT = "REVISION_CONFLICT",
+  GONE = "GONE",
+  PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE",
+  UNPROCESSABLE_ENTITY = "UNPROCESSABLE_ENTITY",
+  CRISIS_ROUTED = "CRISIS_ROUTED",
+  RATE_LIMIT_EXCEEDED = "RATE_LIMIT_EXCEEDED",
+  INTERNAL_ERROR = "INTERNAL_ERROR",
+  SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE",
+  FILE_UPLOAD_BLOCKED = "FILE_UPLOAD_BLOCKED",
+}
+
+/**
+ * Mapea códigos de error canónicos a sus estados HTTP correspondientes (DOC-22 sección 3)
+ */
+export function getHttpCodeForError(errorCode: ApiErrorCode): number {
+  switch (errorCode) {
+    case ApiErrorCode.VALIDATION_ERROR:
+      return 400;
+    case ApiErrorCode.UNAUTHENTICATED:
+      return 401;
+    case ApiErrorCode.FORBIDDEN:
+      return 403;
+    case ApiErrorCode.NOT_FOUND:
+      return 404;
+    case ApiErrorCode.CONFLICT:
+    case ApiErrorCode.REVISION_CONFLICT:
+      return 409;
+    case ApiErrorCode.GONE:
+      return 410;
+    case ApiErrorCode.PAYLOAD_TOO_LARGE:
+      return 413;
+    case ApiErrorCode.FILE_UPLOAD_BLOCKED:
+      return 415;
+    case ApiErrorCode.UNPROCESSABLE_ENTITY:
+    case ApiErrorCode.CRISIS_ROUTED:
+      return 422;
+    case ApiErrorCode.RATE_LIMIT_EXCEEDED:
+      return 429;
+    case ApiErrorCode.SERVICE_UNAVAILABLE:
+      return 503;
+    case ApiErrorCode.INTERNAL_ERROR:
+    default:
+      return 500;
+  }
+}
+
+/**
+ * Estructura de detalle de error por campo
+ */
+export interface FieldError {
+  field: string;
+  code: string;
+}
+
+/**
+ * Constructor de respuestas de error canónicas de la API
+ */
+export function createApiErrorPayload(
+  code: ApiErrorCode | string,
+  message: string,
+  requestId: string,
+  fieldErrors?: FieldError[],
+): ApiErrorPayload {
+  return {
+    error: {
+      code,
+      message,
+      requestId,
+      ...(fieldErrors && fieldErrors.length > 0 ? { fieldErrors } : {}),
+    },
+  };
+}
+
+/**
+ * Verificador tipado de estructura ApiErrorPayload
+ */
+export function isApiErrorPayload(obj: unknown): obj is ApiErrorPayload {
+  if (!obj || typeof obj !== "object") return false;
+  const errorObj = (obj as Record<string, unknown>).error;
+  if (!errorObj || typeof errorObj !== "object") return false;
+  const { code, message, requestId } = errorObj as Record<string, unknown>;
+  return (
+    typeof code === "string" &&
+    typeof message === "string" &&
+    typeof requestId === "string"
+  );
+}
+
+/**
+ * Límites de seguridad, payload y rendimiento del sistema (RNF-SEC-07, RNF-PERF-09, DOC-22)
+ */
+export const SECURITY_LIMITS = {
+  MAX_JSON_BODY_BYTES: 100 * 1024, // 100 KB
+  MAX_FREE_TEXT_LENGTH: 2000, // DOC-22 sección 4 fila 58
+  MAX_LLM_INPUT_LENGTH: 4000, // RNF-PERF-09
+  MAX_BATCH_ITEMS: 50,
+  DEFAULT_PAGE_SIZE: 20,
+  MAX_PAGE_SIZE: 100,
+} as const;
+
+/**
+ * Sanitiza texto de entrada de usuario neutralizando etiquetas de scripts y caracteres HTML (RNF-SEC-07/CA-02)
+ */
+export function sanitizeUserText(text: string): string {
+  if (!text) return "";
+  const trimmed = text.trim();
+  if (/^\s*javascript:/i.test(trimmed)) {
+    return "[bloqueado]";
+  }
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Neutraliza fórmulas maliciosas en celdas de exportación CSV (DOC-22 fila 59, OWASP CSV Injection)
+ */
+export function sanitizeCsvCell(value: string): string {
+  if (!value) return "";
+  const dangerousPrefixes = ["=", "+", "-", "@", "\t", "\r"];
+  if (dangerousPrefixes.some((prefix) => value.startsWith(prefix))) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+/**
+ * Redacta credenciales, contraseñas, tokens y API keys en textos de error o logs (RNF-SEC-10)
+ */
+export function redactSensitiveData(text: string): string {
+  if (!text) return "";
+  return (
+    text
+      // Redactar URLs de PostgreSQL con usuario:password
+      .replace(
+        /postgresql:\/\/([^:]+):([^@]+)@/g,
+        "postgresql://$1:[REDACTED]@",
+      )
+      // Redactar API keys estilo Google/Gemini (AIza...)
+      .replace(/AIza[0-9A-Za-z\-_]+/g, "[REDACTED_API_KEY]")
+      // Redactar bearer tokens
+      .replace(/Bearer\s+[A-Za-z0-9\-_.]+/gi, "Bearer [REDACTED_TOKEN]")
+      // Redactar contraseñas en JSON o query strings
+      .replace(
+        /(["']?(?:password|contraseña|secret|token)["']?\s*[:=]\s*["']?)([^"',\s}]+)(["']?)/gi,
+        "$1[REDACTED]$3",
+      )
+  );
+}
+
+/**
+ * Comprueba si la cantidad de bytes está dentro del límite autorizado
+ */
+export function isPayloadWithinLimit(
+  byteLength: number,
+  maxBytes: number = SECURITY_LIMITS.MAX_JSON_BODY_BYTES,
+): boolean {
+  return byteLength <= maxBytes;
+}

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import {
   INestApplication,
@@ -13,6 +13,7 @@ import {
 import request from "supertest";
 import cookieParser from "cookie-parser";
 import { AppModule } from "../src/app.module.js";
+import { PrismaService } from "../src/infrastructure/prisma/prisma.service.js";
 import {
   Public,
   CsrfExempt,
@@ -54,7 +55,15 @@ describe("Integración HTTP: Cookies, CORS y CSRF (CM-SEC-002 / RNF-SEC-04, 05)"
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
       controllers: [TestSecurityController],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({
+        onModuleInit: vi.fn(),
+        onModuleDestroy: vi.fn(),
+        $connect: vi.fn(),
+        $disconnect: vi.fn(),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
@@ -139,7 +148,8 @@ describe("Integración HTTP: Cookies, CORS y CSRF (CM-SEC-002 / RNF-SEC-04, 05)"
         .send({ title: "malicious-write" })
         .expect(403);
 
-      expect(response.body.message).toMatch(/CSRF|ORIGIN/i);
+      const errorMsg = response.body.error?.message || response.body.message;
+      expect(errorMsg).toMatch(/CSRF|ORIGIN/i);
     });
 
     it("rechaza POST si cuenta con cookie CSRF pero carece de la cabecera x-csrf-token", async () => {

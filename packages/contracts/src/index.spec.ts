@@ -20,6 +20,15 @@ import {
   isSafeHttpMethod,
   validateCsrfTokens,
   validateOriginOrReferer,
+  ApiErrorCode,
+  getHttpCodeForError,
+  createApiErrorPayload,
+  isApiErrorPayload,
+  SECURITY_LIMITS,
+  sanitizeUserText,
+  sanitizeCsvCell,
+  redactSensitiveData,
+  isPayloadWithinLimit,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -368,6 +377,128 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
           allowedOrigins,
         ),
       ).toEqual({ valid: false, reason: "REFERER_NOT_ALLOWED" });
+    });
+  });
+
+  describe("Normalización de Validación, Errores y Límites (CM-SEC-003)", () => {
+    it("debe contener el catálogo de códigos de error canónicos de la API", () => {
+      expect(ApiErrorCode.VALIDATION_ERROR).toBe("VALIDATION_ERROR");
+      expect(ApiErrorCode.UNAUTHENTICATED).toBe("UNAUTHENTICATED");
+      expect(ApiErrorCode.FORBIDDEN).toBe("FORBIDDEN");
+      expect(ApiErrorCode.NOT_FOUND).toBe("NOT_FOUND");
+      expect(ApiErrorCode.CONFLICT).toBe("CONFLICT");
+      expect(ApiErrorCode.REVISION_CONFLICT).toBe("REVISION_CONFLICT");
+      expect(ApiErrorCode.GONE).toBe("GONE");
+      expect(ApiErrorCode.PAYLOAD_TOO_LARGE).toBe("PAYLOAD_TOO_LARGE");
+      expect(ApiErrorCode.UNPROCESSABLE_ENTITY).toBe("UNPROCESSABLE_ENTITY");
+      expect(ApiErrorCode.CRISIS_ROUTED).toBe("CRISIS_ROUTED");
+      expect(ApiErrorCode.RATE_LIMIT_EXCEEDED).toBe("RATE_LIMIT_EXCEEDED");
+      expect(ApiErrorCode.INTERNAL_ERROR).toBe("INTERNAL_ERROR");
+      expect(ApiErrorCode.SERVICE_UNAVAILABLE).toBe("SERVICE_UNAVAILABLE");
+      expect(ApiErrorCode.FILE_UPLOAD_BLOCKED).toBe("FILE_UPLOAD_BLOCKED");
+    });
+
+    it("debe mapear correctamente códigos de error canónicos a estados HTTP", () => {
+      expect(getHttpCodeForError(ApiErrorCode.VALIDATION_ERROR)).toBe(400);
+      expect(getHttpCodeForError(ApiErrorCode.UNAUTHENTICATED)).toBe(401);
+      expect(getHttpCodeForError(ApiErrorCode.FORBIDDEN)).toBe(403);
+      expect(getHttpCodeForError(ApiErrorCode.NOT_FOUND)).toBe(404);
+      expect(getHttpCodeForError(ApiErrorCode.CONFLICT)).toBe(409);
+      expect(getHttpCodeForError(ApiErrorCode.REVISION_CONFLICT)).toBe(409);
+      expect(getHttpCodeForError(ApiErrorCode.GONE)).toBe(410);
+      expect(getHttpCodeForError(ApiErrorCode.PAYLOAD_TOO_LARGE)).toBe(413);
+      expect(getHttpCodeForError(ApiErrorCode.UNPROCESSABLE_ENTITY)).toBe(422);
+      expect(getHttpCodeForError(ApiErrorCode.CRISIS_ROUTED)).toBe(422);
+      expect(getHttpCodeForError(ApiErrorCode.RATE_LIMIT_EXCEEDED)).toBe(429);
+      expect(getHttpCodeForError(ApiErrorCode.INTERNAL_ERROR)).toBe(500);
+      expect(getHttpCodeForError(ApiErrorCode.SERVICE_UNAVAILABLE)).toBe(503);
+      expect(getHttpCodeForError(ApiErrorCode.FILE_UPLOAD_BLOCKED)).toBe(415);
+    });
+
+    it("debe construir y verificar la estructura canónica de ApiErrorPayload", () => {
+      const payload = createApiErrorPayload(
+        ApiErrorCode.VALIDATION_ERROR,
+        "Error en los campos enviados.",
+        "req-uuid-1234",
+        [{ field: "email", code: "INVALID_EMAIL" }],
+      );
+
+      expect(payload).toEqual({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Error en los campos enviados.",
+          requestId: "req-uuid-1234",
+          fieldErrors: [{ field: "email", code: "INVALID_EMAIL" }],
+        },
+      });
+
+      expect(isApiErrorPayload(payload)).toBe(true);
+      expect(isApiErrorPayload({ error: "simple string" })).toBe(false);
+      expect(isApiErrorPayload(null)).toBe(false);
+    });
+
+    it("debe definir los límites de seguridad y rendimiento del sistema (SECURITY_LIMITS)", () => {
+      expect(SECURITY_LIMITS.MAX_JSON_BODY_BYTES).toBe(102400); // 100 KB
+      expect(SECURITY_LIMITS.MAX_FREE_TEXT_LENGTH).toBe(2000); // RNF-PERF-09, DOC-22
+      expect(SECURITY_LIMITS.MAX_LLM_INPUT_LENGTH).toBe(4000); // RNF-PERF-09
+      expect(SECURITY_LIMITS.MAX_BATCH_ITEMS).toBe(50);
+      expect(SECURITY_LIMITS.DEFAULT_PAGE_SIZE).toBe(20);
+      expect(SECURITY_LIMITS.MAX_PAGE_SIZE).toBe(100);
+    });
+
+    it("debe sanitizar texto de usuario neutralizando scripts y etiquetas HTML (RNF-SEC-07/CA-02)", () => {
+      const xssInput =
+        "<script>alert('pwned')</script> Hola & bienvenida \"amiga\"";
+      const sanitized = sanitizeUserText(xssInput);
+
+      expect(sanitized).not.toContain("<script>");
+      expect(sanitized).not.toContain("</script>");
+      expect(sanitized).toBe(
+        "&lt;script&gt;alert(&#39;pwned&#39;)&lt;/script&gt; Hola &amp; bienvenida &quot;amiga&quot;",
+      );
+
+      const jsLinkInput = "javascript:alert(1)";
+      expect(sanitizeUserText(jsLinkInput)).toBe("[bloqueado]");
+    });
+
+    it("debe neutralizar fórmulas maliciosas en celdas de exportación CSV (DOC-22 fila 59)", () => {
+      expect(sanitizeCsvCell("=1+2")).toBe("'=1+2");
+      expect(sanitizeCsvCell("+cmd|' /C calc'!A0")).toBe("'+cmd|' /C calc'!A0");
+      expect(sanitizeCsvCell("-5+5")).toBe("'-5+5");
+      expect(sanitizeCsvCell("@SUM(A1:A10)")).toBe("'@SUM(A1:A10)");
+      expect(sanitizeCsvCell("\tcalc")).toBe("'\tcalc");
+      expect(sanitizeCsvCell("\rcalc")).toBe("'\rcalc");
+      expect(sanitizeCsvCell("Texto legítimo normal")).toBe(
+        "Texto legítimo normal",
+      );
+      expect(sanitizeCsvCell("123")).toBe("123");
+    });
+
+    it("debe redactar datos sensibles, contraseñas, API keys y credenciales de DB (RNF-SEC-10)", () => {
+      const textWithSecrets =
+        "Error al conectar: postgresql://postgres:miPasswordSecreto123@localhost:5432/campusmente con api_key AIzaSyAbc123_456 y token Bearer eyJhbGciOiJIUzI1NiJ9";
+      const redacted = redactSensitiveData(textWithSecrets);
+
+      expect(redacted).not.toContain("miPasswordSecreto123");
+      expect(redacted).not.toContain("AIzaSyAbc123_456");
+      expect(redacted).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+      expect(redacted).toContain(
+        "postgresql://postgres:[REDACTED]@localhost:5432/campusmente",
+      );
+      expect(redacted).toContain("api_key [REDACTED_API_KEY]");
+      expect(redacted).toContain("Bearer [REDACTED_TOKEN]");
+    });
+
+    it("debe verificar si el tamaño de payload se encuentra dentro del límite autorizado", () => {
+      expect(isPayloadWithinLimit(1000)).toBe(true);
+      expect(isPayloadWithinLimit(SECURITY_LIMITS.MAX_JSON_BODY_BYTES)).toBe(
+        true,
+      );
+      expect(
+        isPayloadWithinLimit(SECURITY_LIMITS.MAX_JSON_BODY_BYTES + 1),
+      ).toBe(false);
+      expect(isPayloadWithinLimit(50, 40)).toBe(false);
+      expect(isPayloadWithinLimit(30, 40)).toBe(true);
     });
   });
 });

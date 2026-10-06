@@ -45,7 +45,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/common/security/`, `apps/api/test/`
   - _Criterios_: Cookies de sesión `HttpOnly` y `SameSite=Strict`; CORS con credenciales y lista blanca; CSRF estricto por doble token para mutaciones (POST/PUT/PATCH/DELETE).
   - _Evidencia_: [`docs/evidencias/sec-002-cookies-cors-csrf.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-002-cookies-cors-csrf.md)
-- [ ] **CM-SEC-003**: Normalizar validación, errores y límites de tamaño
+- [x] **CM-SEC-003**: Normalizar validación, errores y límites de tamaño
+  - _Dependencias_: CM-FND-007, CM-SEC-001
+  - _Superficies_: `packages/contracts/`, `apps/api/src/common/validation/`, `apps/api/src/common/filters/`, `apps/api/test/`
+  - _Criterios_: DTOs con lista blanca estricta (forbidNonWhitelisted); filtro global de excepciones con redacción de SQL, prompts y credenciales sin stacks; bloqueo de cargas de archivos (415) y límites de payload (100KB).
+  - _Evidencia_: [`docs/evidencias/sec-003-validation-errors-limits.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-003-validation-errors-limits.md)
 - [ ] **CM-SEC-004**: Crear auditoría append-only y logs redactados
 - [ ] **CM-SEC-005**: Implementar idempotencia transaccional
 - [ ] **CM-SEC-006**: Configurar rate limits sin bloquear ayuda por cuota LLM
@@ -76,4 +80,5 @@ Principios rectores:
 
 - [`docs/evidencias/sec-001-permissions-ownership.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-001-permissions-ownership.md) — Matriz de permisos centrales, denegación por defecto, Anti-IDOR (404) y aislamiento clínico de ADMIN. Total pruebas: 119 (+27 nuevas).
 - [`docs/evidencias/sec-002-cookies-cors-csrf.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-002-cookies-cors-csrf.md) — Cookies de sesión HttpOnly y SameSite=Strict, CORS institucional con credentials y protección Anti-CSRF por doble submit. Total pruebas: 146 (+27 nuevas).
+- [`docs/evidencias/sec-003-validation-errors-limits.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-003-validation-errors-limits.md) — DTOs con lista blanca estricta (forbidNonWhitelisted), filtro global de excepciones sin fugas ni stacks, bloqueo de cargas multipart (415) y límites de payload. Total pruebas: 179 (+33 nuevas).
 
