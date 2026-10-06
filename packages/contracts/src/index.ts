@@ -1347,3 +1347,152 @@ export function createLlmQuotaExceededPayload(params: {
     fallbackResources: FALLBACK_PSYCHOEDUCATIONAL_RESOURCES,
   };
 }
+
+// ------------------------------------------------------------------------------
+// Encabezados de Seguridad Web y Sanitización de Renderizado (CM-SEC-007 / RNF-SEC-07, RNF-SEC-12)
+// ------------------------------------------------------------------------------
+
+/**
+ * Opciones para configurar encabezados HTTP de seguridad web
+ */
+export interface SecurityHeadersConfig {
+  isProduction?: boolean;
+  enableHsts?: boolean;
+  extraConnectSrc?: string[];
+  extraScriptSrc?: string[];
+  extraStyleSrc?: string[];
+  reportUri?: string;
+}
+
+/**
+ * Encabezados estáticos recomendados por OWASP y estándares web institucionales
+ */
+export const DEFAULT_SECURITY_HEADERS: Record<string, string> = {
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-XSS-Protection": "0",
+  "X-Permitted-Cross-Domain-Policies": "none",
+  "Permissions-Policy":
+    "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+};
+
+/**
+ * Genera el mapa completo de encabezados HTTP de seguridad para API y Frontend (RNF-SEC-12)
+ */
+export function buildSecurityHeaders(
+  config: SecurityHeadersConfig = {},
+): Record<string, string> {
+  const connectSources = ["'self'", ...(config.extraConnectSrc || [])].join(" ");
+  const scriptSources = ["'self'", ...(config.extraScriptSrc || [])].join(" ");
+  const styleSources = [
+    "'self'",
+    "'unsafe-inline'",
+    ...(config.extraStyleSrc || []),
+  ].join(" ");
+
+  const cspDirectives = [
+    "default-src 'self'",
+    `script-src ${scriptSources}`,
+    `style-src ${styleSources}`,
+    "img-src 'self' data: https:",
+    "font-src 'self' data:",
+    `connect-src ${connectSources}`,
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ];
+
+  if (config.reportUri) {
+    cspDirectives.push(`report-uri ${config.reportUri}`);
+  }
+
+  const headers: Record<string, string> = {
+    ...DEFAULT_SECURITY_HEADERS,
+    "Content-Security-Policy": cspDirectives.join("; "),
+  };
+
+  if (config.isProduction || config.enableHsts) {
+    headers["Strict-Transport-Security"] =
+      "max-age=31536000; includeSubDomains; preload";
+  }
+
+  return headers;
+}
+
+/**
+ * Encabezados que impiden el almacenamiento en caché de pantallas y endpoints con datos clínicos o personales
+ */
+export function buildSensitiveCacheHeaders(): Record<string, string> {
+  return {
+    "Cache-Control":
+      "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0",
+    "Surrogate-Control": "no-store",
+  };
+}
+
+/**
+ * Escapa caracteres peligrosos en entidades HTML seguras
+ */
+export function escapeHtml(input: string): string {
+  if (!input) return "";
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/\//g, "&#x2F;");
+}
+
+/**
+ * Sanitiza contenido HTML crudo eliminando etiquetas activas, manejadores de eventos y esquemas peligrosos (RNF-SEC-07/CA-02)
+ */
+export function sanitizeHtmlContent(rawHtml: string): string {
+  if (!rawHtml) return "";
+  let clean = rawHtml;
+
+  // 1. Eliminar etiquetas no permitidas / peligrosas y su contenido interno
+  clean = clean.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
+  clean = clean.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "");
+  clean = clean.replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
+  clean = clean.replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, "");
+  clean = clean.replace(/<embed\b[^>]*>/gi, "");
+  clean = clean.replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, "");
+  clean = clean.replace(
+    /<\/?(script|iframe|object|embed|style|meta|link|base|applet|form|input|button|textarea|select)\b[^>]*>/gi,
+    "",
+  );
+
+  // 2. Eliminar manejadores de eventos (on* attributes like onerror=, onload=, onclick=, etc.)
+  clean = clean.replace(/\s+on[a-z]+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi, "");
+
+  // 3. Neutralizar protocolos peligrosos en atributos src/href/action/data (javascript:, vbscript:, data:text/html)
+  clean = clean.replace(
+    /(href|src)\s*=\s*['"]\s*(javascript|vbscript|data\s*:\s*text\/html)[^'"]*['"]/gi,
+    '$1="#"',
+  );
+  clean = clean.replace(/(href|src)\s*=\s*(javascript|vbscript)[^\s>]+/gi, '$1="#"');
+
+  // 4. Agregar rel="noopener noreferrer" a enlaces <a>
+  clean = clean.replace(/<a\b([^>]*)>/gi, (match, attrs) => {
+    if (/rel\s*=/i.test(attrs)) {
+      return match.replace(/rel\s*=\s*['"][^'"]*['"]/i, 'rel="noopener noreferrer"');
+    }
+    return `<a${attrs} rel="noopener noreferrer">`;
+  });
+
+  return clean;
+}
+
+/**
+ * Sanitiza texto antes o durante el procesamiento de Markdown
+ */
+export function sanitizeMarkdownText(text: string): string {
+  if (!text) return "";
+  return sanitizeHtmlContent(text);
+}
+

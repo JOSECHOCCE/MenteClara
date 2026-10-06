@@ -65,7 +65,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/common/rate-limit/`, `apps/api/test/`
   - _Criterios_: Límites configurables por bucket (login, reset, QR, LLM, general); respuestas genéricas anti-enumeración de cuentas; alternativas psicoeducativas estáticas al agotar cuota LLM sin bloquear otros módulos; prioridad ética absoluta de crisis: señales de riesgo vital derivan a 422 CRISIS_ROUTED aun con cuota agotada.
   - _Evidencia_: [`docs/evidencias/sec-006-rate-limiting-ethical-crisis.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-006-rate-limiting-ethical-crisis.md)
-- [ ] **CM-SEC-007**: Sanitizar renderizado y aplicar encabezados web
+- [x] **CM-SEC-007**: Sanitizar renderizado y aplicar encabezados web
+  - _Dependencias_: CM-FND-011, CM-SEC-003
+  - _Superficies_: `packages/contracts/`, `packages/ui/`, `apps/api/`, `apps/web/`
+  - _Criterios_: Sanitización de HTML/Markdown contra XSS (`RNF-SEC-07/CA-02`); componentes UI seguros (`SafeHtml`, `SafeMarkdown`); encabezados web estrictos (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, HSTS en producción); directivas anti-caché para proteger datos clínicos y de usuario.
+  - _Evidencia_: [`docs/evidencias/sec-007-web-headers-sanitization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-007-web-headers-sanitization.md)
 
 ### B. Identidad, Cuentas y Autenticación
 
@@ -96,4 +100,6 @@ Principios rectores:
 - [`docs/evidencias/sec-004-audit-logging.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-004-audit-logging.md) — Auditoría append-only inmutable (`audit_events`), logs estructurados JSON con `requestId`, redacción de PII y anonimización de IP (`ipHash`). Total pruebas: 195 (+16 nuevas).
 - [`docs/evidencias/sec-005-transactional-idempotency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-005-transactional-idempotency.md) — Idempotencia transaccional (`idempotency_records`), hashing SHA-256 de payload, detección de conflicto 409, TTL 24h demo y revalidación de revocación antes de replay sensible. Total pruebas: 225 (+30 nuevas).
 - [`docs/evidencias/sec-006-rate-limiting-ethical-crisis.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-006-rate-limiting-ethical-crisis.md) — Rate limiting configurable por bucket, respuestas genéricas anti-enumeración de cuentas, contingencia psicoeducativa y prioridad ética de crisis (422 CRISIS_ROUTED) aun ante cuota agotada. Total pruebas: 244 (+19 nuevas).
+- [`docs/evidencias/sec-007-web-headers-sanitization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-007-web-headers-sanitization.md) — Sanitización de renderizado contra XSS (`SafeHtml`, `SafeMarkdown`), encabezados de seguridad web (CSP, Anti-framing DENY, nosniff, Referrer-Policy, HSTS) y directivas anti-caché en API. Total pruebas: 266 (+22 nuevas).
+
 

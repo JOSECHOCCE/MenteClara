@@ -10,3 +10,5 @@ export * from "./guards/clinical-privacy.guard.js";
 export * from "./guards/csrf.guard.js";
 export * from "./cookies/cookie-security.js";
 export * from "./csrf.controller.js";
+export * from "./headers/security-headers.middleware.js";
+

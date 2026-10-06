@@ -47,6 +47,12 @@ import {
   detectCriticalSignal,
   createCrisisResponsePayload,
   createLlmQuotaExceededPayload,
+  buildSecurityHeaders,
+  buildSensitiveCacheHeaders,
+  escapeHtml,
+  sanitizeHtmlContent,
+  sanitizeMarkdownText,
+  DEFAULT_SECURITY_HEADERS,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -836,4 +842,115 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       ).toBe(true);
     });
   });
+
+  describe("Encabezados de Seguridad Web y Sanitización de Renderizado (CM-SEC-007 / RNF-SEC-07, RNF-SEC-12)", () => {
+    it("debe generar encabezados de seguridad web por defecto con CSP restrictiva y anti-framing (RNF-SEC-12/CA-01, CA-02)", () => {
+      expect(DEFAULT_SECURITY_HEADERS["X-Frame-Options"]).toBe("DENY");
+      expect(DEFAULT_SECURITY_HEADERS["X-Content-Type-Options"]).toBe("nosniff");
+
+      const headers = buildSecurityHeaders();
+
+      // Anti-framing (Clickjacking)
+      expect(headers["X-Frame-Options"]).toBe("DENY");
+      expect(headers["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
+
+      // MIME Sniffing y Referrer
+      expect(headers["X-Content-Type-Options"]).toBe("nosniff");
+      expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
+
+      // CSP directivas críticas
+      expect(headers["Content-Security-Policy"]).toContain("default-src 'self'");
+      expect(headers["Content-Security-Policy"]).toContain("object-src 'none'");
+      expect(headers["Content-Security-Policy"]).toContain("base-uri 'self'");
+
+      // Sin HSTS en modo development por defecto
+      expect(headers["Strict-Transport-Security"]).toBeUndefined();
+    });
+
+    it("debe incluir HSTS con max-age y preload cuando isProduction o enableHsts es true (RNF-SEC-01)", () => {
+      const prodHeaders = buildSecurityHeaders({ isProduction: true });
+      expect(prodHeaders["Strict-Transport-Security"]).toBe(
+        "max-age=31536000; includeSubDomains; preload",
+      );
+
+      const forcedHstsHeaders = buildSecurityHeaders({
+        isProduction: false,
+        enableHsts: true,
+      });
+      expect(forcedHstsHeaders["Strict-Transport-Security"]).toBe(
+        "max-age=31536000; includeSubDomains; preload",
+      );
+    });
+
+    it("debe permitir extender orígenes en connect-src para APIs y servicios externos permitidos", () => {
+      const customHeaders = buildSecurityHeaders({
+        extraConnectSrc: ["https://api.campusmente.pe", "wss://realtime.campusmente.pe"],
+      });
+      expect(customHeaders["Content-Security-Policy"]).toContain(
+        "connect-src 'self' https://api.campusmente.pe wss://realtime.campusmente.pe",
+      );
+    });
+
+    it("debe generar encabezados anti-caché para datos sensibles y pantallas clínicas (RNF-SEC-07, RNF-PRI-01)", () => {
+      const cacheHeaders = buildSensitiveCacheHeaders();
+      expect(cacheHeaders["Cache-Control"]).toBe(
+        "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+      );
+      expect(cacheHeaders["Pragma"]).toBe("no-cache");
+      expect(cacheHeaders["Expires"]).toBe("0");
+      expect(cacheHeaders["Surrogate-Control"]).toBe("no-store");
+    });
+
+    it("debe escapar caracteres peligrosos en escapeHtml para neutralizar inyecciones de código", () => {
+      const payload = `<script>alert("XSS & 'pwned'")</script>/`;
+      const escaped = escapeHtml(payload);
+      expect(escaped).toBe(
+        "&lt;script&gt;alert(&quot;XSS &amp; &#39;pwned&#39;&quot;)&lt;&#x2F;script&gt;&#x2F;",
+      );
+      expect(escaped).not.toContain("<script>");
+      expect(escaped).not.toContain("</script>");
+    });
+
+    it("debe neutralizar scripts, atributos de eventos y protocolos peligrosos en sanitizeHtmlContent (RNF-SEC-07/CA-02)", () => {
+      // 1. Script tag
+      const maliciousScript = "<p>Hola</p><script>alert('pwned')</script><span>Mundo</span>";
+      const sanitizedScript = sanitizeHtmlContent(maliciousScript);
+      expect(sanitizedScript).not.toContain("<script>");
+      expect(sanitizedScript).not.toContain("alert('pwned')");
+      expect(sanitizedScript).toContain("<p>Hola</p>");
+      expect(sanitizedScript).toContain("<span>Mundo</span>");
+
+      // 2. Event handler en etiqueta
+      const maliciousEvent = `<img src="invalido.png" onerror="alert(document.cookie)" alt="Foto" />`;
+      const sanitizedEvent = sanitizeHtmlContent(maliciousEvent);
+      expect(sanitizedEvent).not.toContain("onerror");
+      expect(sanitizedEvent).not.toContain("document.cookie");
+
+      // 3. Protocolo javascript: en href
+      const maliciousLink = `<a href="javascript:alert(1)">Enlace sospechoso</a>`;
+      const sanitizedLink = sanitizeHtmlContent(maliciousLink);
+      expect(sanitizedLink).not.toContain("javascript:");
+
+      // 4. iframe malicioso
+      const maliciousIframe = `<iframe src="https://evil.example.com"></iframe>`;
+      const sanitizedIframe = sanitizeHtmlContent(maliciousIframe);
+      expect(sanitizedIframe).not.toContain("<iframe");
+
+      // 5. Enlace seguro debe agregar rel="noopener noreferrer"
+      const safeLink = `<a href="https://unsch.edu.pe" target="_blank">Portal UNSCH</a>`;
+      const sanitizedSafeLink = sanitizeHtmlContent(safeLink);
+      expect(sanitizedSafeLink).toContain(`href="https://unsch.edu.pe"`);
+      expect(sanitizedSafeLink).toContain(`rel="noopener noreferrer"`);
+    });
+
+    it("debe sanitizar fragmentos HTML incrustados en texto Markdown preservando sintaxis legítima", () => {
+      const rawMarkdown = "## Título\n**Importante** <script>alert(1)</script> y un <a href=\"javascript:evil()\">link</a>";
+      const sanitized = sanitizeMarkdownText(rawMarkdown);
+      expect(sanitized).toContain("## Título");
+      expect(sanitized).toContain("**Importante**");
+      expect(sanitized).not.toContain("<script>");
+      expect(sanitized).not.toContain("javascript:evil()");
+    });
+  });
 });
+

@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtmlContent, sanitizeMarkdownText } from "@campusmente/contracts";
 
 /**
  * Tokens de diseño base de CampusMente (WCAG 2.1 AA)
@@ -244,3 +245,117 @@ export const Card: React.FC<CardProps> = ({
     </article>
   );
 };
+
+// ------------------------------------------------------------------------------
+// Sanitización de Renderizado Seguro (CM-SEC-007 / RNF-SEC-07/CA-02)
+// ------------------------------------------------------------------------------
+
+export interface SafeHtmlProps {
+  /** Cadena HTML a renderizar de forma segura */
+  html: string;
+  /** Clases CSS adicionales */
+  className?: string;
+  /** Etiqueta contenedora personalizada */
+  tag?: React.ElementType;
+}
+
+/**
+ * SafeHtml — Renderiza contenido HTML sanitizado neutralizando scripts,
+ * manejadores de eventos y elementos que puedan inducir vulnerabilidades XSS.
+ */
+export const SafeHtml: React.FC<SafeHtmlProps> = ({
+  html,
+  className = "",
+  tag: Tag = "div",
+}) => {
+  const sanitized = React.useMemo(() => sanitizeHtmlContent(html), [html]);
+  const Component = Tag as React.ElementType;
+  return (
+    <Component
+      className={className}
+      dangerouslySetInnerHTML={{ __html: sanitized }}
+    />
+  );
+};
+
+export interface SafeMarkdownProps {
+  /** Contenido en formato Markdown */
+  content: string;
+  /** Clases CSS adicionales */
+  className?: string;
+}
+
+/**
+ * Convierte Markdown básico a HTML seguro sanitizado
+ */
+export function parseMarkdownToHtml(markdown: string): string {
+  if (!markdown) return "";
+  // 1. Sanitizar previamente fragmentos HTML crudos
+  let clean = sanitizeMarkdownText(markdown);
+
+  // 2. Procesar encabezados
+  clean = clean.replace(/^### (.*$)/gim, "<h3>$1</h3>");
+  clean = clean.replace(/^## (.*$)/gim, "<h2>$1</h2>");
+  clean = clean.replace(/^# (.*$)/gim, "<h1>$1</h1>");
+
+  // 3. Negrita y cursiva
+  clean = clean.replace(/\*\*(.*?)\*\*/gim, "<strong>$1</strong>");
+  clean = clean.replace(/\*(.*?)\*/gim, "<em>$1</em>");
+
+  // 4. Enlaces [texto](url)
+  clean = clean.replace(/\[([^\]]+)\]\(([^)]+)\)/gim, (_match, text, url) => {
+    const trimmed = url.trim();
+    const cleanUrl = /^(javascript|vbscript|data\s*:)/i.test(trimmed)
+      ? "#"
+      : trimmed;
+    return `<a href="${cleanUrl}" rel="noopener noreferrer">${text}</a>`;
+  });
+
+  // 5. Listas no ordenadas (- item o * item)
+  const lines = clean.split("\n");
+  let inList = false;
+  const processedLines: string[] = [];
+
+  for (const line of lines) {
+    const listMatch = line.match(/^[\*\-]\s+(.*)$/);
+    if (listMatch) {
+      if (!inList) {
+        processedLines.push("<ul>");
+        inList = true;
+      }
+      processedLines.push(`<li>${listMatch[1]}</li>`);
+    } else {
+      if (inList) {
+        processedLines.push("</ul>");
+        inList = false;
+      }
+      processedLines.push(line);
+    }
+  }
+  if (inList) {
+    processedLines.push("</ul>");
+  }
+
+  clean = processedLines.join("\n");
+
+  // 6. Sanitizar una vez más el resultado final
+  return sanitizeHtmlContent(clean);
+}
+
+/**
+ * SafeMarkdown — Renderiza texto en formato Markdown de manera segura,
+ * procesando encabezados, énfasis, listas y enlaces con protección anti-XSS.
+ */
+export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({
+  content,
+  className = "",
+}) => {
+  const html = React.useMemo(() => parseMarkdownToHtml(content), [content]);
+  return (
+    <div
+      className={`prose prose-slate max-w-none ${className}`}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+};
+

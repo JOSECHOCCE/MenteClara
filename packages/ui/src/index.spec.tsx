@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
-import { tokens, Button, Input, Alert, Card } from "./index.js";
+import { tokens, Button, Input, Alert, Card, SafeHtml, SafeMarkdown } from "./index.js";
 
 /* ==================================================================
    1. Tokens de Diseño — Completitud y Accesibilidad WCAG AA
@@ -302,3 +302,71 @@ describe("@campusmente/ui — Card", () => {
     expect(article.className).toContain("border-slate-200");
   });
 });
+
+/* ==================================================================
+   6. SafeHtml & SafeMarkdown — Sanitización contra XSS (RNF-SEC-07/CA-02)
+   ================================================================== */
+describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
+  describe("SafeHtml", () => {
+    it("renderiza HTML seguro permitido correctamente", () => {
+      const html = "<p>Texto con <strong>negrita</strong> y <em>énfasis</em></p>";
+      const { container } = render(<SafeHtml html={html} />);
+      expect(container.querySelector("strong")).toHaveTextContent("negrita");
+      expect(container.querySelector("em")).toHaveTextContent("énfasis");
+    });
+
+    it("neutraliza etiquetas <script> y no las inyecta en el DOM (RNF-SEC-07/CA-02)", () => {
+      const xss = "<span>Bienvenido</span><script>alert('xss')</script>";
+      const { container } = render(<SafeHtml html={xss} />);
+      expect(container.querySelector("script")).toBeNull();
+      expect(container.textContent).toContain("Bienvenido");
+      expect(container.textContent).not.toContain("alert('xss')");
+    });
+
+    it("elimina manejadores de eventos maliciosos como onerror o onload", () => {
+      const xss = `<img src="invalido.png" onerror="window.pwned=true" alt="Avatar" />`;
+      const { container } = render(<SafeHtml html={xss} />);
+      const img = container.querySelector("img");
+      expect(img).toBeInTheDocument();
+      expect(img?.getAttribute("onerror")).toBeNull();
+    });
+
+    it("neutraliza enlaces con javascript: y fuerza rel='noopener noreferrer'", () => {
+      const link = `<a href="javascript:alert(1)">Peligro</a> <a href="https://unsch.edu.pe">UNSCH</a>`;
+      const { container } = render(<SafeHtml html={link} />);
+      const links = container.querySelectorAll("a");
+      expect(links[0].getAttribute("href")).toBe("#");
+      expect(links[1].getAttribute("href")).toBe("https://unsch.edu.pe");
+      expect(links[1].getAttribute("rel")).toContain("noopener noreferrer");
+    });
+  });
+
+  describe("SafeMarkdown", () => {
+    it("renderiza texto Markdown con formato seguro", () => {
+      const md = "### Título de Guía\nEste es un texto **destacado** con una lista:\n- Paso 1\n- Paso 2";
+      const { container } = render(<SafeMarkdown content={md} />);
+      expect(container.querySelector("h3")).toHaveTextContent("Título de Guía");
+      expect(container.querySelector("strong")).toHaveTextContent("destacado");
+      expect(container.querySelectorAll("li")).toHaveLength(2);
+    });
+
+    it("neutraliza payloads HTML/XSS incrustados en Markdown", () => {
+      const md = "Texto normal <script>alert(1)</script> y más texto <iframe src='evil.com'></iframe>";
+      const { container } = render(<SafeMarkdown content={md} />);
+      expect(container.querySelector("script")).toBeNull();
+      expect(container.querySelector("iframe")).toBeNull();
+      expect(container.textContent).toContain("Texto normal");
+      expect(container.textContent).toContain("y más texto");
+    });
+
+    it("soporta enlaces legítimos en Markdown con seguridad rel='noopener noreferrer'", () => {
+      const md = "Visita [Portal UNSCH](https://unsch.edu.pe) o [Maligno](javascript:alert(2))";
+      const { container } = render(<SafeMarkdown content={md} />);
+      const links = container.querySelectorAll("a");
+      expect(links[0].getAttribute("href")).toBe("https://unsch.edu.pe");
+      expect(links[0].getAttribute("rel")).toContain("noopener noreferrer");
+      expect(links[1].getAttribute("href")).toBe("#");
+    });
+  });
+});
+

@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module.js";
@@ -13,6 +13,7 @@ import {
   IdempotencyInterceptor,
   RateLimitModule,
   RateLimiterGuard,
+  SecurityHeadersMiddleware,
 } from "./common/index.js";
 
 @Module({
@@ -51,4 +52,9 @@ import {
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(SecurityHeadersMiddleware).forRoutes("*");
+  }
+}
+
