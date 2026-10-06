@@ -73,3 +73,78 @@ model IdempotencyRecord {
   @@map("idempotency_records")
 }
 
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Cuentas — Usuarios del Sistema (DOC-09 / DOC-22 / CM-IDN-001)
+// ------------------------------------------------------------------------------
+model User {
+  id           String               @id @default(uuid()) @db.Uuid
+  email        String               @unique(map: "uq_users_email") @db.VarChar(255)
+  passwordHash String               @map("password_hash") @db.VarChar(255)
+  fullName     String               @map("full_name") @db.VarChar(150)
+  status       String               @default("ACTIVE") @db.VarChar(30) // ACTIVE, SUSPENDED, PENDING_VERIFICATION, DEACTIVATED
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userRoles    UserRoleAssignment[]
+  sessions     Session[]
+
+  @@index([status], map: "idx_users_status")
+  @@map("users")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Autorización — Roles Institucionales (CM-SEC-001 / CM-IDN-001)
+// ------------------------------------------------------------------------------
+model Role {
+  id          String               @id @default(uuid()) @db.Uuid
+  code        String               @unique(map: "uq_roles_code") @db.VarChar(50) // STUDENT, PSYCHOLOGIST, ADMIN, CLINICAL_REVIEWER
+  name        String               @db.VarChar(100)
+  description String?              @db.VarChar(255)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  userRoles   UserRoleAssignment[]
+
+  @@map("roles")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Asignación — Relación Muchos a Muchos Usuario-Rol
+// ------------------------------------------------------------------------------
+model UserRoleAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  assignedBy String?  @map("assigned_by") @db.VarChar(100)
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId], map: "uq_user_roles_user_role")
+  @@index([userId], map: "idx_user_roles_user")
+  @@index([roleId], map: "idx_user_roles_role")
+  @@map("user_roles")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Sesiones — Sesiones de Autenticación con Cookies HttpOnly
+// ------------------------------------------------------------------------------
+model Session {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  tokenHash      String   @unique(map: "uq_sessions_token_hash") @db.VarChar(128)
+  userAgent      String?  @map("user_agent") @db.VarChar(255)
+  ipHash         String?  @map("ip_hash") @db.VarChar(128)
+  isValid        Boolean  @default(true) @map("is_valid")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastActivityAt DateTime @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_sessions_user")
+  @@index([expiresAt], map: "idx_sessions_expires_at")
+  @@map("sessions")
+}
+
+

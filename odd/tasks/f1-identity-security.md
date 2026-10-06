@@ -73,7 +73,11 @@ Principios rectores:
 
 ### B. Identidad, Cuentas y Autenticación
 
-- [ ] **CM-IDN-001**: Crear modelo y contratos de identidad
+- [x] **CM-IDN-001**: Crear modelo y contratos de identidad
+  - _Dependencias_: CM-FND-005, CM-SEC-001, CM-SEC-003, CM-SEC-004
+  - _Superficies_: `packages/contracts/`, `prisma/`, `apps/api/src/identity/`, `scripts/seeders/`, `apps/api/test/`
+  - _Criterios_: Modelos `User`, `Role`, `UserRoleAssignment`, `Session` en Prisma y migración SQL; contratos de dominio de normalización (`normalizeEmail`), validación sintáctica (`isValidEmail`), rol inicial forzado (`DEFAULT_REGISTRATION_ROLE = STUDENT`) y sanitización estricta sin secretos (`sanitizeUserDto`); captura de colisión de unicidad de correo (409 `USER_ALREADY_EXISTS`); seeder modular de identidad sintética (`identitySeeder`).
+  - _Evidencia_: [`docs/evidencias/idn-001-identity-model-contracts.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-001-identity-model-contracts.md)
 - [ ] **CM-IDN-002**: Implementar registro con hash de contraseña
 - [ ] **CM-IDN-003**: Implementar sesiones y login/logout
 - [ ] **CM-IDN-004**: Construir pantallas de acceso y dashboard por rol
@@ -101,5 +105,6 @@ Principios rectores:
 - [`docs/evidencias/sec-005-transactional-idempotency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-005-transactional-idempotency.md) — Idempotencia transaccional (`idempotency_records`), hashing SHA-256 de payload, detección de conflicto 409, TTL 24h demo y revalidación de revocación antes de replay sensible. Total pruebas: 225 (+30 nuevas).
 - [`docs/evidencias/sec-006-rate-limiting-ethical-crisis.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-006-rate-limiting-ethical-crisis.md) — Rate limiting configurable por bucket, respuestas genéricas anti-enumeración de cuentas, contingencia psicoeducativa y prioridad ética de crisis (422 CRISIS_ROUTED) aun ante cuota agotada. Total pruebas: 244 (+19 nuevas).
 - [`docs/evidencias/sec-007-web-headers-sanitization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sec-007-web-headers-sanitization.md) — Sanitización de renderizado contra XSS (`SafeHtml`, `SafeMarkdown`), encabezados de seguridad web (CSP, Anti-framing DENY, nosniff, Referrer-Policy, HSTS) y directivas anti-caché en API. Total pruebas: 266 (+22 nuevas).
+- [`docs/evidencias/idn-001-identity-model-contracts.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-001-identity-model-contracts.md) — Modelo relacional de identidad y sesiones en PostgreSQL/Prisma, contratos de dominio puros (normalización, rol inicial forzado STUDENT, sanitización sin secretos) y captura de colisiones 409 USER_ALREADY_EXISTS. Total pruebas: 279 (+13 nuevas).
 
 

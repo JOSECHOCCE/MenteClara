@@ -630,6 +630,8 @@ export enum ApiErrorCode {
   INTERNAL_ERROR = "INTERNAL_ERROR",
   SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE",
   FILE_UPLOAD_BLOCKED = "FILE_UPLOAD_BLOCKED",
+  USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS",
+  INVALID_CREDENTIALS = "INVALID_CREDENTIALS",
 }
 
 /**
@@ -640,6 +642,7 @@ export function getHttpCodeForError(errorCode: ApiErrorCode): number {
     case ApiErrorCode.VALIDATION_ERROR:
       return 400;
     case ApiErrorCode.UNAUTHENTICATED:
+    case ApiErrorCode.INVALID_CREDENTIALS:
       return 401;
     case ApiErrorCode.FORBIDDEN:
       return 403;
@@ -648,6 +651,7 @@ export function getHttpCodeForError(errorCode: ApiErrorCode): number {
     case ApiErrorCode.CONFLICT:
     case ApiErrorCode.REVISION_CONFLICT:
     case ApiErrorCode.IDEMPOTENCY_CONFLICT:
+    case ApiErrorCode.USER_ALREADY_EXISTS:
       return 409;
     case ApiErrorCode.GONE:
       return 410;
@@ -1495,4 +1499,111 @@ export function sanitizeMarkdownText(text: string): string {
   if (!text) return "";
   return sanitizeHtmlContent(text);
 }
+
+// ------------------------------------------------------------------------------
+// Modelo y Contratos de Identidad (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)
+// ------------------------------------------------------------------------------
+
+/**
+ * Expresión regular canónica para validación de formato de correo RFC 5322 simplificada
+ */
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+/**
+ * Normaliza una dirección de correo eliminando espacios y convirtiéndola a minúsculas (RF-AUTH-02)
+ */
+export function normalizeEmail(email: string): string {
+  if (!email || typeof email !== "string") return "";
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Opciones para validación de correo electrónico
+ */
+export interface EmailValidationOptions {
+  /** Lista opcional de dominios autorizados (ej. ['unsch.edu.pe']) para futuras políticas restrictivas (RF-AUTH-02/CA-03) */
+  allowedDomains?: string[];
+}
+
+/**
+ * Valida la sintaxis del correo y opcionalmente restringe por dominios autorizados
+ */
+export function isValidEmail(
+  email: string,
+  options?: EmailValidationOptions,
+): boolean {
+  if (!email || typeof email !== "string") return false;
+  const trimmed = email.trim();
+  if (!EMAIL_REGEX.test(trimmed)) return false;
+
+  if (options?.allowedDomains && options.allowedDomains.length > 0) {
+    const domain = trimmed.split("@")[1]?.toLowerCase();
+    if (!domain) return false;
+    return options.allowedDomains.map((d) => d.toLowerCase()).includes(domain);
+  }
+
+  return true;
+}
+
+/**
+ * Rol inicial inmutable asignado a todo nuevo registro público (RF-AUTH-01/CA-03)
+ */
+export const DEFAULT_REGISTRATION_ROLE = UserRole.STUDENT;
+
+/**
+ * Restricciones canónicas de longitud y formato para datos de identidad
+ */
+export const IDENTITY_CONSTRAINTS = {
+  MIN_FULL_NAME_LENGTH: 2,
+  MAX_FULL_NAME_LENGTH: 150,
+  MIN_PASSWORD_LENGTH: 8,
+  MAX_PASSWORD_LENGTH: 128,
+  MAX_EMAIL_LENGTH: 255,
+} as const;
+
+/**
+ * DTO seguro de perfil de usuario sin secretos ni datos sensibles expuestos (RF-AUTH-01/CA-04)
+ */
+export interface UserProfileDto {
+  id: string;
+  email: string;
+  fullName: string;
+  roles: UserRole[];
+  status: AccountStatus;
+  createdAt: Date | string;
+}
+
+/**
+ * Sanitiza un objeto de usuario eliminando hashes, contraseñas y tokens
+ */
+export function sanitizeUserDto(user: any): UserProfileDto {
+  if (!user) {
+    throw new Error("El usuario no puede ser nulo o indefinido");
+  }
+  return {
+    id: String(user.id),
+    email: normalizeEmail(user.email),
+    fullName: String(user.fullName || user.full_name || "").trim(),
+    roles: Array.isArray(user.roles)
+      ? user.roles.map((r: any) =>
+          typeof r === "string"
+            ? (r as UserRole)
+            : (r.code || r.role?.code || UserRole.STUDENT),
+        )
+      : [UserRole.STUDENT],
+    status: (user.status as AccountStatus) || AccountStatus.ACTIVE,
+    createdAt: user.createdAt || user.created_at || new Date(),
+  };
+}
+
+/**
+ * DTO para registro de estudiante
+ */
+export interface RegisterStudentDto {
+  email: string;
+  password: string;
+  fullName: string;
+}
+
 

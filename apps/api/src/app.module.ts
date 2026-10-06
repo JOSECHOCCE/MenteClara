@@ -15,6 +15,7 @@ import {
   RateLimiterGuard,
   SecurityHeadersMiddleware,
 } from "./common/index.js";
+import { IdentityModule } from "./identity/index.js";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import {
     AuditModule,
     IdempotencyModule,
     RateLimitModule,
+    IdentityModule,
   ],
   controllers: [CsrfController],
   providers: [

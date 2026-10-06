@@ -5,6 +5,7 @@ import {
 } from "@campusmente/contracts";
 import type { ModuleSeeder } from "./seed-types.js";
 import { f0FoundationsSeeder } from "./f0-foundations.seeder.js";
+import { identitySeeder } from "./identity.seeder.js";
 
 /**
  * Registro central de seeders por bloque arquitectónico (CM-FND-012).
@@ -15,8 +16,9 @@ export class SeedRegistry {
   private readonly seeders = new Map<string, ModuleSeeder>();
 
   constructor() {
-    // Registrar el módulo fundacional inicial
+    // Registrar el módulo fundacional inicial y el de identidad
     this.register(f0FoundationsSeeder);
+    this.register(identitySeeder);
   }
 
   register(seeder: ModuleSeeder): void {

@@ -53,6 +53,10 @@ import {
   sanitizeHtmlContent,
   sanitizeMarkdownText,
   DEFAULT_SECURITY_HEADERS,
+  normalizeEmail,
+  isValidEmail,
+  DEFAULT_REGISTRATION_ROLE,
+  sanitizeUserDto,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -952,5 +956,75 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(sanitized).not.toContain("javascript:evil()");
     });
   });
+
+  describe("Modelo y Contratos de Identidad (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", () => {
+    it("debe normalizar correos eliminando espacios y convirtiendo a minúsculas (RF-AUTH-02)", () => {
+      expect(normalizeEmail("  Estudiante.UNSCH@unsch.edu.pe  ")).toBe(
+        "estudiante.unsch@unsch.edu.pe",
+      );
+      expect(normalizeEmail("USER@GMAIL.COM")).toBe("user@gmail.com");
+      expect(normalizeEmail("")).toBe("");
+      expect(normalizeEmail(undefined as any)).toBe("");
+    });
+
+    it("debe aceptar correos con sintaxis válida personal y rechazar sintaxis inválida (RF-AUTH-02/CA-01, CA-02)", () => {
+      // Válidos
+      expect(isValidEmail("estudiante@unsch.edu.pe")).toBe(true);
+      expect(isValidEmail("alumno.ayacucho@gmail.com")).toBe(true);
+      expect(isValidEmail("user.name+tag@outlook.com")).toBe(true);
+
+      // Inválidos
+      expect(isValidEmail("")).toBe(false);
+      expect(isValidEmail("   ")).toBe(false);
+      expect(isValidEmail("invalido")).toBe(false);
+      expect(isValidEmail("sin-arroba.com")).toBe(false);
+      expect(isValidEmail("arroba@sin-tld")).toBe(false);
+      expect(isValidEmail("@solo-dominio.com")).toBe(false);
+      expect(isValidEmail("espacios en@correo.com")).toBe(false);
+    });
+
+    it("debe validar dominios autorizados cuando se especifica la configuración institucional (RF-AUTH-02/CA-03)", () => {
+      const options = { allowedDomains: ["unsch.edu.pe"] };
+
+      expect(isValidEmail("estudiante@unsch.edu.pe", options)).toBe(true);
+      expect(isValidEmail("docente@unsch.edu.pe", options)).toBe(true);
+
+      // Dominio no autorizado cuando la restricción está activa
+      expect(isValidEmail("externo@gmail.com", options)).toBe(false);
+      expect(isValidEmail("atacante@evil.com", options)).toBe(false);
+    });
+
+    it("debe definir el rol inicial de registro exclusivamente como Estudiante (RF-AUTH-01/CA-03)", () => {
+      expect(DEFAULT_REGISTRATION_ROLE).toBe(UserRole.STUDENT);
+    });
+
+    it("debe sanitizar objetos de usuario asegurando que nunca se expongan contraseñas ni hashes (RF-AUTH-01/CA-04)", () => {
+      const rawUser = {
+        id: "usr-synth-001",
+        email: "estudiante@unsch.edu.pe",
+        passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$syntheticHash",
+        password: "plainSecret123",
+        fullName: "María Quispe",
+        roles: [UserRole.STUDENT],
+        status: AccountStatus.ACTIVE,
+        createdAt: new Date("2026-03-01T10:00:00Z"),
+      };
+
+      const safeProfile = sanitizeUserDto(rawUser);
+
+      expect(safeProfile.id).toBe("usr-synth-001");
+      expect(safeProfile.email).toBe("estudiante@unsch.edu.pe");
+      expect(safeProfile.fullName).toBe("María Quispe");
+      expect(safeProfile.roles).toEqual([UserRole.STUDENT]);
+      expect(safeProfile.status).toBe(AccountStatus.ACTIVE);
+
+      // Cero secretos expuestos
+      expect((safeProfile as any).passwordHash).toBeUndefined();
+      expect((safeProfile as any).password).toBeUndefined();
+      expect(JSON.stringify(safeProfile)).not.toContain("syntheticHash");
+      expect(JSON.stringify(safeProfile)).not.toContain("plainSecret123");
+    });
+  });
 });
+
 
