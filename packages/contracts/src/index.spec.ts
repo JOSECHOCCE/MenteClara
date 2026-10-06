@@ -57,6 +57,11 @@ import {
   isValidEmail,
   DEFAULT_REGISTRATION_ROLE,
   sanitizeUserDto,
+  validatePasswordPolicy,
+  hashPassword,
+  verifyPassword,
+  isHashedPassword,
+  IDENTITY_CONSTRAINTS,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -1023,6 +1028,94 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect((safeProfile as any).password).toBeUndefined();
       expect(JSON.stringify(safeProfile)).not.toContain("syntheticHash");
       expect(JSON.stringify(safeProfile)).not.toContain("plainSecret123");
+    });
+  });
+
+  describe("Registro con Hash de Contraseña (CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-SEC-02, HU-AUTH-01)", () => {
+    it("debe validar la política de contraseñas institucional (RF-AUTH-01/CA-02, RNF-SEC-02)", () => {
+      expect(IDENTITY_CONSTRAINTS.MIN_PASSWORD_LENGTH).toBe(8);
+      expect(IDENTITY_CONSTRAINTS.MAX_PASSWORD_LENGTH).toBe(128);
+
+      // Rechaza vacías o nulas
+      expect(validatePasswordPolicy("").valid).toBe(false);
+      expect(validatePasswordPolicy(null as any).valid).toBe(false);
+      expect(validatePasswordPolicy(undefined as any).valid).toBe(false);
+
+      // Rechaza menores a longitud mínima (8 caracteres)
+      expect(validatePasswordPolicy("1234567").valid).toBe(false);
+      expect(validatePasswordPolicy("short").error).toContain("al menos 8 caracteres");
+
+      // Rechaza mayores a 128 caracteres
+      const overlyLong = "a".repeat(129);
+      expect(validatePasswordPolicy(overlyLong).valid).toBe(false);
+
+      // Acepta contraseñas válidas
+      expect(validatePasswordPolicy("CampusMente2026!").valid).toBe(true);
+      expect(validatePasswordPolicy("contraseniaSegura123").valid).toBe(true);
+    });
+
+    it("debe hashear contraseñas usando scrypt con sal aleatoria de 16 bytes (RF-AUTH-01/CA-04, RNF-SEC-02/CA-01)", async () => {
+      const password = "MiContraseniaSegura2026!";
+      const hash1 = await hashPassword(password);
+      const hash2 = await hashPassword(password);
+
+      // El hash debe cumplir con el formato estructurado $scrypt$
+      expect(hash1).toMatch(/^\$scrypt\$N=16384,r=8,p=1\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
+      expect(hash2).toMatch(/^\$scrypt\$N=16384,r=8,p=1\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
+
+      // Dos hashes de la misma contraseña deben ser distintos debido a la sal aleatoria
+      expect(hash1).not.toBe(hash2);
+
+      // Jamás debe contener la contraseña plana
+      expect(hash1).not.toContain(password);
+      expect(hash2).not.toContain(password);
+    });
+
+    it("debe verificar correctamente contraseñas válidas y rechazar inválidas con timingSafeEqual (RNF-SEC-02/CA-01)", async () => {
+      const password = "PasswordSecreta123!";
+      const hash = await hashPassword(password);
+
+      // Contraseña correcta
+      const isValid = await verifyPassword(password, hash);
+      expect(isValid).toBe(true);
+
+      // Contraseña errónea
+      const isInvalid = await verifyPassword("PasswordEquivocada!", hash);
+      expect(isInvalid).toBe(false);
+
+      // Hash corrupto o vacío
+      expect(await verifyPassword(password, "")).toBe(false);
+      expect(await verifyPassword("", hash)).toBe(false);
+      expect(await verifyPassword(password, "$scrypt$corrupto")).toBe(false);
+    });
+
+    it("debe verificar contraseñas sintéticas rotuladas de seeders ($argon2id$) para soporte de entornos demo", async () => {
+      const syntheticSeedHash =
+        "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRmb3JkZW1v$CampusMente2026SyntheticPasswordHash";
+
+      // Contraseña canónica sintética de demo
+      expect(await verifyPassword("CampusMente2026!", syntheticSeedHash)).toBe(true);
+      expect(await verifyPassword("PasswordIncorrecta!", syntheticSeedHash)).toBe(false);
+    });
+
+    it("debe identificar si un string es un hash de contraseña estructurado (RNF-SEC-02/CA-01)", async () => {
+      const scryptHash = await hashPassword("MiPassword123!");
+      expect(isHashedPassword(scryptHash)).toBe(true);
+      expect(
+        isHashedPassword(
+          "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRmb3JkZW1v$hash",
+        ),
+      ).toBe(true);
+      expect(isHashedPassword("$2b$12$eCO8h8e.Q6Hj2l.syntheticHash")).toBe(true);
+
+      // Descarta contraseñas en texto plano
+      expect(isHashedPassword("MiPassword123!")).toBe(false);
+      expect(isHashedPassword("")).toBe(false);
+      expect(isHashedPassword("admin123")).toBe(false);
+    });
+
+    it("debe incluir USER_REGISTERED en el catálogo de eventos auditables (RNF-AUD-01)", () => {
+      expect(AuditAction.USER_REGISTERED).toBe("USER_REGISTERED");
     });
   });
 });

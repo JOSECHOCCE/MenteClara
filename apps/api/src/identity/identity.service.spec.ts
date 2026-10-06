@@ -1,18 +1,27 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { IdentityService } from "./identity.service.js";
+import { PasswordHasherService } from "./password-hasher.service.js";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
   UserRole,
   AccountStatus,
   ApiErrorCode,
+  isHashedPassword,
 } from "@campusmente/contracts";
 import { ConflictException, BadRequestException } from "@nestjs/common";
 
-describe("IdentityService (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", () => {
+describe("IdentityService (CM-IDN-001, CM-IDN-002 / RF-AUTH-01, RF-AUTH-02, RNF-SEC-02)", () => {
   let service: IdentityService;
+  let hasherService: PasswordHasherService;
   let mockPrisma: any;
+  let mockAudit: any;
 
   beforeEach(() => {
+    hasherService = new PasswordHasherService();
+    mockAudit = {
+      record: vi.fn().mockResolvedValue({ id: "audit-123" }),
+    };
+
     mockPrisma = {
       user: {
         create: vi.fn(),
@@ -34,32 +43,32 @@ describe("IdentityService (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", ()
       $transaction: vi.fn(async (cb: any) => cb(mockPrisma)),
     };
 
-    service = new IdentityService(mockPrisma as PrismaService);
+    service = new IdentityService(
+      mockPrisma as PrismaService,
+      hasherService,
+      mockAudit,
+    );
   });
 
-  it("debe registrar un estudiante normalizando el correo y asignando rol STUDENT por defecto (RF-AUTH-01/CA-03, RF-AUTH-02)", async () => {
-    mockPrisma.role.findUnique.mockResolvedValue({
-      id: "role-student-uuid",
-      code: UserRole.STUDENT,
+  it("debe registrar un estudiante hasheando la contraseña en texto plano con sal aleatoria (RF-AUTH-01/CA-04, RNF-SEC-02/CA-01)", async () => {
+    let capturedCreateData: any;
+    mockPrisma.user.create.mockImplementation(async (args: any) => {
+      capturedCreateData = args.data;
+      return {
+        id: "user-synth-123",
+        email: args.data.email,
+        fullName: args.data.fullName,
+        passwordHash: args.data.passwordHash,
+        status: AccountStatus.ACTIVE,
+        createdAt: new Date(),
+        userRoles: [{ role: { code: UserRole.STUDENT } }],
+      };
     });
 
-    mockPrisma.user.create.mockResolvedValue({
-      id: "user-synth-123",
-      email: "estudiante.unsch@unsch.edu.pe",
-      fullName: "Carlos Huamán",
-      passwordHash: "$argon2id$v=19$synthHash",
-      status: AccountStatus.ACTIVE,
-      createdAt: new Date(),
-      userRoles: [
-        {
-          role: { code: UserRole.STUDENT },
-        },
-      ],
-    });
-
+    const plainPassword = "ContraseniaSegura2026!";
     const result = await service.registerStudent({
       email: "  Estudiante.UNSCH@unsch.edu.pe  ",
-      passwordHash: "$argon2id$v=19$synthHash",
+      password: plainPassword,
       fullName: "Carlos Huamán",
     });
 
@@ -68,17 +77,44 @@ describe("IdentityService (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", ()
     expect(result.email).toBe("estudiante.unsch@unsch.edu.pe");
     expect(result.roles).toContain(UserRole.STUDENT);
 
-    // Cero hashes o contraseñas expuestas (RF-AUTH-01/CA-04)
+    // Verificación de almacenamiento seguro: NUNCA la contraseña en plano
+    expect(capturedCreateData.passwordHash).toBeDefined();
+    expect(capturedCreateData.passwordHash).not.toBe(plainPassword);
+    expect(isHashedPassword(capturedCreateData.passwordHash)).toBe(true);
+
+    // Cero hashes o contraseñas en el DTO devuelto
     expect((result as any).passwordHash).toBeUndefined();
     expect((result as any).password).toBeUndefined();
+
+    // Verificación del evento de auditoría append-only
+    expect(mockAudit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "USER_REGISTERED",
+        actorRole: UserRole.STUDENT,
+      }),
+    );
+  });
+
+  it("debe rechazar contraseñas que no cumplan la longitud mínima (RF-AUTH-01/CA-02, RNF-SEC-02)", async () => {
+    await expect(
+      service.registerStudent({
+        email: "estudiante@unsch.edu.pe",
+        password: "12345",
+        fullName: "María Quispe",
+      }),
+    ).rejects.toThrowError(BadRequestException);
+  });
+
+  it("debe rechazar solicitudes sin contraseña ni hash previo", async () => {
+    await expect(
+      service.registerStudent({
+        email: "estudiante@unsch.edu.pe",
+        fullName: "María Quispe",
+      }),
+    ).rejects.toThrowError(BadRequestException);
   });
 
   it("debe forzar rol STUDENT e ignorar intentos de auto-asignarse rol ADMIN (RF-AUTH-01/CA-03)", async () => {
-    mockPrisma.role.findUnique.mockResolvedValue({
-      id: "role-student-uuid",
-      code: UserRole.STUDENT,
-    });
-
     mockPrisma.user.create.mockResolvedValue({
       id: "user-synth-456",
       email: "atacante@unsch.edu.pe",
@@ -86,21 +122,16 @@ describe("IdentityService (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", ()
       passwordHash: "$argon2id$v=19$synthHash",
       status: AccountStatus.ACTIVE,
       createdAt: new Date(),
-      userRoles: [
-        {
-          role: { code: UserRole.STUDENT },
-        },
-      ],
+      userRoles: [{ role: { code: UserRole.STUDENT } }],
     });
 
     const result = await service.registerStudent({
       email: "atacante@unsch.edu.pe",
-      passwordHash: "$argon2id$v=19$synthHash",
+      password: "PasswordSegura2026!",
       fullName: "Usuario Malicioso",
       attemptedRole: "ADMIN" as any,
     });
 
-    // Debe asignar estrictamente rol STUDENT y nunca ADMIN
     expect(result.roles).toEqual([UserRole.STUDENT]);
     expect(result.roles).not.toContain(UserRole.ADMIN);
   });
@@ -109,7 +140,7 @@ describe("IdentityService (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", ()
     await expect(
       service.registerStudent({
         email: "correo-invalido-sin-arroba",
-        passwordHash: "$argon2id$v=19$synthHash",
+        password: "PasswordSegura2026!",
         fullName: "Prueba Fallida",
       }),
     ).rejects.toThrowError(BadRequestException);
@@ -117,26 +148,23 @@ describe("IdentityService (CM-IDN-001 / RF-AUTH-01, RF-AUTH-02, HU-AUTH-01)", ()
     await expect(
       service.registerStudent({
         email: "",
-        passwordHash: "$argon2id$v=19$synthHash",
+        password: "PasswordSegura2026!",
         fullName: "Prueba Fallida",
       }),
     ).rejects.toThrowError(BadRequestException);
   });
 
   it("debe capturar colisión de unicidad de correo y lanzar ConflictException canónica (RF-AUTH-01/CA-01, HU-AUTH-01/CA-02)", async () => {
-    mockPrisma.role.findUnique.mockResolvedValue({
-      id: "role-student-uuid",
-      code: UserRole.STUDENT,
-    });
-
-    const prismaUniqueError: any = new Error("Unique constraint failed on the fields: (`email`)");
+    const prismaUniqueError: any = new Error(
+      "Unique constraint failed on the fields: (`email`)",
+    );
     prismaUniqueError.code = "P2002";
     mockPrisma.user.create.mockRejectedValue(prismaUniqueError);
 
     try {
       await service.registerStudent({
         email: "duplicado@unsch.edu.pe",
-        passwordHash: "$argon2id$v=19$synthHash",
+        password: "PasswordSegura2026!",
         fullName: "Estudiante Repetido",
       });
       expect.fail("Debería haber lanzado ConflictException");
