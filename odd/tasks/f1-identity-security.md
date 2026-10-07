@@ -108,7 +108,7 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `prisma/`, `apps/api/src/identity/`, `apps/api/test/`
   - _Criterios_: Modelo `PasswordResetToken` con hash SHA-256 (`tokenHash`), un solo uso (`consumedAt`) y expiración a 15 minutos; respuestas genéricas anti-enumeración (`RF-AUTH-04/CA-01`); confirmación atómica con hash scrypt e invalidación inmediata de todas las sesiones activas (`RF-AUTH-04/CA-03`, `RNF-SEC-03`); auditoría append-only de `PASSWORD_RESET_REQUESTED` y `PASSWORD_RESET_COMPLETED`.
   - _Evidencia_: [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md)
-- [x] **CM-IDN-008**: Construir recuperación en navegador (commit 1aff376)
+- [x] **CM-IDN-008**: Construir recuperación en navegador (commit c481053)
   - _Dependencias_: CM-IDN-007, CM-IDN-004, CM-SEC-007
   - _Superficies_: `apps/web/src/app/forgot-password/`, `apps/web/src/app/reset-password/`, `apps/web/src/app/recuperar-password/`, `apps/web/src/lib/api-client.ts`, `apps/web/src/app/login/`
   - _Criterios_: Protocolo Google Stitch (ADR-003, Serene Andean Haven, pantalla `7f151ec28ab34f789e2d6eca4189fd59`); desacoplamiento en rutas Next.js App Router (`/forgot-password`, `/reset-password?token=...`); respuesta uniforme anti-enumeración (`RF-AUTH-04/CA-01`); boundary `<Suspense>`; detección accesible de token caducado o ausente con enlace a nueva solicitud (`HU-AUTH-03/CA-02`); validación de política de contraseñas de `@campusmente/contracts`; accesibilidad WCAG 2.1 AA (`aria-live`, foco visible, navegación por teclado); y banner ético institucional de crisis (Línea 113 opción 5).
