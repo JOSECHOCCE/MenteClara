@@ -124,7 +124,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `prisma/`, `scripts/seeders/`, `apps/api/src/identity/`, `apps/api/test/`
   - _Criterios_: Modelar propósitos canónicos (`GENERAL_PRIVACY`, `LLM_LIMITS`, `QR_SHARING`); modelos `ConsentVersion` y `UserConsent` con migración SQL; textos demo explícitos en catálogo v1.0; endpoints `GET /consents/current`, `GET /consents/me` y `POST /consents/accept`; cálculo de resumen con exigencia de re-aceptación ante cambios materiales; idempotencia estricta donde duplicados preservan la fecha histórica original (`acceptedAt`); y auditoría inmutable de `CONSENT_ACCEPTED`.
   - _Evidencia_: [`docs/evidencias/idn-009-versioned-consents.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-009-versioned-consents.md)
-- [ ] **CM-IDN-010**: Aplicar guards y pantallas de consentimiento
+- [x] **CM-IDN-010**: Aplicar guards y pantallas de consentimiento
+  - _Dependencias_: CM-IDN-009, CM-IDN-004
+  - _Superficies_: `apps/api/src/common/security/`, `apps/api/test/`, `apps/web/src/app/consent/`, `apps/web/src/lib/`
+  - _Criterios_: Decorador `@RequireConsent` y `ConsentGuard` que verifica consentimientos vigentes y responde HTTP 422 `CONSENT_REQUIRED` ante omisiones; pantalla `/consent` bajo Google Stitch (*Serene Andean Haven*, Deep Andean Teal `#0D6E6E`); casillas deseleccionadas por defecto (`RNF-PRI-10/CA-01`); no compartición de conversaciones de IA por defecto (`RNF-PRI-10/CA-03`); banner prominente de emergencia y no sustitución clínica con marcación a la Línea 113 opción 5 (`RNF-EXP-03/CA-01`, `RF-LLM-01/CA-02`); separación estricta entre sesión y consentimiento permitiendo explorar recursos abiertos; cliente `consentsApi`; y cobertura WCAG 2.1 AA.
+  - _Evidencia_: [`docs/evidencias/idn-010-consent-guards-screens.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-010-consent-guards-screens.md)
 - [ ] **CM-IDN-011**: Revocar consentimiento y cascadas de acceso
 - [ ] **CM-IDN-012**: Implementar solicitud de desactivación y eliminación demo
 - [ ] **CM-IDN-013**: Construir gestión propia de privacidad y cuenta
@@ -149,6 +153,7 @@ Principios rectores:
 - [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md) — Recuperación y confirmación de contraseña con tokens opacos seguros, hash SHA-256 en BD, anti-enumeración, vigencia de 15 min, invalidación de sesiones previas y auditoría append-only. Total pruebas: 380 (+17 nuevas).
 - [`docs/evidencias/idn-008-browser-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-008-browser-recovery.md) — Pantallas de recuperación y restablecimiento de contraseña en Next.js App Router según Google Stitch (ADR-003), respuestas anti-enumeración, token caducado, WCAG 2.1 AA y soporte ético de crisis 113. Total pruebas: 394 (+14 nuevas en web).
 - [`docs/evidencias/idn-009-versioned-consents.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-009-versioned-consents.md) — Consentimiento informado versionado (GENERAL_PRIVACY, LLM_LIMITS, QR_SHARING), modelos relacionales en PostgreSQL/Prisma, catálogo canónico demo, endpoints /consents, idempotencia histórica y auditoría append-only CONSENT_ACCEPTED. Total pruebas: 415 (+21 nuevas).
+- [`docs/evidencias/idn-010-consent-guards-screens.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-010-consent-guards-screens.md) — Decorador `@RequireConsent` y `ConsentGuard` (HTTP 422 CONSENT_REQUIRED), pantalla de consentimiento en Next.js bajo Google Stitch (Serene Andean Haven), casillas deseleccionadas por defecto (RNF-PRI-10), banner ético de crisis 113 y separación de sesión. Total pruebas: 441 (+26 nuevas).
 
 
 

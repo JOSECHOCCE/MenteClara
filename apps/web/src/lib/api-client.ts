@@ -5,6 +5,10 @@ import type {
   ForgotPasswordRequestDto,
   ResetPasswordRequestDto,
   PasswordResetResponseDto,
+  UserConsentItemDto,
+  UserConsentSummaryDto,
+  AcceptConsentRequestDto,
+  AcceptConsentResponseDto,
 } from "@campusmente/contracts";
 
 export interface ApiErrorResponse {
@@ -171,3 +175,40 @@ export const authApi = {
     });
   },
 };
+
+export const consentsApi = {
+  /**
+   * Obtiene la lista de versiones vigentes de consentimiento y su estado para el usuario actual.
+   * GET /consents/current (RF-AUTH-06, RNF-PRI-02/CA-03)
+   */
+  async getCurrent(): Promise<UserConsentItemDto[]> {
+    const res = await apiRequest<{ data: UserConsentItemDto[] }>("/consents/current", {
+      method: "GET",
+    });
+    return res.data;
+  },
+
+  /**
+   * Obtiene el resumen consolidado de consentimientos del usuario autenticado.
+   * GET /consents/me
+   */
+  async getMe(): Promise<UserConsentSummaryDto> {
+    const res = await apiRequest<{ data: UserConsentSummaryDto }>("/consents/me", {
+      method: "GET",
+    });
+    return res.data;
+  },
+
+  /**
+   * Registra la aceptación explícita de una versión específica de consentimiento.
+   * POST /consents/accept (RF-AUTH-06/CA-02, HU-AUTH-04/CA-02)
+   */
+  async accept(dto: AcceptConsentRequestDto): Promise<AcceptConsentResponseDto> {
+    const res = await apiRequest<{ data: AcceptConsentResponseDto }>("/consents/accept", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
+    return res.data;
+  },
+};
+

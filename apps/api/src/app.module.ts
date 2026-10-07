@@ -6,6 +6,7 @@ import {
   CsrfController,
   RolesGuard,
   CsrfGuard,
+  ConsentGuard,
   BlockFileUploadsGuard,
   GlobalExceptionFilter,
   AuditModule,
@@ -43,6 +44,10 @@ import { IdentityModule, SessionAuthMiddleware } from "./identity/index.js";
     {
       provide: APP_GUARD,
       useClass: CsrfGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ConsentGuard,
     },
     {
       provide: APP_GUARD,

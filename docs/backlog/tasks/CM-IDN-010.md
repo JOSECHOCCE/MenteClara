@@ -1,6 +1,6 @@
 # CM-IDN-010 — Aplicar guards y pantallas de consentimiento
 
-Bloque: F1. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F1. Estado: **COMPLETADO**. Evidencia: [idn-010-consent-guards-screens.md](../../evidencias/idn-010-consent-guards-screens.md).
 
 ## Preparación
 

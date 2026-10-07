@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { authApi } from "./api-client";
-import { UserRole, AccountStatus } from "@campusmente/contracts";
+import { authApi, consentsApi } from "./api-client";
+import { UserRole, AccountStatus, ConsentCode } from "@campusmente/contracts";
 
 describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
   const originalFetch = global.fetch;
@@ -157,4 +157,79 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
       message: "El enlace de restablecimiento ha expirado.",
     });
   });
+
+  it("consentsApi.getCurrent solicita /consents/current y desenvuelve data", async () => {
+    const mockData = [
+      {
+        code: ConsentCode.GENERAL_PRIVACY,
+        version: "1.0",
+        title: "Privacidad General",
+        accepted: false,
+      },
+    ];
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({ data: mockData }),
+    } as unknown as Response);
+
+    const result = await consentsApi.getCurrent();
+    expect(result).toEqual(mockData);
+
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(url).toContain("/consents/current");
+    expect(options.method).toBe("GET");
+  });
+
+  it("consentsApi.getMe solicita /consents/me y desenvuelve data", async () => {
+    const mockSummary = {
+      generalAccepted: true,
+      llmAccepted: false,
+      qrSharingAccepted: false,
+      consents: [],
+    };
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({ data: mockSummary }),
+    } as unknown as Response);
+
+    const result = await consentsApi.getMe();
+    expect(result).toEqual(mockSummary);
+  });
+
+  it("consentsApi.accept envía POST a /consents/accept con payload de consentimiento", async () => {
+    const mockResponse = {
+      consentCode: ConsentCode.GENERAL_PRIVACY,
+      version: "1.0",
+      status: "ACCEPTED",
+      acceptedAt: "2026-10-06T23:00:00.000Z",
+    };
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({ data: mockResponse }),
+    } as unknown as Response);
+
+    const result = await consentsApi.accept({
+      consentCode: ConsentCode.GENERAL_PRIVACY,
+      version: "1.0",
+    });
+    expect(result).toEqual(mockResponse);
+
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(url).toContain("/consents/accept");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body)).toEqual({
+      consentCode: ConsentCode.GENERAL_PRIVACY,
+      version: "1.0",
+    });
+  });
 });
+
