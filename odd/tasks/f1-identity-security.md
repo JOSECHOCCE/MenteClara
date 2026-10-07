@@ -103,7 +103,7 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/identity/email/`, `apps/api/test/`
   - _Criterios_: Puerto de correo (`EmailPort`) y adaptador local capturado en memoria (`CapturedEmailAdapter`); plantillas mínimas de restablecimiento de contraseña (`renderPasswordResetEmailTemplate`) sin datos de salud mental (`RNF-SEC-01`); garantía contra fuga de tokens en logs (`RNF-SEC-04`, `RNF-AUD-01`); respuestas públicas genéricas sin revelar existencia de cuentas (`RF-AUTH-04/CA-01`); controlador demo de inspección (`GET /demo/emails`, `GET /demo/emails/latest`).
   - _Evidencia_: [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md)
-- [x] **CM-IDN-007**: Implementar recuperación y confirmación de contraseña
+- [x] **CM-IDN-007**: Implementar recuperación y confirmación de contraseña (commit 50b45c2)
   - _Dependencias_: CM-IDN-006, CM-SEC-004, CM-SEC-006
   - _Superficies_: `packages/contracts/`, `prisma/`, `apps/api/src/identity/`, `apps/api/test/`
   - _Criterios_: Modelo `PasswordResetToken` con hash SHA-256 (`tokenHash`), un solo uso (`consumedAt`) y expiración a 15 minutos; respuestas genéricas anti-enumeración (`RF-AUTH-04/CA-01`); confirmación atómica con hash scrypt e invalidación inmediata de todas las sesiones activas (`RF-AUTH-04/CA-03`, `RNF-SEC-03`); auditoría append-only de `PASSWORD_RESET_REQUESTED` y `PASSWORD_RESET_COMPLETED`.
