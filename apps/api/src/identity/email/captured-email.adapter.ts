@@ -139,6 +139,10 @@ export class CapturedEmailAdapter implements EmailPort {
     return [...this.capturedEmails];
   }
 
+  findAll(): CapturedEmail[] {
+    return this.getCapturedEmails();
+  }
+
   findLatestResetEmail(email: string): CapturedEmail | undefined {
     const normalized = normalizeEmail(email);
     for (let i = this.capturedEmails.length - 1; i >= 0; i--) {
@@ -148,6 +152,10 @@ export class CapturedEmailAdapter implements EmailPort {
       }
     }
     return undefined;
+  }
+
+  findLatestByRecipient(email: string): CapturedEmail | undefined {
+    return this.findLatestResetEmail(email);
   }
 
   getCapturedCount(): number {

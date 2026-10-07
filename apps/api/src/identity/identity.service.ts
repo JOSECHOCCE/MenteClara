@@ -26,7 +26,15 @@ import {
   AuditAction,
   AuditOutcome,
   hashIpAddress,
+  generatePasswordResetToken,
+  hashPasswordResetToken,
+  isPasswordResetTokenExpired,
+  validatePasswordPolicy,
+  PASSWORD_RESET_CONSTRAINTS,
+  type EmailPort,
+  type PasswordResetResponseDto,
 } from "@campusmente/contracts";
+import { EMAIL_PORT } from "./email/email.tokens.js";
 
 export interface RegisterStudentParams {
   email: string;
@@ -75,6 +83,20 @@ export interface UpdateUserStatusParams {
   requestId?: string;
 }
 
+export interface RequestPasswordResetParams {
+  email: string;
+  clientIp?: string;
+  requestId?: string;
+  frontendUrl?: string;
+}
+
+export interface ResetPasswordParams {
+  token: string;
+  newPassword: string;
+  clientIp?: string;
+  requestId?: string;
+}
+
 /**
  * Servicio de dominio de Identidad, Cuentas y Sesiones (CM-IDN-001, CM-IDN-002, CM-IDN-003)
  */
@@ -90,6 +112,9 @@ export class IdentityService {
     @Optional()
     @Inject(AuditService)
     private readonly auditService?: AuditService,
+    @Optional()
+    @Inject(EMAIL_PORT)
+    private readonly emailPort?: EmailPort,
   ) {}
 
   /**
@@ -607,5 +632,198 @@ export class IdentityService {
     }
 
     return sanitizeUserDto(updated);
+  }
+
+  /**
+   * Solicita el restablecimiento de contraseña para un correo electrónico (RF-AUTH-04, HU-AUTH-03)
+   * Devuelve siempre una respuesta genérica uniforme para prevenir ataques de enumeración (RF-AUTH-04/CA-01).
+   */
+  async requestPasswordReset(
+    params: RequestPasswordResetParams,
+  ): Promise<PasswordResetResponseDto> {
+    const genericResponse: PasswordResetResponseDto = {
+      success: true,
+      message:
+        "Si la cuenta existe y está activa, recibirás un correo electrónico con instrucciones para restablecer tu contraseña en los próximos minutos.",
+    };
+
+    const normalized = normalizeEmail(params.email);
+    if (!normalized || !isValidEmail(normalized)) {
+      return genericResponse;
+    }
+
+    const user = await this.findByEmail(normalized);
+    if (!user || user.status !== AccountStatus.ACTIVE) {
+      return genericResponse;
+    }
+
+    const rawToken = generatePasswordResetToken();
+    const tokenHash = hashPasswordResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MS);
+
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    const baseUrl = params.frontendUrl || process.env.FRONTEND_URL || "http://localhost:3000";
+    const resetUrl = `${baseUrl}/auth/reset-password?token=${rawToken}`;
+
+    if (this.emailPort) {
+      try {
+        await this.emailPort.sendPasswordReset({
+          to: normalized,
+          recipientName: user.fullName,
+          resetToken: rawToken,
+          resetUrl,
+          expiresInMinutes: PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MINUTES,
+        });
+      } catch {
+        // El fallo en el envío de correo no revela la existencia ni bloquea la respuesta genérica
+      }
+    }
+
+    if (this.auditService) {
+      try {
+        const firstUserRole = user.userRoles?.[0];
+        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+
+        await this.auditService.record({
+          action: AuditAction.PASSWORD_RESET_REQUESTED,
+          entityType: "User",
+          entityId: user.id,
+          actorId: user.id,
+          actorRole: primaryRole,
+          outcome: AuditOutcome.SUCCESS,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+          metadata: {
+            email: normalized,
+            expiresInMinutes: PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MINUTES,
+          },
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+
+    return genericResponse;
+  }
+
+  /**
+   * Confirma y aplica el restablecimiento de contraseña utilizando un token válido (RF-AUTH-04, HU-AUTH-03)
+   * Consume el token de forma atómica e invalida de inmediato todas las sesiones activas previas (RNF-SEC-03).
+   */
+  async resetPassword(
+    params: ResetPasswordParams,
+  ): Promise<PasswordResetResponseDto> {
+    if (!params.token || typeof params.token !== "string" || params.token.trim().length < 16) {
+      throw new BadRequestException({
+        code: ApiErrorCode.INVALID_RESET_TOKEN,
+        message: "El enlace de restablecimiento es inválido o no existe.",
+      });
+    }
+
+    const passwordValidation = validatePasswordPolicy(params.newPassword);
+    if (!passwordValidation.valid) {
+      throw new BadRequestException({
+        code: ApiErrorCode.VALIDATION_ERROR,
+        message:
+          passwordValidation.error ||
+          "La nueva contraseña no cumple con la política de seguridad requerida.",
+      });
+    }
+
+    const tokenHash = hashPasswordResetToken(params.token);
+
+    const tokenRecord = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: {
+        user: {
+          include: {
+            userRoles: { include: { role: true } },
+          },
+        },
+      },
+    });
+
+    if (!tokenRecord) {
+      throw new BadRequestException({
+        code: ApiErrorCode.INVALID_RESET_TOKEN,
+        message: "El enlace de restablecimiento es inválido o no existe.",
+      });
+    }
+
+    if (tokenRecord.consumedAt) {
+      throw new BadRequestException({
+        code: ApiErrorCode.INVALID_RESET_TOKEN,
+        message:
+          "Este enlace de restablecimiento ya ha sido utilizado. Solicita uno nuevo (HU-AUTH-03/CA-02).",
+      });
+    }
+
+    if (isPasswordResetTokenExpired(tokenRecord.expiresAt)) {
+      throw new BadRequestException({
+        code: ApiErrorCode.EXPIRED_RESET_TOKEN,
+        message:
+          "El enlace de restablecimiento ha expirado. Solicita un nuevo enlace (RF-AUTH-04/CA-02, HU-AUTH-03/CA-02).",
+      });
+    }
+
+    if (tokenRecord.user.status === AccountStatus.SUSPENDED) {
+      throw new ForbiddenException({
+        code: ApiErrorCode.FORBIDDEN,
+        message: "Cuenta suspendida: No puedes restablecer la contraseña.",
+      });
+    }
+
+    const newPasswordHash = await this.passwordHasher.hash(params.newPassword);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.update({
+        where: { id: tokenRecord.id },
+        data: { consumedAt: new Date() },
+      });
+
+      await tx.user.update({
+        where: { id: tokenRecord.userId },
+        data: {
+          passwordHash: newPasswordHash,
+          updatedAt: new Date(),
+        },
+      });
+    });
+
+    // Invalida inmediatamente todas las sesiones activas previas (RF-AUTH-04/CA-03, RNF-SEC-03, RNF-SEC-05)
+    await this.sessionService.invalidateAllUserSessions(tokenRecord.userId);
+
+    if (this.auditService) {
+      try {
+        const firstUserRole = tokenRecord.user.userRoles?.[0];
+        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+
+        await this.auditService.record({
+          action: AuditAction.PASSWORD_RESET_COMPLETED,
+          entityType: "User",
+          entityId: tokenRecord.userId,
+          actorId: tokenRecord.userId,
+          actorRole: primaryRole,
+          outcome: AuditOutcome.SUCCESS,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+
+    return {
+      success: true,
+      message:
+        "Tu contraseña ha sido restablecida exitosamente. Ya puedes iniciar sesión.",
+    };
   }
 }

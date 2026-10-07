@@ -67,6 +67,10 @@ import {
   SESSION_CONSTRAINTS,
   getUserPrimaryRole,
   renderPasswordResetEmailTemplate,
+  generatePasswordResetToken,
+  hashPasswordResetToken,
+  isPasswordResetTokenExpired,
+  PASSWORD_RESET_CONSTRAINTS,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -1262,7 +1266,45 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(rendered.html).toContain("&amp; Juan");
     });
   });
+
+  describe("Recuperación y Confirmación de Contraseña (CM-IDN-007 / RF-AUTH-04, RNF-SEC-02)", () => {
+    it("debe generar tokens opacos seguros de 32 bytes (64 hex) (RNF-SEC-02/CA-02)", () => {
+      const token1 = generatePasswordResetToken();
+      const token2 = generatePasswordResetToken();
+
+      expect(token1).toHaveLength(64);
+      expect(token2).toHaveLength(64);
+      expect(token1).toMatch(/^[a-f0-9]{64}$/);
+      expect(token1).not.toBe(token2);
+    });
+
+    it("debe generar un hash SHA-256 determinista para persistencia segura en base de datos (RNF-SEC-02/CA-01, DOC-22)", () => {
+      const token = "super-secret-raw-token-1234567890abcdef";
+      const hash1 = hashPasswordResetToken(token);
+      const hash2 = hashPasswordResetToken(token);
+
+      expect(hash1).toHaveLength(64);
+      expect(hash1).toBe(hash2);
+      expect(hashPasswordResetToken("")).toBe("");
+      expect(hashPasswordResetToken(undefined as any)).toBe("");
+    });
+
+    it("debe evaluar correctamente la expiración del token (vigencia de 15 minutos) (RF-AUTH-04/CA-02)", () => {
+      expect(PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MINUTES).toBe(15);
+      expect(PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MS).toBe(15 * 60 * 1000);
+
+      const futureDate = new Date(Date.now() + 10 * 60 * 1000); // En 10 minutos
+      expect(isPasswordResetTokenExpired(futureDate)).toBe(false);
+
+      const pastDate = new Date(Date.now() - 1000); // 1 segundo atrás
+      expect(isPasswordResetTokenExpired(pastDate)).toBe(true);
+
+      expect(isPasswordResetTokenExpired(null as any)).toBe(true);
+      expect(isPasswordResetTokenExpired("fecha-invalida")).toBe(true);
+    });
+  });
 });
+
 
 
 

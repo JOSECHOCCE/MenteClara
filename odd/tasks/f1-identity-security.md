@@ -103,7 +103,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/identity/email/`, `apps/api/test/`
   - _Criterios_: Puerto de correo (`EmailPort`) y adaptador local capturado en memoria (`CapturedEmailAdapter`); plantillas mínimas de restablecimiento de contraseña (`renderPasswordResetEmailTemplate`) sin datos de salud mental (`RNF-SEC-01`); garantía contra fuga de tokens en logs (`RNF-SEC-04`, `RNF-AUD-01`); respuestas públicas genéricas sin revelar existencia de cuentas (`RF-AUTH-04/CA-01`); controlador demo de inspección (`GET /demo/emails`, `GET /demo/emails/latest`).
   - _Evidencia_: [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md)
-- [ ] **CM-IDN-007**: Implementar recuperación y confirmación de contraseña
+- [x] **CM-IDN-007**: Implementar recuperación y confirmación de contraseña
+  - _Dependencias_: CM-IDN-006, CM-SEC-004, CM-SEC-006
+  - _Superficies_: `packages/contracts/`, `prisma/`, `apps/api/src/identity/`, `apps/api/test/`
+  - _Criterios_: Modelo `PasswordResetToken` con hash SHA-256 (`tokenHash`), un solo uso (`consumedAt`) y expiración a 15 minutos; respuestas genéricas anti-enumeración (`RF-AUTH-04/CA-01`); confirmación atómica con hash scrypt e invalidación inmediata de todas las sesiones activas (`RF-AUTH-04/CA-03`, `RNF-SEC-03`); auditoría append-only de `PASSWORD_RESET_REQUESTED` y `PASSWORD_RESET_COMPLETED`.
+  - _Evidencia_: [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md)
 - [ ] **CM-IDN-008**: Construir recuperación en navegador
 
 ### C. Consentimiento Informado y Privacidad
@@ -131,5 +135,6 @@ Principios rectores:
 - [`docs/evidencias/idn-004-auth-screens-dashboards.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-004-auth-screens-dashboards.md) — Pantallas de acceso accesible (login y registro) en Next.js, dashboards especializados por rol (STUDENT con crisis 113, PSYCHOLOGIST con confidencialidad médica y ADMIN con aislamiento clínico RNF-SEC-01) y cliente HTTP con cookies HttpOnly. Total pruebas: 335 (+22 nuevas).
 - [`docs/evidencias/idn-005-roles-states-authorization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-005-roles-states-authorization.md) — Gestión administrativa de roles y estados, invalidación inmediata de sesiones activas en suspensión/desactivación, salvaguardas anti auto-suspensión del único administrador, aislamiento clínico garantizado y auditoría append-only. Total pruebas: 348 (+13 nuevas).
 - [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md) — Puerto de correo (EmailPort), adaptador local capturado en memoria (CapturedEmailAdapter), plantilla de reset sin datos de salud y sin fuga de tokens en logs. Total pruebas: 361 (+13 nuevas).
+- [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md) — Recuperación y confirmación de contraseña con tokens opacos seguros, hash SHA-256 en BD, anti-enumeración, vigencia de 15 min, invalidación de sesiones previas y auditoría append-only. Total pruebas: 380 (+17 nuevas).
 
 

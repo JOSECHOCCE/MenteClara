@@ -644,6 +644,8 @@ export enum ApiErrorCode {
   FILE_UPLOAD_BLOCKED = "FILE_UPLOAD_BLOCKED",
   USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS",
   INVALID_CREDENTIALS = "INVALID_CREDENTIALS",
+  INVALID_RESET_TOKEN = "INVALID_RESET_TOKEN",
+  EXPIRED_RESET_TOKEN = "EXPIRED_RESET_TOKEN",
 }
 
 /**
@@ -652,6 +654,8 @@ export enum ApiErrorCode {
 export function getHttpCodeForError(errorCode: ApiErrorCode): number {
   switch (errorCode) {
     case ApiErrorCode.VALIDATION_ERROR:
+    case ApiErrorCode.INVALID_RESET_TOKEN:
+    case ApiErrorCode.EXPIRED_RESET_TOKEN:
       return 400;
     case ApiErrorCode.UNAUTHENTICATED:
     case ApiErrorCode.INVALID_CREDENTIALS:
@@ -820,6 +824,7 @@ export enum AuditAction {
   ACCOUNT_ACTIVATED = "ACCOUNT_ACTIVATED",
   PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED",
   PASSWORD_RESET_COMPLETED = "PASSWORD_RESET_COMPLETED",
+  PASSWORD_RESET_FAILED = "PASSWORD_RESET_FAILED",
   QR_PASS_CREATED = "QR_PASS_CREATED",
   QR_PASS_CONSULTED = "QR_PASS_CONSULTED",
   QR_PASS_REVOKED = "QR_PASS_REVOKED",
@@ -2005,6 +2010,68 @@ export interface CapturedEmail {
   metadata?: Record<string, unknown>;
   resetTokenPreview?: string;
 }
+
+/**
+ * ============================================================================
+ * CONTRATOS DE RECUPERACIÓN DE CONTRASEÑA (CM-IDN-007 / RF-AUTH-04, HU-AUTH-03)
+ * ============================================================================
+ */
+
+export const PASSWORD_RESET_CONSTRAINTS = {
+  TOKEN_BYTES: 32,
+  EXPIRATION_MINUTES: 15,
+  EXPIRATION_MS: 15 * 60 * 1000,
+} as const;
+
+/**
+ * Genera un token opaco criptográficamente seguro para restablecimiento de contraseña (RF-AUTH-04)
+ */
+export function generatePasswordResetToken(): string {
+  return crypto.randomBytes(PASSWORD_RESET_CONSTRAINTS.TOKEN_BYTES).toString("hex");
+}
+
+/**
+ * Genera hash SHA-256 seguro del token de restablecimiento para persistencia en base de datos (RNF-SEC-02, DOC-22)
+ * El token original solo se envía por correo electrónico al usuario; en la base de datos se almacena únicamente este hash.
+ */
+export function hashPasswordResetToken(token: string): string {
+  if (!token || typeof token !== "string") return "";
+  return crypto.createHash("sha256").update(token.trim()).digest("hex");
+}
+
+/**
+ * Evalúa si un token de restablecimiento ha expirado (RF-AUTH-04/CA-02)
+ */
+export function isPasswordResetTokenExpired(expiresAt: Date | string): boolean {
+  if (!expiresAt) return true;
+  const expTime = expiresAt instanceof Date ? expiresAt.getTime() : new Date(expiresAt).getTime();
+  if (isNaN(expTime)) return true;
+  return Date.now() >= expTime;
+}
+
+/**
+ * DTO para solicitud de recuperación de contraseña (RF-AUTH-04, HU-AUTH-03)
+ */
+export interface ForgotPasswordRequestDto {
+  email: string;
+}
+
+/**
+ * DTO para confirmación de restablecimiento de contraseña (RF-AUTH-04, HU-AUTH-03)
+ */
+export interface ResetPasswordRequestDto {
+  token: string;
+  newPassword: string;
+}
+
+/**
+ * Respuesta genérica de operación de restablecimiento (RF-AUTH-04/CA-01)
+ */
+export interface PasswordResetResponseDto {
+  success: boolean;
+  message: string;
+}
+
 
 
 

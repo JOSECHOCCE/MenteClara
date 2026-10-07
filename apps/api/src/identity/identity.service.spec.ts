@@ -8,6 +8,8 @@ import {
   AccountStatus,
   ApiErrorCode,
   isHashedPassword,
+  hashPasswordResetToken,
+  PASSWORD_RESET_CONSTRAINTS,
 } from "@campusmente/contracts";
 import {
   ConflictException,
@@ -22,6 +24,7 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
   let mockSessionService: any;
   let mockPrisma: any;
   let mockAudit: any;
+  let mockEmailPort: any;
 
   beforeEach(() => {
     hasherService = new PasswordHasherService();
@@ -62,7 +65,16 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
         count: vi.fn().mockResolvedValue(2),
       },
+      passwordResetToken: {
+        create: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
       $transaction: vi.fn(async (cb: any) => cb(mockPrisma)),
+    };
+
+    mockEmailPort = {
+      sendPasswordReset: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new IdentityService(
@@ -70,6 +82,7 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
       hasherService,
       mockSessionService as SessionService,
       mockAudit,
+      mockEmailPort,
     );
   });
 
@@ -407,6 +420,218 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
           newStatus: AccountStatus.SUSPENDED,
         }),
       ).rejects.toThrowError(ForbiddenException);
+    });
+  });
+
+  describe("Recuperación y Restablecimiento de Contraseña (CM-IDN-007 / RF-AUTH-04, HU-AUTH-03, RNF-SEC-02, RNF-SEC-03)", () => {
+    const validStudentUser = {
+      id: "student-uuid-456",
+      email: "estudiante.recupera@unsch.edu.pe",
+      fullName: "Estudiante Recupera",
+      status: AccountStatus.ACTIVE,
+      passwordHash: "salt:hash",
+      userRoles: [{ role: { code: UserRole.STUDENT } }],
+    };
+
+    it("requestPasswordReset retorna mensaje genérico anti-enumeración si el correo no existe (RF-AUTH-04/CA-01, HU-AUTH-03/CA-01)", async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+
+      const res = await service.requestPasswordReset({
+        email: "no-existe@unsch.edu.pe",
+        clientIp: "192.168.1.10",
+        requestId: "req-synth-1",
+      });
+
+      expect(res.message).toContain("Si la cuenta existe y está activa");
+      expect(mockPrisma.passwordResetToken.create).not.toHaveBeenCalled();
+      expect(mockEmailPort.sendPasswordReset).not.toHaveBeenCalled();
+    });
+
+    it("requestPasswordReset retorna mensaje genérico pero no emite correo si la cuenta está suspendida", async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        ...validStudentUser,
+        status: AccountStatus.SUSPENDED,
+      });
+
+      const res = await service.requestPasswordReset({
+        email: validStudentUser.email,
+      });
+
+      expect(res.message).toContain("Si la cuenta existe y está activa");
+      expect(mockPrisma.passwordResetToken.create).not.toHaveBeenCalled();
+      expect(mockEmailPort.sendPasswordReset).not.toHaveBeenCalled();
+    });
+
+    it("requestPasswordReset genera token SHA-256 en BD y despacha correo cuando la cuenta es activa (RF-AUTH-04/CA-02, RNF-SEC-02/CA-02)", async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(validStudentUser);
+      let createdTokenRecord: any;
+      mockPrisma.passwordResetToken.create.mockImplementation(async (args: any) => {
+        createdTokenRecord = args.data;
+        return { id: "token-uuid-1", ...args.data };
+      });
+
+      const res = await service.requestPasswordReset({
+        email: validStudentUser.email,
+        clientIp: "200.48.10.5",
+        requestId: "req-forgot-1",
+      });
+
+      expect(res.message).toContain("Si la cuenta existe y está activa");
+      expect(mockPrisma.passwordResetToken.create).toHaveBeenCalled();
+      expect(createdTokenRecord.userId).toBe(validStudentUser.id);
+      expect(typeof createdTokenRecord.tokenHash).toBe("string");
+      expect(createdTokenRecord.tokenHash).toHaveLength(64); // SHA-256 en hex
+      expect(createdTokenRecord.expiresAt.getTime()).toBeGreaterThan(Date.now());
+
+      expect(mockEmailPort.sendPasswordReset).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: validStudentUser.email,
+          recipientName: validStudentUser.fullName,
+          resetToken: expect.any(String),
+          resetUrl: expect.stringContaining("token="),
+          expiresInMinutes: PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MINUTES,
+        }),
+      );
+
+      // El token enviado al adapter debe corresponder al hash persistido
+      const rawSentToken = mockEmailPort.sendPasswordReset.mock.calls[0][0].resetToken;
+      expect(hashPasswordResetToken(rawSentToken)).toBe(createdTokenRecord.tokenHash);
+
+      // Verificación de auditoría
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "PASSWORD_RESET_REQUESTED",
+          entityId: validStudentUser.id,
+          outcome: "SUCCESS",
+        }),
+      );
+    });
+
+    it("resetPassword rechaza con BadRequestException si el token no existe en BD (HU-AUTH-03/CA-02)", async () => {
+      mockPrisma.passwordResetToken.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.resetPassword({
+          token: "token-inexistente-1234567890abcdef",
+          newPassword: "NuevaPassword2026!",
+        }),
+      ).rejects.toThrowError(BadRequestException);
+    });
+
+    it("resetPassword rechaza con BadRequestException si el token ya fue consumido (HU-AUTH-03/CA-02)", async () => {
+      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
+        id: "tok-1",
+        userId: validStudentUser.id,
+        consumedAt: new Date(Date.now() - 60000), // Ya consumido
+        expiresAt: new Date(Date.now() + 600000),
+        user: validStudentUser,
+      });
+
+      await expect(
+        service.resetPassword({
+          token: "token-ya-consumido-1234567890abcdef",
+          newPassword: "NuevaPassword2026!",
+        }),
+      ).rejects.toThrowError(BadRequestException);
+    });
+
+    it("resetPassword rechaza con BadRequestException si el token ha expirado (RF-AUTH-04/CA-02, HU-AUTH-03/CA-02)", async () => {
+      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
+        id: "tok-2",
+        userId: validStudentUser.id,
+        consumedAt: null,
+        expiresAt: new Date(Date.now() - 1000), // Expirado
+        user: validStudentUser,
+      });
+
+      await expect(
+        service.resetPassword({
+          token: "token-expirado-1234567890abcdef",
+          newPassword: "NuevaPassword2026!",
+        }),
+      ).rejects.toThrowError(BadRequestException);
+    });
+
+    it("resetPassword rechaza con BadRequestException si la nueva contraseña es débil (RF-AUTH-01/CA-03)", async () => {
+      await expect(
+        service.resetPassword({
+          token: "token-valido-1234567890abcdef",
+          newPassword: "corta",
+        }),
+      ).rejects.toThrowError(BadRequestException);
+    });
+
+    it("resetPassword rechaza con ForbiddenException si el usuario está suspendido", async () => {
+      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
+        id: "tok-3",
+        userId: validStudentUser.id,
+        consumedAt: null,
+        expiresAt: new Date(Date.now() + 600000),
+        user: { ...validStudentUser, status: AccountStatus.SUSPENDED },
+      });
+
+      await expect(
+        service.resetPassword({
+          token: "token-valido-1234567890abcdef",
+          newPassword: "NuevaPassword2026!",
+        }),
+      ).rejects.toThrowError(ForbiddenException);
+    });
+
+    it("resetPassword actualiza contraseña atómicamente, marca consumedAt e invalida todas las sesiones previas (RF-AUTH-04/CA-03, RNF-SEC-03)", async () => {
+      const tokenRecord = {
+        id: "tok-valid-uuid",
+        userId: validStudentUser.id,
+        consumedAt: null,
+        expiresAt: new Date(Date.now() + 600000),
+        user: validStudentUser,
+      };
+      mockPrisma.passwordResetToken.findUnique.mockResolvedValue(tokenRecord);
+
+      let updatedTokenData: any;
+      let updatedUserData: any;
+
+      const mockTx = {
+        passwordResetToken: {
+          update: vi.fn().mockImplementation(async (args: any) => {
+            updatedTokenData = args.data;
+            return { ...tokenRecord, ...args.data };
+          }),
+        },
+        user: {
+          update: vi.fn().mockImplementation(async (args: any) => {
+            updatedUserData = args.data;
+            return { ...validStudentUser, ...args.data };
+          }),
+        },
+      };
+      mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(mockTx));
+
+      const res = await service.resetPassword({
+        token: "token-valido-1234567890abcdef",
+        newPassword: "NuevaContrasenia2026!",
+        clientIp: "200.48.10.5",
+        requestId: "req-reset-1",
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.message).toContain("restablecida exitosamente");
+
+      // Verificación de transacción atómica
+      expect(updatedTokenData.consumedAt).toBeInstanceOf(Date);
+      expect(isHashedPassword(updatedUserData.passwordHash)).toBe(true);
+
+      // Verificación de invalidación inmediata de sesiones
+      expect(mockSessionService.invalidateAllUserSessions).toHaveBeenCalledWith(validStudentUser.id);
+
+      // Verificación de auditoría
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "PASSWORD_RESET_COMPLETED",
+          entityId: validStudentUser.id,
+          outcome: "SUCCESS",
+        }),
+      );
     });
   });
 });

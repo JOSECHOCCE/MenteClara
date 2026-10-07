@@ -13,6 +13,7 @@ import type { Request, Response } from "express";
 import {
   Public,
   CsrfExempt,
+  RateLimit,
   ZodValidationPipe,
   CurrentUser,
   setSessionCookie,
@@ -22,8 +23,16 @@ import { IdentityService } from "./identity.service.js";
 import { registerStudentSchema, RegisterStudentInput } from "./dto/register.dto.js";
 import { loginSchema, LoginInput } from "./dto/login.dto.js";
 import {
+  forgotPasswordSchema,
+  ForgotPasswordInput,
+  resetPasswordSchema,
+  ResetPasswordInput,
+} from "./dto/password-reset.dto.js";
+import {
   UserProfileDto,
   COOKIE_NAMES,
+  RateLimitBucket,
+  type PasswordResetResponseDto,
   type AuthenticatedUser,
 } from "@campusmente/contracts";
 
@@ -145,4 +154,59 @@ export class AuthController {
   getMe(@CurrentUser() user: AuthenticatedUser): { user: AuthenticatedUser } {
     return { user };
   }
+
+  /**
+   * Solicitud de restablecimiento de contraseña (RF-AUTH-04, HU-AUTH-03)
+   * Aplica Rate Limiting específico (3 peticiones / 15 min) y respuesta genérica anti-enumeración.
+   */
+  @Public()
+  @CsrfExempt()
+  @RateLimit({ bucket: RateLimitBucket.PASSWORD_RESET })
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordSchema, { sanitizeStrings: true }))
+    body: ForgotPasswordInput,
+    @Req() req: Request,
+  ): Promise<PasswordResetResponseDto> {
+    const clientIp =
+      (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      req.ip ||
+      "127.0.0.1";
+    const requestId = req.headers["x-request-id"] as string | undefined;
+
+    return await this.identityService.requestPasswordReset({
+      email: body.email,
+      clientIp,
+      requestId,
+    });
+  }
+
+  /**
+   * Confirmación y aplicación del restablecimiento de contraseña (RF-AUTH-04, HU-AUTH-03)
+   * Consume el token de un solo uso e invalida de inmediato todas las sesiones activas de la cuenta.
+   */
+  @Public()
+  @CsrfExempt()
+  @Post("reset-password")
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordSchema, { sanitizeStrings: true }))
+    body: ResetPasswordInput,
+    @Req() req: Request,
+  ): Promise<PasswordResetResponseDto> {
+    const clientIp =
+      (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      req.ip ||
+      "127.0.0.1";
+    const requestId = req.headers["x-request-id"] as string | undefined;
+
+    return await this.identityService.resetPassword({
+      token: body.token,
+      newPassword: body.newPassword,
+      clientIp,
+      requestId,
+    });
+  }
 }
+
