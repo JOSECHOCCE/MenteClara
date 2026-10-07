@@ -139,7 +139,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `prisma/`, `apps/api/src/identity/`, `apps/web/src/lib/`, `apps/api/test/`
   - _Criterios_: Endpoints `POST /auth/me/deactivation` y `POST /auth/me/deletion-requests`; confirmación explícita requerida (`RF-AUTH-08/CA-01`); cuenta desactivada deniega login posterior con 403 e invalida sesiones activas (`RF-AUTH-08/CA-02`); informe de datos retenidos bajo secreto profesional vs purgados (`RF-AUTH-08/CA-03`, `DEC-P03`); solicitud de borrado rastreable en `deletion_requests` (`RNF-PRI-05/CA-02`); y auditoría inmutable append-only `ACCOUNT_DEACTIVATED` y `ACCOUNT_DELETION_REQUESTED`.
   - _Evidencia_: [`docs/evidencias/idn-012-deactivation-deletion-requests.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-012-deactivation-deletion-requests.md)
-- [ ] **CM-IDN-013**: Construir gestión propia de privacidad y cuenta
+- [x] **CM-IDN-013**: Construir gestión propia de privacidad y cuenta
+  - _Dependencias_: CM-IDN-010, CM-IDN-011, CM-IDN-012
+  - _Superficies_: `apps/web/src/app/privacidad/`, `apps/web/src/app/privacy/`
+  - _Criterios_: Pantalla de gestión generada obligatoriamente en Google Stitch (`b3327c6de45a496089a91554deb084d6`, ADR-003); visualización de consentimientos activos y revocación interactiva con advertencias de funciones deshabilitadas (`RF-AUTH-07/CA-01, CA-02`); política DEC-P03 de secreto profesional (Ley N° 30947); desactivación de cuenta temporal con cierre de sesión (`RF-AUTH-08/CA-01, CA-02`); solicitud de purga de datos protegida con confirmación tipográfica "ELIMINAR" (`RF-AUTH-08/CA-03`, `RNF-PRI-05/CA-02`); revisión previa ante decisiones sensibles (`RNF-USE-04/CA-01`); y canal de urgencias a la Línea 113 opción 5.
+  - _Evidencia_: [`docs/evidencias/idn-013-privacy-account-management.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-013-privacy-account-management.md)
 
 ---
 
@@ -164,6 +168,7 @@ Principios rectores:
 - [`docs/evidencias/idn-010-consent-guards-screens.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-010-consent-guards-screens.md) — Decorador `@RequireConsent` y `ConsentGuard` (HTTP 422 CONSENT_REQUIRED), pantalla de consentimiento en Next.js bajo Google Stitch (Serene Andean Haven), casillas deseleccionadas por defecto (RNF-PRI-10), banner ético de crisis 113 y separación de sesión. Total pruebas: 441 (+26 nuevas).
 - [`docs/evidencias/idn-011-consent-revocation-cascades.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-011-consent-revocation-cascades.md) — Endpoint `POST /consents/revoke`, información de funciones deshabilitadas (RF-AUTH-07/CA-01), cascada de revocación de pases QR (RF-AUTH-07/CA-02), auditoría append-only CONSENT_REVOKED y QR_PASS_REVOKED (RF-AUTH-07/CA-03), y política DEC-P03.
 - [`docs/evidencias/idn-012-deactivation-deletion-requests.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-012-deactivation-deletion-requests.md) — Endpoints `POST /auth/me/deactivation` y `POST /auth/me/deletion-requests`, confirmación explícita (RF-AUTH-08/CA-01), denegación de login e invalidación de sesiones (RF-AUTH-08/CA-02), aviso de retención médica vs purga (RF-AUTH-08/CA-03), y solicitudes rastreables (RNF-PRI-05/CA-02).
+- [`docs/evidencias/idn-013-privacy-account-management.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-013-privacy-account-management.md) — Portal institucional de gestión de privacidad y cuenta del estudiante bajo Google Stitch (Serene Andean Haven), revocación interactiva, confirmación de desactivación y solicitud de purga ARCO. Total pruebas web: 50 (+4 nuevas).
 
 
 
