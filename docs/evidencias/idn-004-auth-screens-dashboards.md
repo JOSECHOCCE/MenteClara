@@ -111,3 +111,18 @@ Se crearon e integraron 4 suites de pruebas en `@campusmente/web` y se amplió `
 - `apps/web/src/app/dashboard/dashboards.spec.tsx` (suite de dashboards)
 - `packages/contracts/src/index.ts` (`RegisterRequestDto`, `getUserPrimaryRole`, `role?`)
 - `packages/contracts/src/index.spec.ts` (prueba para `getUserPrimaryRole`)
+
+---
+
+## 5. Actualización Visual con Google Stitch (ADR-003 / Commit 98386e7)
+
+- **Prototipo Stitch Generado:** Pantalla `projects/2886005569843446495/screens/4786dc1bac09448aa2d6abe823ee5340` (*CampusMente UNSCH - Portal de Autenticación de Alto Impacto*).
+- **Mejoras Implementadas:**
+  - Layout Split-Screen con estética *Serene Andean Haven*: panel izquierdo hero con fondo mesh (`custom-mesh-bg`), badge institucional de la UNSCH, tipografía de alto impacto y 3 tarjetas con glassmorphism de pilares deontológicos y éticos.
+  - Contenedor interactivo con tabs de píldora para alternar fluidamente entre Login y Registro.
+  - Cabecera superior con sello institucional oficial y botón de emergencia directo a la **Línea de Crisis 113**.
+  - Medidor dinámico de fortaleza de contraseñas de 4 barras con feedback en tiempo real.
+  - Alternador accesible para mostrar/ocultar contraseñas.
+  - Barra inferior de inspección rápida de dashboards por rol (`/dashboard/student`, `/dashboard/psychologist`, `/dashboard/admin`).
+  - Cobertura: 100% PASS en las 36 pruebas de `@campusmente/web` y 394 pruebas del monorepo.
+
