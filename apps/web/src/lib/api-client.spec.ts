@@ -84,4 +84,77 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
     expect(url).toContain("/auth/logout");
     expect(options.credentials).toBe("include");
   });
+
+  it("authApi.forgotPassword envía email y retorna respuesta genérica anti-enumeración (CM-IDN-008 / RF-AUTH-04/CA-01)", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({
+        success: true,
+        message: "Si la cuenta existe y está activa, recibirás un correo.",
+      }),
+    } as unknown as Response);
+
+    const res = await authApi.forgotPassword({ email: "estudiante@unsch.edu.pe" });
+    expect(res.success).toBe(true);
+    expect(res.message).toContain("Si la cuenta existe");
+
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(url).toContain("/auth/forgot-password");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body)).toEqual({ email: "estudiante@unsch.edu.pe" });
+  });
+
+  it("authApi.resetPassword envía token y nueva contraseña (CM-IDN-008 / RF-AUTH-04/CA-03)", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({
+        success: true,
+        message: "Tu contraseña ha sido restablecida exitosamente.",
+      }),
+    } as unknown as Response);
+
+    const res = await authApi.resetPassword({
+      token: "raw-token-123456",
+      newPassword: "NuevaPassword2026#",
+    });
+    expect(res.success).toBe(true);
+    expect(res.message).toContain("restablecida");
+
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(url).toContain("/auth/reset-password");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body)).toEqual({
+      token: "raw-token-123456",
+      newPassword: "NuevaPassword2026#",
+    });
+  });
+
+  it("authApi.resetPassword captura error canónico EXPIRED_RESET_TOKEN de respuesta JSON anidada", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({
+        error: {
+          code: "EXPIRED_RESET_TOKEN",
+          message: "El enlace de restablecimiento ha expirado.",
+        },
+      }),
+    } as unknown as Response);
+
+    await expect(
+      authApi.resetPassword({
+        token: "token-vencido",
+        newPassword: "ValidaPassword2026#",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "EXPIRED_RESET_TOKEN",
+      message: "El enlace de restablecimiento ha expirado.",
+    });
+  });
 });

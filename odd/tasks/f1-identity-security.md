@@ -108,7 +108,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `prisma/`, `apps/api/src/identity/`, `apps/api/test/`
   - _Criterios_: Modelo `PasswordResetToken` con hash SHA-256 (`tokenHash`), un solo uso (`consumedAt`) y expiración a 15 minutos; respuestas genéricas anti-enumeración (`RF-AUTH-04/CA-01`); confirmación atómica con hash scrypt e invalidación inmediata de todas las sesiones activas (`RF-AUTH-04/CA-03`, `RNF-SEC-03`); auditoría append-only de `PASSWORD_RESET_REQUESTED` y `PASSWORD_RESET_COMPLETED`.
   - _Evidencia_: [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md)
-- [ ] **CM-IDN-008**: Construir recuperación en navegador
+- [x] **CM-IDN-008**: Construir recuperación en navegador (commit 1aff376)
+  - _Dependencias_: CM-IDN-007, CM-IDN-004, CM-SEC-007
+  - _Superficies_: `apps/web/src/app/forgot-password/`, `apps/web/src/app/reset-password/`, `apps/web/src/app/recuperar-password/`, `apps/web/src/lib/api-client.ts`, `apps/web/src/app/login/`
+  - _Criterios_: Protocolo Google Stitch (ADR-003, Serene Andean Haven, pantalla `7f151ec28ab34f789e2d6eca4189fd59`); desacoplamiento en rutas Next.js App Router (`/forgot-password`, `/reset-password?token=...`); respuesta uniforme anti-enumeración (`RF-AUTH-04/CA-01`); boundary `<Suspense>`; detección accesible de token caducado o ausente con enlace a nueva solicitud (`HU-AUTH-03/CA-02`); validación de política de contraseñas de `@campusmente/contracts`; accesibilidad WCAG 2.1 AA (`aria-live`, foco visible, navegación por teclado); y banner ético institucional de crisis (Línea 113 opción 5).
+  - _Evidencia_: [`docs/evidencias/idn-008-browser-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-008-browser-recovery.md)
 
 ### C. Consentimiento Informado y Privacidad
 
@@ -136,5 +140,7 @@ Principios rectores:
 - [`docs/evidencias/idn-005-roles-states-authorization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-005-roles-states-authorization.md) — Gestión administrativa de roles y estados, invalidación inmediata de sesiones activas en suspensión/desactivación, salvaguardas anti auto-suspensión del único administrador, aislamiento clínico garantizado y auditoría append-only. Total pruebas: 348 (+13 nuevas).
 - [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md) — Puerto de correo (EmailPort), adaptador local capturado en memoria (CapturedEmailAdapter), plantilla de reset sin datos de salud y sin fuga de tokens en logs. Total pruebas: 361 (+13 nuevas).
 - [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md) — Recuperación y confirmación de contraseña con tokens opacos seguros, hash SHA-256 en BD, anti-enumeración, vigencia de 15 min, invalidación de sesiones previas y auditoría append-only. Total pruebas: 380 (+17 nuevas).
+- [`docs/evidencias/idn-008-browser-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-008-browser-recovery.md) — Pantallas de recuperación y restablecimiento de contraseña en Next.js App Router según Google Stitch (ADR-003), respuestas anti-enumeración, token caducado, WCAG 2.1 AA y soporte ético de crisis 113. Total pruebas: 394 (+14 nuevas en web).
+
 
 

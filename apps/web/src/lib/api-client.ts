@@ -2,6 +2,9 @@ import type {
   AuthenticatedUser,
   LoginRequestDto,
   RegisterRequestDto,
+  ForgotPasswordRequestDto,
+  ResetPasswordRequestDto,
+  PasswordResetResponseDto,
 } from "@campusmente/contracts";
 
 export interface ApiErrorResponse {
@@ -49,24 +52,25 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
-    let errorData: ApiErrorResponse = {
-      message: "Ha ocurrido un error inesperado.",
-    };
+    let rawError: any = {};
     try {
-      errorData = (await response.json()) as ApiErrorResponse;
+      rawError = await response.json();
     } catch {
       // cuerpo no es JSON
     }
 
+    const innerError = rawError?.error && typeof rawError.error === "object" ? rawError.error : null;
+    const code = innerError?.code || rawError?.code;
     const message =
-      errorData.message ||
+      innerError?.message ||
+      rawError?.message ||
       (response.status === 401
         ? "Correo electrónico o contraseña incorrectos"
         : response.status === 403
           ? "Tu cuenta se encuentra suspendida o no tienes permisos suficientes."
           : `Error HTTP ${response.status}`);
 
-    throw new ApiError(message, response.status, errorData.code);
+    throw new ApiError(message, response.status, code);
   }
 
   // Si la respuesta no tiene contenido (p. ej. 204 o logout vacío)
@@ -140,5 +144,30 @@ export const authApi = {
     } catch {
       // Ignorar fallos de red en logout para proceder a la limpieza local
     }
+  },
+
+  /**
+   * Solicita restablecimiento de contraseña mediante envío de correo con enlace/token.
+   * Devuelve siempre respuesta genérica uniforme para prevenir enumeración (RF-AUTH-04/CA-01).
+   */
+  async forgotPassword(
+    dto: ForgotPasswordRequestDto,
+  ): Promise<PasswordResetResponseDto> {
+    return apiRequest<PasswordResetResponseDto>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
+  },
+
+  /**
+   * Confirma el restablecimiento de contraseña consumiendo el token opaco de un solo uso.
+   */
+  async resetPassword(
+    dto: ResetPasswordRequestDto,
+  ): Promise<PasswordResetResponseDto> {
+    return apiRequest<PasswordResetResponseDto>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
   },
 };

@@ -135,7 +135,7 @@ export default function LoginPage() {
 
             <div className="flex items-center justify-end text-xs">
               <Link
-                href="/recuperar-password"
+                href="/forgot-password"
                 className="text-teal-700 hover:text-teal-800 hover:underline font-medium focus:outline-none focus:ring-2 focus:ring-teal-500 rounded"
               >
                 ¿Olvidaste tu contraseña?
