@@ -11,6 +11,10 @@ import type {
   AcceptConsentResponseDto,
   RevokeConsentRequestDto,
   RevokeConsentResponseDto,
+  DeactivateAccountRequestDto,
+  DeactivateAccountResponseDto,
+  DeletionRequestDto,
+  DeletionRequestResponseDto,
 } from "@campusmente/contracts";
 
 export interface ApiErrorResponse {
@@ -172,6 +176,30 @@ export const authApi = {
     dto: ResetPasswordRequestDto,
   ): Promise<PasswordResetResponseDto> {
     return apiRequest<PasswordResetResponseDto>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
+  },
+
+  /**
+   * Solicita la desactivación voluntaria de la cuenta del estudiante (RF-AUTH-08, HU-AUTH-05 / CM-IDN-012)
+   */
+  async deactivateAccount(
+    dto: DeactivateAccountRequestDto,
+  ): Promise<DeactivateAccountResponseDto> {
+    return apiRequest<DeactivateAccountResponseDto>("/auth/me/deactivation", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
+  },
+
+  /**
+   * Registra una solicitud de eliminación/purga programada (RF-AUTH-08, RNF-PRI-05 / CM-IDN-012)
+   */
+  async requestDeletion(
+    dto: DeletionRequestDto,
+  ): Promise<DeletionRequestResponseDto> {
+    return apiRequest<DeletionRequestResponseDto>("/auth/me/deletion-requests", {
       method: "POST",
       body: JSON.stringify(dto),
     });

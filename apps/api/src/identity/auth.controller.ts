@@ -29,11 +29,19 @@ import {
   ResetPasswordInput,
 } from "./dto/password-reset.dto.js";
 import {
+  deactivateAccountSchema,
+  type DeactivateAccountInput,
+  deletionRequestSchema,
+  type DeletionRequestInput,
+} from "./dto/account-lifecycle.dto.js";
+import {
   UserProfileDto,
   COOKIE_NAMES,
   RateLimitBucket,
   type PasswordResetResponseDto,
   type AuthenticatedUser,
+  type DeactivateAccountResponseDto,
+  type DeletionRequestResponseDto,
 } from "@campusmente/contracts";
 
 /**
@@ -153,6 +161,63 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   getMe(@CurrentUser() user: AuthenticatedUser): { user: AuthenticatedUser } {
     return { user };
+  }
+
+  /**
+   * Solicitud de desactivación voluntaria de cuenta (RF-AUTH-08, HU-AUTH-05 / CM-IDN-012)
+   * Requiere confirmación explícita, invalida sesiones activas y limpia cookie.
+   */
+  @Post("me/deactivation")
+  @HttpCode(HttpStatus.OK)
+  async deactivateAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(deactivateAccountSchema, { sanitizeStrings: true }))
+    body: DeactivateAccountInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DeactivateAccountResponseDto> {
+    const clientIp =
+      (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      req.ip ||
+      "127.0.0.1";
+    const requestId = req.headers["x-request-id"] as string | undefined;
+
+    const result = await this.identityService.deactivateOwnAccount(user.id, body, {
+      clientIp,
+      requestId,
+    });
+
+    clearSessionCookie(res, this.isProduction);
+
+    return result;
+  }
+
+  /**
+   * Registro de solicitud de eliminación / purga demo (RF-AUTH-08, RNF-PRI-05 / CM-IDN-012)
+   */
+  @Post("me/deletion-requests")
+  @HttpCode(HttpStatus.ACCEPTED)
+  async requestAccountDeletion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(deletionRequestSchema, { sanitizeStrings: true }))
+    body: DeletionRequestInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DeletionRequestResponseDto> {
+    const clientIp =
+      (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      req.ip ||
+      "127.0.0.1";
+    const requestId = req.headers["x-request-id"] as string | undefined;
+
+    const result = await this.identityService.createDeletionRequest(user.id, body, {
+      clientIp,
+      requestId,
+    });
+
+    clearSessionCookie(res, this.isProduction);
+
+    return result;
   }
 
   /**

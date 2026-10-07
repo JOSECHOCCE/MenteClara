@@ -842,6 +842,7 @@ export enum AuditAction {
   CRITICAL_SYSTEM_ERROR = "CRITICAL_SYSTEM_ERROR",
   CONSENT_ACCEPTED = "CONSENT_ACCEPTED",
   CONSENT_REVOKED = "CONSENT_REVOKED",
+  ACCOUNT_DELETION_REQUESTED = "ACCOUNT_DELETION_REQUESTED",
 }
 
 /**
@@ -2281,6 +2282,61 @@ export function computeUserConsentSummary(
     consents: consentsList,
   };
 }
+
+/**
+ * ============================================================================
+ * CONTRATOS DE DESACTIVACIÓN Y SOLICITUD DE ELIMINACIÓN (CM-IDN-012 / RF-AUTH-08, RNF-PRI-05, HU-AUTH-05)
+ * ============================================================================
+ */
+
+export interface DataTreatmentNoticeDto {
+  retainedData: string[];
+  anonymizedData: string[];
+  purgedData: string[];
+}
+
+export const CANONICAL_DATA_TREATMENT_NOTICE: DataTreatmentNoticeDto = {
+  retainedData: [
+    "Registros de auditoría inmutables por exigencia legal y seguridad institucional (RNF-AUD-01)",
+    "Fichas de atención médica y psicológica ya concluidas bajo secreto profesional deontológico (DEC-P03 / Ley N° 30947)",
+  ],
+  anonymizedData: [
+    "Métricas y estadísticas agregadas de uso y bienestar universitario desvinculadas de identidad",
+  ],
+  purgedData: [
+    "Sesiones activas y credenciales de autenticación (invalidación inmediata)",
+    "Pases QR de consulta temporal y tokens en tránsito",
+  ],
+};
+
+export interface DeactivateAccountRequestDto {
+  confirmation: string;
+  reason?: string;
+}
+
+export interface DeactivateAccountResponseDto {
+  userId: string;
+  status: AccountStatus | string;
+  deactivatedAt: Date | string;
+  message: string;
+  dataTreatmentNotice: DataTreatmentNoticeDto;
+}
+
+export interface DeletionRequestDto {
+  confirmation: string;
+  reason?: string;
+}
+
+export interface DeletionRequestResponseDto {
+  requestId: string;
+  userId: string;
+  status: string; // PENDING, SCHEDULED
+  requestedAt: Date | string;
+  scheduledPurgeAt?: Date | string | null;
+  message: string;
+  dataTreatmentNotice: DataTreatmentNoticeDto;
+}
+
 
 
 

@@ -33,6 +33,11 @@ import {
   PASSWORD_RESET_CONSTRAINTS,
   type EmailPort,
   type PasswordResetResponseDto,
+  CANONICAL_DATA_TREATMENT_NOTICE,
+  type DeactivateAccountRequestDto,
+  type DeactivateAccountResponseDto,
+  type DeletionRequestDto,
+  type DeletionRequestResponseDto,
 } from "@campusmente/contracts";
 import { EMAIL_PORT } from "./email/email.tokens.js";
 
@@ -826,4 +831,169 @@ export class IdentityService {
         "Tu contraseña ha sido restablecida exitosamente. Ya puedes iniciar sesión.",
     };
   }
+
+  /**
+   * Desactivación autónoma de cuenta por parte del estudiante (CM-IDN-012 / RF-AUTH-08, HU-AUTH-05)
+   */
+  async deactivateOwnAccount(
+    userId: string,
+    input: DeactivateAccountRequestDto,
+    params: {
+      clientIp?: string;
+      userAgent?: string;
+      requestId?: string;
+    } = {},
+  ): Promise<DeactivateAccountResponseDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        userRoles: { include: { role: true } },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("Usuario no encontrado");
+    }
+
+    const now = new Date();
+
+    // 1. Si no estaba desactivada, cambiar estado a DEACTIVATED
+    if (user.status !== AccountStatus.DEACTIVATED) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          status: AccountStatus.DEACTIVATED,
+          updatedAt: now,
+        },
+      });
+    }
+
+    // 2. Invalida inmediatamente todas las sesiones activas (RF-AUTH-08/CA-02, RNF-SEC-03)
+    await this.sessionService.invalidateAllUserSessions(userId);
+
+    // 3. Auditoría append-only inmutable (RF-AUTH-08, RNF-PRI-05/CA-02, RNF-AUD-01)
+    if (this.auditService) {
+      try {
+        const firstUserRole = user.userRoles?.[0];
+        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+
+        await this.auditService.record({
+          action: AuditAction.ACCOUNT_DEACTIVATED,
+          entityType: "User",
+          entityId: userId,
+          actorId: userId,
+          actorRole: primaryRole,
+          outcome: AuditOutcome.SUCCESS,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+          metadata: {
+            reason: input.reason || "Desactivación voluntaria solicitada por el usuario",
+            selfDeactivation: true,
+            confirmation: input.confirmation,
+            dataTreatmentNotice: CANONICAL_DATA_TREATMENT_NOTICE,
+          },
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+
+    return {
+      userId,
+      status: AccountStatus.DEACTIVATED,
+      deactivatedAt: now,
+      message:
+        "Tu cuenta ha sido desactivada correctamente. Se han cerrado todas tus sesiones activas y se restringió el acceso a la plataforma.",
+      dataTreatmentNotice: CANONICAL_DATA_TREATMENT_NOTICE,
+    };
+  }
+
+  /**
+   * Registro rastreable de solicitud de eliminación/purga demo (CM-IDN-012 / RF-AUTH-08, RNF-PRI-05)
+   */
+  async createDeletionRequest(
+    userId: string,
+    input: DeletionRequestDto,
+    params: {
+      clientIp?: string;
+      userAgent?: string;
+      requestId?: string;
+    } = {},
+  ): Promise<DeletionRequestResponseDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        userRoles: { include: { role: true } },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("Usuario no encontrado");
+    }
+
+    const now = new Date();
+    const scheduledPurgeAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 días ciclo demo
+
+    // 1. Registrar solicitud rastreable en base de datos (RNF-PRI-05/CA-02)
+    const deletionRecord = await this.prisma.deletionRequest.create({
+      data: {
+        userId,
+        reason: input.reason || "Solicitud voluntaria de eliminación",
+        status: "PENDING",
+        requestedAt: now,
+        scheduledFor: scheduledPurgeAt,
+      },
+    });
+
+    // 2. Desactivar el acceso inmediato e invalidar sesiones mientras se procesa la purga
+    if (user.status !== AccountStatus.DEACTIVATED) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          status: AccountStatus.DEACTIVATED,
+          updatedAt: now,
+        },
+      });
+    }
+    await this.sessionService.invalidateAllUserSessions(userId);
+
+    // 3. Auditoría append-only inmutable
+    if (this.auditService) {
+      try {
+        const firstUserRole = user.userRoles?.[0];
+        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+
+        await this.auditService.record({
+          action: AuditAction.ACCOUNT_DELETION_REQUESTED,
+          entityType: "deletion_requests",
+          entityId: deletionRecord.id,
+          actorId: userId,
+          actorRole: primaryRole,
+          outcome: AuditOutcome.SUCCESS,
+          requestId: params.requestId,
+          ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+          metadata: {
+            reason: input.reason || "Solicitud de eliminación registrada",
+            status: "PENDING",
+            scheduledPurgeAt: scheduledPurgeAt.toISOString(),
+            dataTreatmentNotice: CANONICAL_DATA_TREATMENT_NOTICE,
+          },
+        });
+      } catch {
+        // No bloqueante
+      }
+    }
+
+    return {
+      requestId: deletionRecord.id,
+      userId,
+      status: "PENDING",
+      requestedAt: now,
+      scheduledPurgeAt,
+      message:
+        "Tu solicitud de eliminación ha sido registrada con éxito y programada para el ciclo de purga. Tus credenciales han sido revocadas.",
+      dataTreatmentNotice: CANONICAL_DATA_TREATMENT_NOTICE,
+    };
+  }
 }
+

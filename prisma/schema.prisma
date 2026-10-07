@@ -89,6 +89,7 @@ model User {
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   userConsents        UserConsent[]
+  deletionRequests    DeletionRequest[]
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -212,6 +213,25 @@ model UserConsent {
   @@index([userId, status], map: "idx_user_consents_user_status")
   @@map("user_consents")
 }
+
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Privacidad — Solicitudes de Eliminación Rastreables (CM-IDN-012 / RNF-PRI-05)
+// ------------------------------------------------------------------------------
+model DeletionRequest {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  reason       String?   @db.VarChar(255)
+  status       String    @default("PENDING") @db.VarChar(50) // PENDING, SCHEDULED, COMPLETED, CANCELLED
+  requestedAt  DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  scheduledFor DateTime? @map("scheduled_for") @db.Timestamptz(6)
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status], map: "idx_deletion_requests_user_status")
+  @@map("deletion_requests")
+}
+
 
 
 
