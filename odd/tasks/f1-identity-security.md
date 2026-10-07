@@ -114,6 +114,9 @@ Principios rectores:
   - _Criterios_: Protocolo Google Stitch (ADR-003, Serene Andean Haven, pantalla `7f151ec28ab34f789e2d6eca4189fd59`); desacoplamiento en rutas Next.js App Router (`/forgot-password`, `/reset-password?token=...`); respuesta uniforme anti-enumeración (`RF-AUTH-04/CA-01`); boundary `<Suspense>`; detección accesible de token caducado o ausente con enlace a nueva solicitud (`HU-AUTH-03/CA-02`); validación de política de contraseñas de `@campusmente/contracts`; accesibilidad WCAG 2.1 AA (`aria-live`, foco visible, navegación por teclado); y banner ético institucional de crisis (Línea 113 opción 5).
   - _Evidencia_: [`docs/evidencias/idn-008-browser-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-008-browser-recovery.md)
 
+> [!NOTE]
+> **Roadmap Visual de Frontend (ADR-003):** El usuario generará prompts avanzados y detallados con un modelo LLM de mayor capacidad para Google Stitch para elevar la calidad visual de las pantallas de autenticación y acceso (Login, Registro, Dashboards de `CM-IDN-004` y Recuperación de `CM-IDN-008`), sustituyendo la estética genérica por un diseño moderno de nivel de industria, manteniendo intacta la lógica de contratos, seguridad, accesibilidad y cobertura de pruebas.
+
 ### C. Consentimiento Informado y Privacidad
 
 - [ ] **CM-IDN-009**: Versionar textos y aceptaciones de consentimiento
