@@ -119,3 +119,30 @@ body {
     transform: translateY(0);
   }
 }
+
+/* ================================================================
+   Google Stitch — Serene Andean Haven Visual Tokens (ADR-003)
+   ================================================================ */
+.custom-mesh-bg {
+  background-color: #0b1317;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(13, 110, 110, 0.42) 0%, transparent 50%),
+    radial-gradient(circle at 82% 78%, rgba(18, 111, 96, 0.3) 0%, transparent 45%),
+    radial-gradient(circle at 50% 50%, rgba(11, 19, 23, 0.92) 0%, #0b1317 100%);
+}
+
+.glass-card-dark {
+  background: rgba(19, 31, 36, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(132, 212, 211, 0.18);
+}
+
+.glass-card-light {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(190, 201, 200, 0.45);
+  box-shadow: 0 20px 35px -10px rgba(11, 19, 23, 0.08), 0 1px 3px 0 rgba(71, 85, 105, 0.04);
+}
+
