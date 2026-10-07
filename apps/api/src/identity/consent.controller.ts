@@ -17,6 +17,8 @@ import { ConsentService } from "./consent.service.js";
 import {
   acceptConsentSchema,
   type AcceptConsentInput,
+  revokeConsentSchema,
+  type RevokeConsentInput,
 } from "./dto/consent.dto.js";
 import {
   type AuthenticatedUser,
@@ -116,4 +118,37 @@ export class ConsentController {
       },
     };
   }
+
+  /**
+   * Revoca explícitamente un consentimiento informado y ejecuta cascadas de acceso.
+   * POST /consents/revoke (CM-IDN-011 / RF-AUTH-07, HU-AUTH-05, DEC-P03)
+   */
+  @Post("revoke")
+  @HttpCode(HttpStatus.OK)
+  async revokeConsent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(revokeConsentSchema))
+    body: RevokeConsentInput,
+    @Req() req: Request,
+  ) {
+    const clientIp = req.ip || req.socket?.remoteAddress || "127.0.0.1";
+    const ipHash = hashIpAddress(clientIp);
+    const actorRole = getUserPrimaryRole(user);
+
+    const result = await this.consentService.revokeConsent(
+      user.id,
+      body,
+      ipHash,
+      actorRole,
+    );
+
+    return {
+      data: result,
+      meta: {
+        requestId: (req as any).requestId || `req_${Date.now()}`,
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
 }
+

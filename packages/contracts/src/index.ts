@@ -2140,6 +2140,41 @@ export interface AcceptConsentResponseDto {
   acceptedAt: Date | string;
 }
 
+export interface RevokeConsentRequestDto {
+  consentCode: ConsentCode | string;
+  reason?: string;
+}
+
+export interface RevokeConsentResponseDto {
+  consentCode: ConsentCode | string;
+  status: ConsentStatus | string;
+  revokedAt: Date | string;
+  disabledFeatures: string[];
+  message: string;
+  affectedQrPassesCount: number;
+}
+
+export const CONSENT_REVOCATION_EFFECTS: Record<
+  ConsentCode,
+  { disabledFeatures: string[]; message: string }
+> = {
+  [ConsentCode.GENERAL_PRIVACY]: {
+    disabledFeatures: ["ASSESSMENT", "CLINICAL_SUMMARY"],
+    message:
+      "Se ha revocado el consentimiento de privacidad general. Las autoevaluaciones psicométricas quedan deshabilitadas y se bloquean nuevos tratamientos de datos de salud (DEC-P03).",
+  },
+  [ConsentCode.LLM_LIMITS]: {
+    disabledFeatures: ["ORIENTATION_LLM", "CHAT_COPILOT"],
+    message:
+      "Se ha revocado el consentimiento para el asistente inteligente. El acceso futuro al copiloto virtual queda suspendido de inmediato.",
+  },
+  [ConsentCode.QR_SHARING]: {
+    disabledFeatures: ["QR_PASS", "CLINICAL_REFERRAL"],
+    message:
+      "Se ha revocado el consentimiento para compartir información vía Pase QR. Todos los pases activos y previamente consultados quedan revocados e inaccesibles (RF-AUTH-07/CA-02).",
+  },
+};
+
 export interface UserConsentSummaryDto {
   generalAccepted: boolean;
   llmAccepted: boolean;

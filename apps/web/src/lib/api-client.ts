@@ -9,6 +9,8 @@ import type {
   UserConsentSummaryDto,
   AcceptConsentRequestDto,
   AcceptConsentResponseDto,
+  RevokeConsentRequestDto,
+  RevokeConsentResponseDto,
 } from "@campusmente/contracts";
 
 export interface ApiErrorResponse {
@@ -210,5 +212,18 @@ export const consentsApi = {
     });
     return res.data;
   },
+
+  /**
+   * Revoca un consentimiento informado explícito y activa cascadas de acceso.
+   * POST /consents/revoke (RF-AUTH-07, HU-AUTH-05)
+   */
+  async revoke(dto: RevokeConsentRequestDto): Promise<RevokeConsentResponseDto> {
+    const res = await apiRequest<{ data: RevokeConsentResponseDto }>("/consents/revoke", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    });
+    return res.data;
+  },
 };
+
 
