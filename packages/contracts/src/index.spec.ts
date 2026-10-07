@@ -66,6 +66,7 @@ import {
   isSessionExpired,
   SESSION_CONSTRAINTS,
   getUserPrimaryRole,
+  renderPasswordResetEmailTemplate,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -1185,6 +1186,80 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
         status: AccountStatus.ACTIVE,
       };
       expect(getUserPrimaryRole(emptyUser)).toBe(UserRole.STUDENT);
+    });
+  });
+
+  describe("Plantillas y Puerto de Correo Electrónico (CM-IDN-006 / RF-AUTH-04, HU-AUTH-03)", () => {
+    it("debe generar la plantilla de restablecimiento de contraseña con enlace y vigencia limitada (RF-AUTH-04/CA-02)", () => {
+      const payload = {
+        to: "estudiante.test@unsch.edu.pe",
+        recipientName: "María Huamán",
+        resetToken: "super-secure-opaque-token-12345",
+        resetUrl: "http://localhost:3000/auth/reset-password?token=super-secure-opaque-token-12345",
+        expiresInMinutes: 15,
+      };
+
+      const rendered = renderPasswordResetEmailTemplate(payload);
+
+      expect(rendered.subject).toContain("CampusMente UNSCH");
+      expect(rendered.subject).toContain("Restablecimiento de contraseña");
+
+      // Texto plano
+      expect(rendered.text).toContain("Hola, María Huamán.");
+      expect(rendered.text).toContain("15 minutos");
+      expect(rendered.text).toContain(payload.resetUrl);
+      expect(rendered.text).toContain("Si tú no solicitaste este cambio");
+
+      // HTML
+      expect(rendered.html).toContain("María Huamán");
+      expect(rendered.html).toContain("15 minutos");
+      expect(rendered.html).toContain(payload.resetUrl);
+      expect(rendered.html).toContain("Restablecer mi contraseña");
+    });
+
+    it("garantiza aislamiento clínico estricto: cero datos de salud mental o diagnósticos en el correo (RNF-SEC-01)", () => {
+      const payload = {
+        to: "estudiante.test@unsch.edu.pe",
+        recipientName: "Carlos Alanya",
+        resetToken: "token-abc-987",
+        resetUrl: "http://localhost:3000/auth/reset-password?token=token-abc-987",
+        expiresInMinutes: 15,
+      };
+
+      const rendered = renderPasswordResetEmailTemplate(payload);
+      const combined = `${rendered.subject} ${rendered.text} ${rendered.html}`.toLowerCase();
+
+      const forbiddenClinicalKeywords = [
+        /\bdepresi[oó]n\b/,
+        /\bansiedad\b/,
+        /\bphq(-9)?\b/,
+        /\bgad(-7)?\b/,
+        /\bdiagn[oó]stico\b/,
+        /\bsalud mental\b/,
+        /\bpsiquiatr[ií]a\b/,
+        /\bterapia\b/,
+        /\bsuicid/,
+      ];
+
+      for (const pattern of forbiddenClinicalKeywords) {
+        expect(combined).not.toMatch(pattern);
+      }
+    });
+
+    it("sanitiza el nombre del destinatario contra inyección HTML en la plantilla", () => {
+      const payload = {
+        to: "estudiante.xss@unsch.edu.pe",
+        recipientName: "<script>alert('xss')</script> & Juan",
+        resetToken: "token-xss-123",
+        resetUrl: "http://localhost:3000/auth/reset-password?token=token-xss-123",
+        expiresInMinutes: 15,
+      };
+
+      const rendered = renderPasswordResetEmailTemplate(payload);
+
+      expect(rendered.html).not.toContain("<script>");
+      expect(rendered.html).toContain("&lt;script&gt;");
+      expect(rendered.html).toContain("&amp; Juan");
     });
   });
 });

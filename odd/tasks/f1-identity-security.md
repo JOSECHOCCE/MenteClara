@@ -98,7 +98,11 @@ Principios rectores:
   - _Superficies_: `packages/contracts/`, `apps/api/src/identity/`, `apps/api/test/`
   - _Criterios_: Endpoints administrativos protegidos (`/admin/users`, `/admin/users/:id/role`, `/admin/users/:id/status`) restringidos con `RolesGuard([UserRole.ADMIN])`; denegación a `STUDENT` (403); actualización de roles con auditoría inmutable (`AuditAction.ROLE_ASSIGNED`); modificación de estados (`ACTIVE`, `SUSPENDED`, `DEACTIVATED`) con revocación inmediata de todas las sesiones activas del usuario (`SessionService.invalidateAllUserSessions`); protección contra auto-suspensión y auto-degradación del último administrador; aislamiento de datos clínicos en la vista administrativa (`RNF-SEC-01 / RF-ADMIN-01/CA-01`).
   - _Evidencia_: [`docs/evidencias/idn-005-roles-states-authorization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-005-roles-states-authorization.md)
-- [ ] **CM-IDN-006**: Conectar correo capturado de demo
+- [x] **CM-IDN-006**: Conectar correo capturado de demo
+  - _Dependencias_: CM-FND-006
+  - _Superficies_: `packages/contracts/`, `apps/api/src/identity/email/`, `apps/api/test/`
+  - _Criterios_: Puerto de correo (`EmailPort`) y adaptador local capturado en memoria (`CapturedEmailAdapter`); plantillas mínimas de restablecimiento de contraseña (`renderPasswordResetEmailTemplate`) sin datos de salud mental (`RNF-SEC-01`); garantía contra fuga de tokens en logs (`RNF-SEC-04`, `RNF-AUD-01`); respuestas públicas genéricas sin revelar existencia de cuentas (`RF-AUTH-04/CA-01`); controlador demo de inspección (`GET /demo/emails`, `GET /demo/emails/latest`).
+  - _Evidencia_: [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md)
 - [ ] **CM-IDN-007**: Implementar recuperación y confirmación de contraseña
 - [ ] **CM-IDN-008**: Construir recuperación en navegador
 
@@ -126,5 +130,6 @@ Principios rectores:
 - [`docs/evidencias/idn-003-sessions-login-logout.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-003-sessions-login-logout.md) — Sesiones de autenticación con hash SHA-256 persistente, cookies HttpOnly SameSite=Strict, middleware de resolución de identidad, login con respuesta genérica anti-enumeración y revocación en logout. Total pruebas: 313 (+18 nuevas).
 - [`docs/evidencias/idn-004-auth-screens-dashboards.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-004-auth-screens-dashboards.md) — Pantallas de acceso accesible (login y registro) en Next.js, dashboards especializados por rol (STUDENT con crisis 113, PSYCHOLOGIST con confidencialidad médica y ADMIN con aislamiento clínico RNF-SEC-01) y cliente HTTP con cookies HttpOnly. Total pruebas: 335 (+22 nuevas).
 - [`docs/evidencias/idn-005-roles-states-authorization.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-005-roles-states-authorization.md) — Gestión administrativa de roles y estados, invalidación inmediata de sesiones activas en suspensión/desactivación, salvaguardas anti auto-suspensión del único administrador, aislamiento clínico garantizado y auditoría append-only. Total pruebas: 348 (+13 nuevas).
+- [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md) — Puerto de correo (EmailPort), adaptador local capturado en memoria (CapturedEmailAdapter), plantilla de reset sin datos de salud y sin fuga de tokens en logs. Total pruebas: 361 (+13 nuevas).
 
 

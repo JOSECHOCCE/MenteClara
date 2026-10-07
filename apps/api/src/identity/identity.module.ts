@@ -5,10 +5,11 @@ import { SessionService } from "./session.service.js";
 import { SessionAuthMiddleware } from "./session-auth.middleware.js";
 import { AuthController } from "./auth.controller.js";
 import { AdminUsersController } from "./admin-users.controller.js";
+import { EmailModule } from "./email/email.module.js";
 import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, EmailModule],
   controllers: [AuthController, AdminUsersController],
   providers: [
     IdentityService,
@@ -21,6 +22,8 @@ import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
     PasswordHasherService,
     SessionService,
     SessionAuthMiddleware,
+    EmailModule,
   ],
 })
 export class IdentityModule {}
+

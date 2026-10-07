@@ -1863,6 +1863,150 @@ export interface AdminUserListItemDto {
   updatedAt?: Date | string;
 }
 
+/**
+ * ============================================================================
+ * CONTRATOS Y PUERTO DE CORREO ELECTRÓNICO (CM-IDN-006 / RF-AUTH-04, HU-AUTH-03)
+ * ============================================================================
+ */
+
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  from?: string;
+  replyTo?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface EmailSendResult {
+  success: boolean;
+  messageId: string;
+  timestamp: Date;
+  recipient: string;
+  error?: string;
+}
+
+export interface PasswordResetEmailPayload {
+  to: string;
+  recipientName: string;
+  resetToken: string;
+  resetUrl: string;
+  expiresInMinutes: number;
+}
+
+export interface RenderedEmail {
+  subject: string;
+  text: string;
+  html: string;
+}
+
+/**
+ * Genera la plantilla de correo para restablecimiento de contraseña.
+ *
+ * GARANTÍAS DE SEGURIDAD Y ÉTICA (RF-AUTH-04, RNF-SEC-01):
+ * 1. CERO datos de salud mental, diagnósticos o evaluaciones clínicas.
+ * 2. Mensaje institucional y sobrio de CampusMente.
+ * 3. Indicación explícita de vigencia temporal limitada (ej. 15 minutos).
+ * 4. Advertencia de seguridad si el usuario no inició la solicitud.
+ * 5. Sanitización de caracteres para prevenir ataques de inyección HTML/texto.
+ */
+export function renderPasswordResetEmailTemplate(
+  payload: PasswordResetEmailPayload,
+): RenderedEmail {
+  const safeName = payload.recipientName
+    .replace(/[&<>"']/g, (m) => {
+      switch (m) {
+        case "&":
+          return "&amp;";
+        case "<":
+          return "&lt;";
+        case ">":
+          return "&gt;";
+        case '"':
+          return "&quot;";
+        case "'":
+          return "&#039;";
+        default:
+          return m;
+      }
+    });
+
+  const subject = "CampusMente UNSCH - Restablecimiento de contraseña";
+
+  const text = [
+    `Hola, ${payload.recipientName}.`,
+    "",
+    "Hemos recibido una solicitud para restablecer la contraseña de tu cuenta institucional en CampusMente.",
+    "",
+    `Para crear una nueva contraseña, ingresa al siguiente enlace (válido por ${payload.expiresInMinutes} minutos):`,
+    payload.resetUrl,
+    "",
+    "Si tú no solicitaste este cambio, puedes ignorar este mensaje de forma segura. Tu contraseña actual no será modificada.",
+    "",
+    "Atentamente,",
+    "Equipo de Bienestar Universitario y Soporte TI - UNSCH",
+  ].join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>${subject}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; margin: 0; padding: 24px;">
+  <div style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 32px;">
+    <h2 style="color: #0f172a; margin-top: 0;">Restablecimiento de contraseña</h2>
+    <p>Hola, <strong>${safeName}</strong>:</p>
+    <p>Hemos recibido una solicitud para restablecer la contraseña de tu cuenta institucional en <strong>CampusMente (UNSCH)</strong>.</p>
+    <div style="margin: 28px 0; text-align: center;">
+      <a href="${payload.resetUrl}" style="background-color: #0284c7; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">
+        Restablecer mi contraseña
+      </a>
+    </div>
+    <p style="font-size: 14px; color: #64748b;">
+      Este enlace es de uso único y tiene una vigencia limitada de <strong>${payload.expiresInMinutes} minutos</strong>.
+    </p>
+    <p style="font-size: 14px; color: #64748b;">
+      Si el botón no funciona, copia y pega la siguiente dirección en tu navegador:<br>
+      <a href="${payload.resetUrl}" style="color: #0284c7; word-break: break-all;">${payload.resetUrl}</a>
+    </p>
+    <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;">
+    <p style="font-size: 12px; color: #94a3b8; margin-bottom: 0;">
+      Si no solicitaste este cambio, puedes ignorar este correo de forma segura. Tu cuenta permanece protegida.<br>
+      Bienestar Universitario y Soporte TI — Universidad Nacional de San Cristóbal de Huamanga.
+    </p>
+  </div>
+</body>
+</html>`;
+
+  return { subject, text, html };
+}
+
+/**
+ * Puerto de correo electrónico para el sistema (EmailPort - C3-10 / Arquitectura DOC-06)
+ */
+export interface EmailPort {
+  send(message: EmailMessage): Promise<EmailSendResult>;
+  sendPasswordReset(payload: PasswordResetEmailPayload): Promise<EmailSendResult>;
+}
+
+/**
+ * Correo capturado en memoria para modo demo y pruebas (CM-IDN-006)
+ */
+export interface CapturedEmail {
+  id: string;
+  to: string;
+  from: string;
+  subject: string;
+  text: string;
+  html?: string;
+  timestamp: Date;
+  metadata?: Record<string, unknown>;
+  resetTokenPreview?: string;
+}
+
+
 
 
 
