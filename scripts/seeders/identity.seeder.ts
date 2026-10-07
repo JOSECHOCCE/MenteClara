@@ -4,6 +4,7 @@ import {
   SYNTHETIC_SEED_TAG,
   UserRole,
   AccountStatus,
+  CANONICAL_CONSENT_VERSIONS,
   type SeedModuleResult,
 } from "@campusmente/contracts";
 import type { ModuleSeeder } from "./seed-types.js";
@@ -177,7 +178,34 @@ export const identitySeeder: ModuleSeeder = {
       }
     }
 
-    // 3. Registrar evento de auditoría de bootstrap determinístico
+    // 3. Sembrar versiones canónicas de consentimiento informado (CM-IDN-009)
+    for (const cv of CANONICAL_CONSENT_VERSIONS) {
+      const existingCv = await prisma.consentVersion.findUnique({
+        where: {
+          code_version: {
+            code: cv.code,
+            version: cv.version,
+          },
+        },
+      });
+
+      if (!existingCv) {
+        await prisma.consentVersion.create({
+          data: {
+            code: cv.code,
+            version: cv.version,
+            title: cv.title,
+            description: cv.description,
+            contentMarkdown: cv.contentMarkdown,
+            requiredFor: cv.requiredFor,
+            status: cv.status,
+          },
+        });
+        created++;
+      }
+    }
+
+    // 4. Registrar evento de auditoría de bootstrap determinístico
     await prisma.auditEvent.upsert({
       where: { id: F1_IDENTITY_AUDIT_ID },
       update: {

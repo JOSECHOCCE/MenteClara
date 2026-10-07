@@ -71,6 +71,13 @@ import {
   hashPasswordResetToken,
   isPasswordResetTokenExpired,
   PASSWORD_RESET_CONSTRAINTS,
+  ConsentCode,
+  ConsentVersionStatus,
+  ConsentStatus,
+  CANONICAL_CONSENT_VERSIONS,
+  isConsentCodeValid,
+  findCanonicalConsentVersion,
+  computeUserConsentSummary,
 } from "./index.js";
 
 describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
@@ -1301,6 +1308,87 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
       expect(isPasswordResetTokenExpired(null as any)).toBe(true);
       expect(isPasswordResetTokenExpired("fecha-invalida")).toBe(true);
+    });
+  });
+
+  describe("Consentimiento Informado Versionado (CM-IDN-009 / RF-AUTH-06, RNF-PRI-02, HU-AUTH-04)", () => {
+    it("debe definir los códigos canónicos de consentimiento para privacidad, LLM y QR", () => {
+      expect(ConsentCode.GENERAL_PRIVACY).toBe("GENERAL_PRIVACY");
+      expect(ConsentCode.LLM_LIMITS).toBe("LLM_LIMITS");
+      expect(ConsentCode.QR_SHARING).toBe("QR_SHARING");
+
+      expect(isConsentCodeValid("GENERAL_PRIVACY")).toBe(true);
+      expect(isConsentCodeValid("LLM_LIMITS")).toBe(true);
+      expect(isConsentCodeValid("QR_SHARING")).toBe(true);
+      expect(isConsentCodeValid("INVALID_CODE")).toBe(false);
+      expect(isConsentCodeValid(null)).toBe(false);
+    });
+
+    it("debe definir los estados de versión y estados de usuario correspondientes", () => {
+      expect(ConsentVersionStatus.DRAFT).toBe("DRAFT");
+      expect(ConsentVersionStatus.PUBLISHED).toBe("PUBLISHED");
+      expect(ConsentVersionStatus.ARCHIVED).toBe("ARCHIVED");
+
+      expect(ConsentStatus.ACCEPTED).toBe("ACCEPTED");
+      expect(ConsentStatus.REVOKED).toBe("REVOKED");
+    });
+
+    it("debe incluir las acciones de auditoría y códigos de error específicos", () => {
+      expect(AuditAction.CONSENT_ACCEPTED).toBe("CONSENT_ACCEPTED");
+      expect(AuditAction.CONSENT_REVOKED).toBe("CONSENT_REVOKED");
+      expect(ApiErrorCode.CONSENT_REQUIRED).toBe("CONSENT_REQUIRED");
+      expect(getHttpCodeForError(ApiErrorCode.CONSENT_REQUIRED)).toBe(422);
+    });
+
+    it("debe contener el catálogo canónico inicial de versiones de consentimiento con versión 1.0 (RNF-PRI-02/CA-01, 03)", () => {
+      expect(CANONICAL_CONSENT_VERSIONS).toHaveLength(3);
+
+      const general = findCanonicalConsentVersion(ConsentCode.GENERAL_PRIVACY);
+      expect(general).toBeDefined();
+      expect(general?.version).toBe("1.0");
+      expect(general?.requiredFor).toContain("ASSESSMENT");
+      expect(general?.requiredFor).toContain("QR");
+      expect(general?.contentMarkdown).toContain("Consentimiento Informado General");
+
+      const llm = findCanonicalConsentVersion(ConsentCode.LLM_LIMITS);
+      expect(llm).toBeDefined();
+      expect(llm?.version).toBe("1.0");
+      expect(llm?.requiredFor).toContain("ORIENTATION_LLM");
+      expect(llm?.contentMarkdown).toContain("113");
+
+      const qr = findCanonicalConsentVersion(ConsentCode.QR_SHARING);
+      expect(qr).toBeDefined();
+      expect(qr?.version).toBe("1.0");
+      expect(qr?.requiredFor).toContain("QR_PASS");
+
+      expect(findCanonicalConsentVersion("INEXISTENTE")).toBeUndefined();
+    });
+
+    it("debe calcular el resumen de consentimientos del usuario reconociendo aceptaciones y exigiendo re-aceptación ante cambios materiales de versión (RF-AUTH-06/CA-03, RNF-PRI-02/CA-02)", () => {
+      // Caso 1: Usuario sin aceptaciones
+      const emptySummary = computeUserConsentSummary([], CANONICAL_CONSENT_VERSIONS);
+      expect(emptySummary.generalAccepted).toBe(false);
+      expect(emptySummary.llmAccepted).toBe(false);
+      expect(emptySummary.qrSharingAccepted).toBe(false);
+
+      // Caso 2: Usuario aceptó v1.0 vigente de GENERAL_PRIVACY y LLM_LIMITS
+      const acceptedConsents = [
+        { code: "GENERAL_PRIVACY", version: "1.0", status: "ACCEPTED", acceptedAt: new Date() },
+        { code: "LLM_LIMITS", version: "1.0", status: "ACCEPTED", acceptedAt: new Date() },
+      ];
+      const summary2 = computeUserConsentSummary(acceptedConsents, CANONICAL_CONSENT_VERSIONS);
+      expect(summary2.generalAccepted).toBe(true);
+      expect(summary2.llmAccepted).toBe(true);
+      expect(summary2.qrSharingAccepted).toBe(false);
+
+      // Caso 3: Cambio material de versión (la versión vigente cambia a 2.0 en el catálogo)
+      const catalogWithV2 = CANONICAL_CONSENT_VERSIONS.map((v) =>
+        v.code === ConsentCode.GENERAL_PRIVACY ? { ...v, version: "2.0" } : v,
+      );
+      // El usuario solo aceptó 1.0, por lo que ante v2.0 se exige re-aceptación (generalAccepted = false)
+      const summaryV2 = computeUserConsentSummary(acceptedConsents, catalogWithV2);
+      expect(summaryV2.generalAccepted).toBe(false); // Requiere nueva aceptación!
+      expect(summaryV2.llmAccepted).toBe(true); // LLM sigue en 1.0, sigue aceptado
     });
   });
 });

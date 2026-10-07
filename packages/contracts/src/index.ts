@@ -646,6 +646,7 @@ export enum ApiErrorCode {
   INVALID_CREDENTIALS = "INVALID_CREDENTIALS",
   INVALID_RESET_TOKEN = "INVALID_RESET_TOKEN",
   EXPIRED_RESET_TOKEN = "EXPIRED_RESET_TOKEN",
+  CONSENT_REQUIRED = "CONSENT_REQUIRED",
 }
 
 /**
@@ -677,6 +678,7 @@ export function getHttpCodeForError(errorCode: ApiErrorCode): number {
       return 415;
     case ApiErrorCode.UNPROCESSABLE_ENTITY:
     case ApiErrorCode.CRISIS_ROUTED:
+    case ApiErrorCode.CONSENT_REQUIRED:
       return 422;
     case ApiErrorCode.RATE_LIMIT_EXCEEDED:
       return 429;
@@ -838,6 +840,8 @@ export enum AuditAction {
   SECURITY_VIOLATION_IDOR = "SECURITY_VIOLATION_IDOR",
   SECURITY_CSRF_REJECTED = "SECURITY_CSRF_REJECTED",
   CRITICAL_SYSTEM_ERROR = "CRITICAL_SYSTEM_ERROR",
+  CONSENT_ACCEPTED = "CONSENT_ACCEPTED",
+  CONSENT_REVOKED = "CONSENT_REVOKED",
 }
 
 /**
@@ -2076,6 +2080,171 @@ export interface ResetPasswordRequestDto {
 export interface PasswordResetResponseDto {
   success: boolean;
   message: string;
+}
+
+/**
+ * ============================================================================
+ * CONTRATOS DE CONSENTIMIENTO INFORMADO VERSIONADO (CM-IDN-009 / RF-AUTH-06, RNF-PRI-02)
+ * ============================================================================
+ */
+
+export enum ConsentCode {
+  GENERAL_PRIVACY = "GENERAL_PRIVACY",
+  LLM_LIMITS = "LLM_LIMITS",
+  QR_SHARING = "QR_SHARING",
+}
+
+export enum ConsentVersionStatus {
+  DRAFT = "DRAFT",
+  PUBLISHED = "PUBLISHED",
+  ARCHIVED = "ARCHIVED",
+}
+
+export enum ConsentStatus {
+  ACCEPTED = "ACCEPTED",
+  REVOKED = "REVOKED",
+}
+
+export interface ConsentVersionDefinition {
+  code: ConsentCode | string;
+  version: string;
+  title: string;
+  description?: string;
+  contentMarkdown: string;
+  requiredFor: string[];
+  effectiveFrom?: Date | string;
+  effectiveTo?: Date | string | null;
+  status: ConsentVersionStatus | string;
+}
+
+export interface UserConsentItemDto {
+  code: ConsentCode | string;
+  version: string;
+  title: string;
+  description?: string;
+  contentMarkdown: string;
+  requiredFor: string[];
+  accepted: boolean;
+  acceptedAt?: Date | string | null;
+}
+
+export interface AcceptConsentRequestDto {
+  consentCode: ConsentCode | string;
+  version: string;
+}
+
+export interface AcceptConsentResponseDto {
+  consentCode: ConsentCode | string;
+  version: string;
+  status: ConsentStatus | string;
+  acceptedAt: Date | string;
+}
+
+export interface UserConsentSummaryDto {
+  generalAccepted: boolean;
+  llmAccepted: boolean;
+  qrSharingAccepted: boolean;
+  consents: Array<{
+    code: string;
+    version: string;
+    accepted: boolean;
+    acceptedAt?: Date | string | null;
+  }>;
+}
+
+export const CANONICAL_CONSENT_VERSIONS: readonly ConsentVersionDefinition[] = [
+  {
+    code: ConsentCode.GENERAL_PRIVACY,
+    version: "1.0",
+    title: "Términos Generales de Privacidad y Confidencialidad Institucional",
+    description: "Tratamiento confidencial de datos de salud mental universitaria conforme a la Ley 29733 y estándares éticos de la UNSCH.",
+    contentMarkdown: `## Consentimiento Informado General y Tratamiento de Datos
+
+La Universidad Nacional de San Cristóbal de Huamanga (UNSCH), a través de su Dirección de Bienestar Universitario, pone a disposición la plataforma **CampusMente** para la detección temprana y orientación en salud mental.
+
+1. **Finalidad:** Brindar herramientas psicométricas de autoevaluación (PHQ-9, GAD-7) y recursos psicoeducativos para promover el bienestar estudiantil.
+2. **Confidencialidad:** Tus respuestas son confidenciales y están estrictamente protegidas bajo control de acceso clínico (RNF-SEC-01). Los administradores técnicos no tienen acceso a tus resultados individuales.
+3. **Voluntariedad:** El uso de la plataforma es totalmente voluntario. Puedes consultar recursos abiertos sin realizar evaluaciones.
+4. **No sustitución médica:** Las evaluaciones de CampusMente son de carácter orientativo y **no constituyen un diagnóstico clínico ni sustituyen una consulta médica o psicológica presencial**.`,
+    requiredFor: ["ASSESSMENT", "QR"],
+    status: ConsentVersionStatus.PUBLISHED,
+  },
+  {
+    code: ConsentCode.LLM_LIMITS,
+    version: "1.0",
+    title: "Aviso de Límites del Copiloto Psicoeducativo de Inteligencia Artificial",
+    description: "Reconocimiento explícito del alcance, limitaciones y protocolos de emergencia del asistente virtual.",
+    contentMarkdown: `## Aviso de Alcance y Límites del Copiloto Inteligente
+
+Antes de interactuar con el copiloto psicoeducativo de CampusMente, es fundamental que conozcas sus límites éticos y técnicos:
+
+1. **Naturaleza del Asistente:** El copiloto funciona mediante modelos de inteligencia artificial y actúa exclusivamente como una guía interactiva y orientadora.
+2. **No es un profesional de salud:** El copiloto **NO es un psicólogo, psiquiatra ni terapeuta humano**, y no emitirá recetas, diagnósticos ni terapias clínicas.
+3. **No para situaciones de emergencia:** Si estás atravesando una crisis emocional aguda o pensamientos de autolesión, el copiloto te derivará de inmediato a las líneas de ayuda de emergencia (**Línea 113 opción 5** del MINSA o atención presencial en Bienestar UNSCH).`,
+    requiredFor: ["ORIENTATION_LLM"],
+    status: ConsentVersionStatus.PUBLISHED,
+  },
+  {
+    code: ConsentCode.QR_SHARING,
+    version: "1.0",
+    title: "Consentimiento para Compartir Ficha de Atención vía Pase QR",
+    description: "Autorización voluntaria para proyectar resultados de orientación ante el profesional de salud mental.",
+    contentMarkdown: `## Consentimiento para Compartir Información con el Profesional
+
+Mediante la generación de un Pase QR de atención, autorizas expresamente la visualización de tus resultados orientativos seleccionados:
+
+1. **Control del Estudiante:** Tú decides qué campos específicos de tu ficha deseas incluir en el pase antes de generarlo.
+2. **Acceso Profesional Temporal:** El psicólogo autorizado de la UNSCH podrá consultar tu resumen únicamente tras escanear tu código QR mientras esté activo.
+3. **Revocabilidad:** Puedes revocar este consentimiento o anular tu pase en cualquier momento desde tu panel de privacidad.`,
+    requiredFor: ["QR_PASS"],
+    status: ConsentVersionStatus.PUBLISHED,
+  },
+];
+
+export function isConsentCodeValid(code: unknown): code is ConsentCode {
+  if (!code || typeof code !== "string") return false;
+  return Object.values(ConsentCode).includes(code as ConsentCode);
+}
+
+export function findCanonicalConsentVersion(
+  code: string,
+  version?: string,
+): ConsentVersionDefinition | undefined {
+  return CANONICAL_CONSENT_VERSIONS.find(
+    (c) => c.code === code && (!version || c.version === version),
+  );
+}
+
+export function computeUserConsentSummary(
+  userConsents: Array<{ code: string; version: string; status: string; acceptedAt?: Date | string | null }>,
+  activeVersions: readonly ConsentVersionDefinition[] = CANONICAL_CONSENT_VERSIONS,
+): UserConsentSummaryDto {
+  const consentsList = activeVersions.map((activeDef) => {
+    const userRecord = userConsents.find(
+      (uc) =>
+        uc.code === activeDef.code &&
+        uc.version === activeDef.version &&
+        uc.status === ConsentStatus.ACCEPTED,
+    );
+    return {
+      code: activeDef.code as string,
+      version: activeDef.version,
+      accepted: Boolean(userRecord),
+      acceptedAt: userRecord?.acceptedAt ?? null,
+    };
+  });
+
+  const isAccepted = (code: ConsentCode) => {
+    const found = consentsList.find((c) => c.code === code);
+    return Boolean(found?.accepted);
+  };
+
+  return {
+    generalAccepted: isAccepted(ConsentCode.GENERAL_PRIVACY),
+    llmAccepted: isAccepted(ConsentCode.LLM_LIMITS),
+    qrSharingAccepted: isAccepted(ConsentCode.QR_SHARING),
+    consents: consentsList,
+  };
 }
 
 

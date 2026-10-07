@@ -88,6 +88,7 @@ model User {
   userRoles           UserRoleAssignment[]
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
+  userConsents        UserConsent[]
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -164,6 +165,52 @@ model PasswordResetToken {
   @@index([userId], map: "idx_password_reset_tokens_user")
   @@index([expiresAt], map: "idx_password_reset_tokens_expires_at")
   @@map("password_reset_tokens")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Consentimientos — Versiones de Consentimiento (DOC-09 / DOC-22 / CM-IDN-009)
+// ------------------------------------------------------------------------------
+model ConsentVersion {
+  id              String        @id @default(uuid()) @db.Uuid
+  code            String        @db.VarChar(50) // GENERAL_PRIVACY, LLM_LIMITS, QR_SHARING
+  version         String        @db.VarChar(30)
+  title           String        @db.VarChar(150)
+  description     String?       @db.VarChar(255)
+  contentMarkdown String        @map("content_markdown") @db.Text
+  requiredFor     Json          @default("[]") @map("required_for") @db.JsonB
+  effectiveFrom   DateTime      @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo     DateTime?     @map("effective_to") @db.Timestamptz(6)
+  status          String        @default("PUBLISHED") @db.VarChar(30) // DRAFT, PUBLISHED, ARCHIVED
+  createdByUserId String?       @map("created_by_user_id") @db.Uuid
+  approvedByUserId String?      @map("approved_by_user_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  userConsents    UserConsent[]
+
+  @@unique([code, version], map: "uq_consent_versions_code_version")
+  @@index([code, status], map: "idx_consent_versions_code_status")
+  @@map("consent_versions")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Identidad / Consentimientos — Aceptaciones de Consentimiento de Usuario
+// ------------------------------------------------------------------------------
+model UserConsent {
+  id               String         @id @default(uuid()) @db.Uuid
+  userId           String         @map("user_id") @db.Uuid
+  consentVersionId String         @map("consent_version_id") @db.Uuid
+  status           String         @default("ACCEPTED") @db.VarChar(30) // ACCEPTED, REVOKED
+  acceptedAt       DateTime       @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  revokedAt        DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  source           String         @default("WEB") @db.VarChar(50)
+  ipHash           String?        @map("ip_hash") @db.VarChar(128)
+
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentVersion   ConsentVersion @relation(fields: [consentVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, consentVersionId], map: "uq_user_consents_user_version")
+  @@index([userId, status], map: "idx_user_consents_user_status")
+  @@map("user_consents")
 }
 
 

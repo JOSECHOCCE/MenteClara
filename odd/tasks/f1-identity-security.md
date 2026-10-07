@@ -119,7 +119,11 @@ Principios rectores:
 
 ### C. Consentimiento Informado y Privacidad
 
-- [ ] **CM-IDN-009**: Versionar textos y aceptaciones de consentimiento
+- [x] **CM-IDN-009**: Versionar textos y aceptaciones de consentimiento
+  - _Dependencias_: CM-IDN-003, CM-FND-012
+  - _Superficies_: `packages/contracts/`, `prisma/`, `scripts/seeders/`, `apps/api/src/identity/`, `apps/api/test/`
+  - _Criterios_: Modelar propósitos canónicos (`GENERAL_PRIVACY`, `LLM_LIMITS`, `QR_SHARING`); modelos `ConsentVersion` y `UserConsent` con migración SQL; textos demo explícitos en catálogo v1.0; endpoints `GET /consents/current`, `GET /consents/me` y `POST /consents/accept`; cálculo de resumen con exigencia de re-aceptación ante cambios materiales; idempotencia estricta donde duplicados preservan la fecha histórica original (`acceptedAt`); y auditoría inmutable de `CONSENT_ACCEPTED`.
+  - _Evidencia_: [`docs/evidencias/idn-009-versioned-consents.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-009-versioned-consents.md)
 - [ ] **CM-IDN-010**: Aplicar guards y pantallas de consentimiento
 - [ ] **CM-IDN-011**: Revocar consentimiento y cascadas de acceso
 - [ ] **CM-IDN-012**: Implementar solicitud de desactivación y eliminación demo
@@ -144,6 +148,7 @@ Principios rectores:
 - [`docs/evidencias/idn-006-demo-email-capturer.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-006-demo-email-capturer.md) — Puerto de correo (EmailPort), adaptador local capturado en memoria (CapturedEmailAdapter), plantilla de reset sin datos de salud y sin fuga de tokens en logs. Total pruebas: 361 (+13 nuevas).
 - [`docs/evidencias/idn-007-password-reset-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-007-password-reset-recovery.md) — Recuperación y confirmación de contraseña con tokens opacos seguros, hash SHA-256 en BD, anti-enumeración, vigencia de 15 min, invalidación de sesiones previas y auditoría append-only. Total pruebas: 380 (+17 nuevas).
 - [`docs/evidencias/idn-008-browser-recovery.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-008-browser-recovery.md) — Pantallas de recuperación y restablecimiento de contraseña en Next.js App Router según Google Stitch (ADR-003), respuestas anti-enumeración, token caducado, WCAG 2.1 AA y soporte ético de crisis 113. Total pruebas: 394 (+14 nuevas en web).
+- [`docs/evidencias/idn-009-versioned-consents.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/idn-009-versioned-consents.md) — Consentimiento informado versionado (GENERAL_PRIVACY, LLM_LIMITS, QR_SHARING), modelos relacionales en PostgreSQL/Prisma, catálogo canónico demo, endpoints /consents, idempotencia histórica y auditoría append-only CONSENT_ACCEPTED. Total pruebas: 415 (+21 nuevas).
 
 
 
