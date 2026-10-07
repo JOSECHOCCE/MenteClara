@@ -1,4 +1,4 @@
-import crypto from "node:crypto";
+import crypto from "crypto";
 
 /**
  * @campusmente/contracts
@@ -2027,7 +2027,10 @@ export const PASSWORD_RESET_CONSTRAINTS = {
  * Genera un token opaco criptográficamente seguro para restablecimiento de contraseña (RF-AUTH-04)
  */
 export function generatePasswordResetToken(): string {
-  return crypto.randomBytes(PASSWORD_RESET_CONSTRAINTS.TOKEN_BYTES).toString("hex");
+  if (crypto && typeof crypto.randomBytes === "function") {
+    return crypto.randomBytes(PASSWORD_RESET_CONSTRAINTS.TOKEN_BYTES).toString("hex");
+  }
+  return "";
 }
 
 /**
@@ -2036,7 +2039,10 @@ export function generatePasswordResetToken(): string {
  */
 export function hashPasswordResetToken(token: string): string {
   if (!token || typeof token !== "string") return "";
-  return crypto.createHash("sha256").update(token.trim()).digest("hex");
+  if (crypto && typeof crypto.createHash === "function") {
+    return crypto.createHash("sha256").update(token.trim()).digest("hex");
+  }
+  return "";
 }
 
 /**
