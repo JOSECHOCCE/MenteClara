@@ -15,19 +15,22 @@
 
 En cumplimiento de la regla de workspace [`.agents/rules/frontend-stitch.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/.agents/rules/frontend-stitch.md):
 
-1. **Paso 1: Especificación y Contratos de Diseño:**
+1. **Paso 1: Especificación y Generación en Stitch MCP:**
    - Proyecto Stitch ID: `projects/2886005569843446495` (*CampusMente - Orientación Psicológica UNSCH*).
    - Design System: `Serene Andean Haven` (`assets/6cb0a54db0a94f74a80ecad6158d85ea`).
-   - Lineamientos visuales adoptados:
-     - Color Primario: Deep Andean Teal (`#0D6E6E`), hover (`#0A5858`), focus ring suave.
-     - Fondo de lienzo: Morning Cloud Tint (`#F4F6F6`), descansado a la vista.
-     - Superficies elevadas: Blanco puro (`#FFFFFF`) con bordes slate (`#E2E8F0`) y sombras sutiles.
-     - Checkboxes accesibles: Marco visual de 20x20px dentro de un hit-box mínimo de 44px.
-     - Tipografía y espaciado: Jerarquía visual con márgenes amplios y texto Source Sans 3 / Plus Jakarta Sans.
+   - Herramienta MCP: `generate_screen_from_text` con modelo `GEMINI_3_5_FLASH_LITE`.
+   - Sesión Stitch generada: `sessionId: 9883316285902856704`.
+   - Componentes generados por Stitch:
+     1. Banner de emergencia médica y crisis con enlace directo a la **Línea 113 opción 5 (MINSA)**.
+     2. Tres tarjetas de consentimiento independientes con casillas deseleccionadas por defecto (`RNF-PRI-10/CA-01`).
+     3. Botón principal *"Aceptar seleccionados y continuar"* y enlace secundario *"Explorar recursos abiertos sin consentimientos sensibles"*.
+     4. `TopNavBar` institucional UNSCH y `Footer` normativo del sistema.
+
 2. **Paso 2: Ingeniería de Software y Traducción a Next.js App Router:**
-   - Creación de la ruta accesible `/consent` en `apps/web/src/app/consent/page.tsx`.
-   - Creación de redirección de conveniencia en español `/consentimiento` -> `/consent` (`apps/web/src/app/consentimiento/page.tsx`).
-   - Integración con el cliente de API tipado `consentsApi` (`getCurrent`, `getMe`, `accept`) en `apps/web/src/lib/api-client.ts`.
+   - Implementación de la ruta accesible `/consent` en [`apps/web/src/app/consent/page.tsx`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/apps/web/src/app/consent/page.tsx).
+   - Creación de redirección de conveniencia en español `/consentimiento` -> `/consent` ([`apps/web/src/app/consentimiento/page.tsx`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/apps/web/src/app/consentimiento/page.tsx)).
+   - Conexión con cliente tipado `consentsApi` (`getCurrent`, `getMe`, `accept`) en [`apps/web/src/lib/api-client.ts`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/apps/web/src/lib/api-client.ts).
+   - Cobertura de pruebas frontend y de accesibilidad WCAG 2.1 AA en [`apps/web/src/app/consent/consent.spec.tsx`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/apps/web/src/app/consent/consent.spec.tsx).
 
 ---
 
