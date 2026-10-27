@@ -101,7 +101,10 @@ export default function DashboardLayout({
 
           <div className="flex items-center gap-4">
             <div className="text-right hidden sm:block">
-              <span className="block text-sm font-semibold text-slate-900" id="user-fullname">
+              <span
+                className="block text-sm font-semibold text-slate-900"
+                id="user-fullname"
+              >
                 {user.fullName || user.email}
               </span>
               <span className="block text-xs text-slate-500 truncate max-w-[200px]">
@@ -122,13 +125,17 @@ export default function DashboardLayout({
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col gap-6" id="dashboard-main-content">
+      <main
+        className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col gap-6"
+        id="dashboard-main-content"
+      >
         {children}
       </main>
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-4 px-6 text-center text-xs text-slate-500">
-        CampusMente — Universidad Nacional de San Cristóbal de Huamanga (UNSCH). Todos los derechos reservados.
+        CampusMente — Universidad Nacional de San Cristóbal de Huamanga (UNSCH).
+        Todos los derechos reservados.
       </footer>
     </div>
   );

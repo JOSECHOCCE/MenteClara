@@ -26,14 +26,18 @@ export default function PsychologistDashboardPage() {
             Bienvenido(a), Lic. {user?.fullName || "Profesional"} 🩺
           </h1>
           <p className="text-sm text-blue-900 max-w-2xl">
-            Panel de gestión para profesionales de la salud mental. Supervisión de tamizajes,
-            emisión de pases de atención presencial y registro de seguimiento confidencial.
+            Panel de gestión para profesionales de la salud mental. Supervisión
+            de tamizajes, emisión de pases de atención presencial y registro de
+            seguimiento confidencial.
           </p>
         </div>
 
         <div>
           <Link href="/pacientes">
-            <Button variant="primary" className="bg-blue-700 hover:bg-blue-800 shadow-sm font-semibold">
+            <Button
+              variant="primary"
+              className="bg-blue-700 hover:bg-blue-800 shadow-sm font-semibold"
+            >
               Ver Bandeja de Casos
             </Button>
           </Link>
@@ -47,16 +51,20 @@ export default function PsychologistDashboardPage() {
           title="Secreto Profesional y Deontología Médica (Ley N° 30947)"
         >
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-            Los datos clínicos, motivos de consulta y expedientes evaluativos son estrictamente
-            confidenciales. Los administradores del sistema y el personal no clínico tienen denegado
-            el acceso por arquitectura a cualquier información sensible tratada en este módulo.
+            Los datos clínicos, motivos de consulta y expedientes evaluativos
+            son estrictamente confidenciales. Los administradores del sistema y
+            el personal no clínico tienen denegado el acceso por arquitectura a
+            cualquier información sensible tratada en este módulo.
           </p>
         </Alert>
       </section>
 
       {/* Módulos Clínicos */}
       <section aria-labelledby="clinical-modules-heading">
-        <h2 id="clinical-modules-heading" className="text-xl font-bold text-slate-900 mb-4">
+        <h2
+          id="clinical-modules-heading"
+          className="text-xl font-bold text-slate-900 mb-4"
+        >
           Herramientas de Atención Profesional
         </h2>
 
@@ -71,8 +79,9 @@ export default function PsychologistDashboardPage() {
             }
           >
             <p>
-              Revisa los pases de atención presencial generados por los estudiantes desde la autoevaluación
-              y valida su código de identificación en ventanilla.
+              Revisa los pases de atención presencial generados por los
+              estudiantes desde la autoevaluación y valida su código de
+              identificación en ventanilla.
             </p>
           </Card>
 
@@ -86,8 +95,8 @@ export default function PsychologistDashboardPage() {
             }
           >
             <p>
-              Visualiza alertas anonimizadas de estudiantes con indicadores de afectación severa
-              o crisis que requieren contacto proactivo de orientación.
+              Visualiza alertas anonimizadas de estudiantes con indicadores de
+              afectación severa.
             </p>
           </Card>
 
@@ -101,8 +110,9 @@ export default function PsychologistDashboardPage() {
             }
           >
             <p>
-              Registra impresiones diagnósticas presenciales, acuerdos terapéuticos y citas de control
-              con cifrado de extremo a extremo en la base de datos institucional.
+              Registra impresiones diagnósticas presenciales, acuerdos
+              terapéuticos y citas de control con cifrado de extremo a extremo
+              en la base de datos institucional.
             </p>
           </Card>
         </div>

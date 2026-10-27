@@ -95,9 +95,7 @@ export default function HomePage() {
               Este sistema brinda{" "}
               <strong>orientación temprana y educativa</strong>. No realiza
               diagnósticos clínicos, no prescribe tratamientos ni reemplaza la
-              consulta con un profesional de la salud mental. Si experimentas
-              una situación de riesgo o emergencia, dispones de una ruta de
-              ayuda inmediata.
+              consulta con un profesional de la salud mental.
             </p>
           </Alert>
         </section>

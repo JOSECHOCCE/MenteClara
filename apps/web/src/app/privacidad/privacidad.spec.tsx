@@ -52,8 +52,10 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
       code: ConsentCode.GENERAL_PRIVACY,
       version: "1.0",
       title: "Tratamiento General y Ficha Psicológica",
-      description: "Autorización para el almacenamiento seguro de tu historial clínico.",
-      contentMarkdown: "Tus respuestas evaluativas son estrictamente confidenciales.",
+      description:
+        "Autorización para el almacenamiento seguro de tu historial clínico.",
+      contentMarkdown:
+        "Tus respuestas evaluativas son estrictamente confidenciales.",
       requiredFor: ["EVALUATION"],
       accepted: true,
       acceptedAt: "2024-03-12T10:00:00.000Z",
@@ -62,7 +64,8 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
       code: ConsentCode.LLM_LIMITS,
       version: "1.0",
       title: "Límites Éticos de IA y Copiloto Conversacional",
-      description: "El asistente conversacional no realiza diagnósticos clínicos.",
+      description:
+        "El asistente conversacional no realiza diagnósticos clínicos.",
       contentMarkdown: "No compartición de conversaciones privadas.",
       requiredFor: ["LLM_ORIENTATION"],
       accepted: true,
@@ -85,18 +88,25 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
     vi.mocked(consentsApi.getCurrent).mockResolvedValue(mockCurrentConsents);
   });
 
-  it("1. Renderiza el Centro de Privacidad con consentimientos vigentes y canal de emergencia 113", async () => {
+  it("1. Renderiza el Centro de Privacidad con consentimientos vigentes sin contactos de emergencia", async () => {
     render(<PrivacyManagementPage />);
 
     expect(
-      screen.getByRole("heading", { name: /Centro de Privacidad y Gestión de Cuenta/i }),
+      screen.getByRole("heading", {
+        name: /Centro de Privacidad y Gestión de Cuenta/i,
+      }),
     ).toBeInTheDocument();
 
-    expect(screen.getByText(/Línea 113 Opción 5/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Línea 113/i)).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
 
     await waitFor(() => {
-      expect(screen.getByText(/Tratamiento General y Ficha Psicológica/i)).toBeInTheDocument();
-      expect(screen.getByText(/Compartición Segura mediante Pase QR Clínico/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Tratamiento General y Ficha Psicológica/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Compartición Segura mediante Pase QR Clínico/i),
+      ).toBeInTheDocument();
     });
   });
 
@@ -104,7 +114,9 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
     render(<PrivacyManagementPage />);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Revocar QR/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Revocar QR/i }),
+      ).toBeInTheDocument();
     });
 
     const revokeQrBtn = screen.getByRole("button", { name: /Revocar QR/i });
@@ -112,10 +124,14 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
 
     // Modal de confirmación explícita
     expect(
-      screen.getByRole("heading", { name: /Confirmar Revocación de Consentimiento/i }),
+      screen.getByRole("heading", {
+        name: /Confirmar Revocación de Consentimiento/i,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Pases QR cancelados/i)).toBeInTheDocument();
-    expect(screen.getByText(/Retención médica \(DEC-P03\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Retención médica \(DEC-P03\)/i),
+    ).toBeInTheDocument();
   });
 
   it("3. Ejecuta revocación de consentimiento e informa del resultado en la UI (RF-AUTH-07/CA-01, CA-02, CA-03)", async () => {
@@ -135,12 +151,16 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
     render(<PrivacyManagementPage />);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Revocar QR/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Revocar QR/i }),
+      ).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Revocar QR/i }));
 
-    const confirmBtn = screen.getByRole("button", { name: /Confirmar Revocación/i });
+    const confirmBtn = screen.getByRole("button", {
+      name: /Confirmar Revocación/i,
+    });
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {
@@ -169,7 +189,9 @@ describe("PrivacyManagementPage Frontend (CM-IDN-013 / RF-AUTH-07, RF-AUTH-08, R
 
     render(<PrivacyManagementPage />);
 
-    const submitBtn = document.getElementById("submit-deletion-btn") as HTMLButtonElement;
+    const submitBtn = document.getElementById(
+      "submit-deletion-btn",
+    ) as HTMLButtonElement;
     const input = screen.getByLabelText(/Escribe ELIMINAR para habilitar/i);
 
     // Botón deshabilitado inicialmente

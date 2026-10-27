@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Button, Input, Alert, Card } from "@campusmente/ui";
 import { isValidEmail } from "@campusmente/contracts";
 import { authApi, ApiError } from "@/lib/api-client";
+import { AuthFrame, AuthPanel, AuthHero } from "../_components/auth-layout";
+
+const focusStyle =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#134E4A] focus-visible:ring-offset-2";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -14,16 +18,21 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMessage(null);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      setErrorMessage("Por favor, ingresa tu correo electrónico institucional.");
+      setErrorMessage(
+        "Por favor, ingresa tu correo electrónico institucional.",
+      );
       return;
     }
 
     if (!isValidEmail(trimmedEmail)) {
-      setErrorMessage("Por favor, ingresa un correo electrónico válido (ej. usuario@unsch.edu.pe).");
+      setErrorMessage(
+        "Por favor, ingresa un correo electrónico válido (ej. usuario@unsch.edu.pe).",
+      );
       return;
     }
 
@@ -31,7 +40,7 @@ export default function ForgotPasswordPage() {
 
     try {
       await authApi.forgotPassword({ email: trimmedEmail });
-      // Respuesta siempre exitosa / genérica para mitigar enumeración (RF-AUTH-04/CA-01, HU-AUTH-03/CA-01)
+      // Respuesta genérica para mitigar enumeración (RF-AUTH-04/CA-01, HU-AUTH-03/CA-01).
       setIsSuccess(true);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -39,7 +48,9 @@ export default function ForgotPasswordPage() {
       } else if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Error de conexión con el servidor. Inténtalo nuevamente.");
+        setErrorMessage(
+          "Error de conexión con el servidor. Inténtalo nuevamente.",
+        );
       }
     } finally {
       setIsLoading(false);
@@ -47,132 +58,154 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-50 min-h-[calc(100vh-4rem)]">
-      <div className="w-full max-w-md flex flex-col gap-6">
-        {/* Cabecera institucional */}
-        <div className="text-center flex flex-col items-center gap-2">
-          <Link
-            href="/"
-            className="flex items-center gap-2 group mb-1 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded-lg p-1"
-            aria-label="Ir a la página principal de CampusMente"
-          >
-            <div className="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center text-white font-bold text-lg shadow-sm group-hover:bg-teal-700 transition-colors">
-              CM
-            </div>
-            <span className="text-xl font-bold tracking-tight text-slate-900 group-hover:text-teal-700 transition-colors">
-              CampusMente
-            </span>
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight" id="forgot-heading">
-            Recuperar Contraseña
-          </h1>
-          <p className="text-sm text-slate-600 max-w-sm">
-            Ingresa tu correo institucional UNSCH para recibir un enlace seguro de restablecimiento.
-          </p>
-        </div>
-
-        {/* Alerta de error */}
-        {errorMessage && (
-          <div role="alert" aria-live="assertive">
-            <Alert variant="warning" title="Atención">
-              <p>{errorMessage}</p>
-            </Alert>
-          </div>
-        )}
-
-        {/* Tarjeta con formulario o confirmación de éxito */}
-        <Card>
-          {isSuccess ? (
-            <div
-              className="flex flex-col gap-4 text-center py-2"
-              role="status"
-              aria-live="polite"
-              id="success-recovery-container"
-            >
-              <div className="w-12 h-12 mx-auto rounded-full bg-teal-100 text-teal-700 flex items-center justify-center text-2xl font-bold shadow-sm">
-                ✓
+    <AuthFrame>
+      <AuthPanel label="Recuperación de acceso CampusMente">
+        <div className="flex flex-1 flex-col justify-center">
+          <div className="my-auto w-full py-6">
+            <header className="mb-7 flex items-center gap-3.5">
+              <Image
+                src="/unsch-escudo.png"
+                alt="Escudo de la Universidad Nacional de San Cristóbal de Huamanga"
+                width={58}
+                height={78}
+                priority
+                className="h-12 w-auto shrink-0 object-contain"
+              />
+              <div>
+                <p className="text-[14px] font-semibold tracking-tight">
+                  CampusMente · UNSCH
+                </p>
+                <p className="text-[12px] leading-relaxed text-[#586664]">
+                  Dirección de Bienestar Universitario
+                </p>
               </div>
-              <h2 className="text-lg font-bold text-slate-900">Solicitud enviada correctamente</h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Si la cuenta existe y está activa, recibirás un correo electrónico con instrucciones
-                en los próximos minutos. Por seguridad, el enlace caducará en 15 minutos.
-              </p>
-              <div className="p-3 bg-slate-100 rounded-lg text-xs text-slate-600 text-left">
-                <strong>¿No lo encuentras?</strong> Revisa tu carpeta de correo no deseado (spam) o
-                vuelve a solicitar el enlace si han transcurrido más de 15 minutos.
+            </header>
+
+            {errorMessage && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[13px] text-rose-800"
+              >
+                {errorMessage}
               </div>
-              <div className="pt-2 flex flex-col gap-2">
-                <Button
-                  variant="outline"
+            )}
+
+            {isSuccess ? (
+              <div
+                role="status"
+                aria-live="polite"
+                id="success-recovery-container"
+              >
+                <h1 className="text-[26px] font-bold leading-tight tracking-tight">
+                  Revisa tu correo
+                </h1>
+                <p className="mt-3 text-[13.5px] leading-relaxed text-[#586664]">
+                  Si existe una cuenta activa asociada a ese correo, recibirás
+                  instrucciones para restablecer tu contraseña.
+                </p>
+                <button
+                  type="button"
                   onClick={() => {
                     setIsSuccess(false);
                     setEmail("");
                   }}
-                  className="w-full"
+                  className={`mt-6 h-11 w-full rounded-lg border border-[#DCE4DF] bg-white text-[14px] font-medium text-[#134E4A] hover:bg-neutral-50 ${focusStyle}`}
                 >
-                  Solicitar para otro correo
-                </Button>
-                <Link
-                  href="/login"
-                  className="text-sm text-teal-700 hover:text-teal-800 font-semibold hover:underline mt-1 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded p-1"
-                >
-                  Volver al inicio de sesión
-                </Link>
+                  Solicitar otro enlace
+                </button>
               </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleSubmit}
-              className="flex flex-col gap-4"
-              aria-labelledby="forgot-heading"
-              noValidate
-            >
-              <Input
-                id="email"
-                label="Correo Electrónico Institucional"
-                type="email"
-                autoComplete="email"
-                required
-                placeholder="tu.usuario@unsch.edu.pe"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-                aria-describedby="email-hint"
-              />
-              <p id="email-hint" className="text-xs text-slate-500 -mt-2">
-                Ingresa el correo con el que registraste tu cuenta universitaria.
-              </p>
-
-              <Button
-                type="submit"
-                variant="primary"
-                className="w-full mt-2"
-                isLoading={isLoading}
-                id="submit-forgot-button"
+            ) : (
+              <>
+                <h1
+                  id="forgot-heading"
+                  className="text-[26px] font-bold leading-tight tracking-tight"
+                >
+                  Recuperar contraseña
+                </h1>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-[#586664]">
+                  Ingresa el correo con el que creaste tu cuenta y te
+                  indicaremos cómo recuperar el acceso.
+                </p>
+                <form
+                  onSubmit={handleSubmit}
+                  className="mt-6"
+                  aria-labelledby="forgot-heading"
+                  noValidate
+                >
+                  <label
+                    htmlFor="email"
+                    className="mb-1.5 block text-[13px] font-medium"
+                  >
+                    Correo electrónico
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    placeholder="tu.correo@ejemplo.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={isLoading}
+                    aria-describedby="email-hint"
+                    className="h-11 w-full rounded-lg border border-[#DCE4DF] bg-white px-3.5 text-[14px] placeholder:text-[#586664]/60 hover:border-[#B7C4BE] focus:border-[#134E4A] focus:outline-none focus:ring-2 focus:ring-[#134E4A] disabled:opacity-60"
+                  />
+                  <p
+                    id="email-hint"
+                    className="mt-2 text-[11px] text-[#586664]"
+                  >
+                    Usa el mismo correo que registraste en CampusMente.
+                  </p>
+                  <button
+                    type="submit"
+                    id="submit-forgot-button"
+                    disabled={isLoading}
+                    aria-busy={isLoading}
+                    className={`mt-6 min-h-11 w-full rounded-lg bg-[#134E4A] px-3 py-2 text-[14px] font-medium text-white shadow-sm hover:bg-[#0D3D3A] disabled:cursor-wait disabled:opacity-60 ${focusStyle}`}
+                  >
+                    {isLoading ? "Enviando…" : "Enviar enlace de recuperación"}
+                  </button>
+                </form>
+              </>
+            )}
+            <div className="mt-5 text-center">
+              <Link
+                href="/login"
+                className={`rounded text-[13px] font-medium text-[#134E4A] hover:underline ${focusStyle}`}
               >
-                Enviar Enlace de Recuperación
-              </Button>
-
-              <div className="text-center pt-2 border-t border-slate-100">
-                <Link
-                  href="/login"
-                  className="text-sm text-teal-700 hover:text-teal-800 font-medium hover:underline focus:outline-none focus:ring-2 focus:ring-teal-500 rounded p-1"
-                >
-                  ← Volver al inicio de sesión
-                </Link>
-              </div>
-            </form>
-          )}
-        </Card>
-
-        {/* Salvaguarda Ética de Crisis */}
-        <div className="text-center text-xs text-slate-500">
-          CampusMente garantiza la confidencialidad de tus datos de acuerdo a la Ley N° 29733.
-          <br />
-          Si te encuentras en una emergencia emocional, llama gratis a la{" "}
-          <span className="font-semibold text-rose-700">Línea 113 opción 5</span> (Minsa).
+                Volver al inicio de sesión
+              </Link>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+
+        <footer className="w-full shrink-0 border-t border-[#DCE4DF] pt-5 text-[11px] leading-relaxed text-[#586664]">
+          CampusMente garantiza la confidencialidad de tus datos de acuerdo a la
+          Ley N° 29733.
+        </footer>
+      </AuthPanel>
+
+      <AuthHero label="Acompañamiento universitario" background="bg-[#134E4A]">
+        <Image
+          src="/register-campus.jpg"
+          alt="Estudiantes universitarios conversando en el sendero ajardinado del campus al atardecer"
+          fill
+          sizes="68vw"
+          priority
+          className="object-cover object-center"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D2E2B]/85 via-[#0D2E2B]/35 to-transparent" />
+        <div className="absolute bottom-0 left-0 right-0 z-10 max-w-2xl p-10 text-white xl:p-14">
+          <h2 className="text-3xl font-bold leading-tight tracking-tight drop-shadow-sm lg:text-[40px]">
+            Retoma tu camino, a tu ritmo.
+          </h2>
+          <p className="mt-3 text-sm font-normal tracking-wide text-white/90 drop-shadow-sm lg:text-base">
+            Estamos aquí para acompañarte en tu etapa universitaria.
+          </p>
+        </div>
+      </AuthHero>
+    </AuthFrame>
   );
 }

@@ -1,102 +1,203 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import React from "react";
 import ForgotPasswordPage from "./page";
 import { authApi, ApiError } from "@/lib/api-client";
 
-// Mock de authApi
 vi.mock("@/lib/api-client", async () => {
-  const actual = await vi.importActual<any>("@/lib/api-client");
+  const actual =
+    await vi.importActual<typeof import("@/lib/api-client")>(
+      "@/lib/api-client",
+    );
   return {
     ...actual,
-    authApi: {
-      ...actual.authApi,
-      forgotPassword: vi.fn(),
-    },
+    authApi: { ...actual.authApi, forgotPassword: vi.fn() },
   };
 });
 
+const genericMessage =
+  "Si existe una cuenta activa asociada a ese correo, recibirás instrucciones para restablecer tu contraseña.";
+
+const submitEmail = (email: string) => {
+  fireEvent.change(screen.getByLabelText(/^correo electrónico$/i), {
+    target: { value: email },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: /enviar enlace de recuperación/i }),
+  );
+};
+
 describe("ForgotPasswordPage (CM-IDN-008 / RF-AUTH-04/CA-01, HU-AUTH-03/CA-01)", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
-  it("renderiza título, input de correo institucional, botón de envío y enlace de retorno", () => {
+  it("renderiza el grupo centrado, formulario, assets aprobados y pie independiente", () => {
     render(<ForgotPasswordPage />);
 
-    expect(screen.getByRole("heading", { name: /recuperar contraseña/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/correo electrónico institucional/i)).toBeInTheDocument();
+    const heading = screen.getByRole("heading", {
+      name: "Recuperar contraseña",
+    });
+    const group = heading.parentElement!;
+    const panel = screen.getByRole("region", {
+      name: /recuperación de acceso/i,
+    });
+    expect(group.parentElement).toHaveClass("flex-1", "justify-center");
+    expect(group).toHaveClass("my-auto");
+    expect(panel).toHaveClass(
+      "overflow-y-auto",
+      "lg:w-[32%]",
+      "lg:max-w-[480px]",
+      "px-10",
+      "py-8",
+    );
+    expect(group).toHaveClass("w-full", "py-6");
+    expect(group).not.toHaveClass("max-w-[370px]");
+    expect(screen.getByRole("main")).toHaveClass("h-dvh", "w-full");
     expect(
-      screen.getByRole("button", { name: /enviar enlace de recuperación/i }),
+      screen.getByRole("region", { name: "Acompañamiento universitario" }),
+    ).toHaveClass("flex-1", "min-w-0");
+    expect(
+      within(group).getByRole("img", { name: /escudo de la universidad/i }),
+    ).toHaveAttribute("src", expect.stringContaining("unsch-escudo.png"));
+    expect(group).toContainElement(
+      screen.getByLabelText(/^correo electrónico$/i),
+    );
+    expect(
+      screen.getByRole("button", { name: "Enviar enlace de recuperación" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /volver al inicio de sesión/i })).toBeInTheDocument();
-    expect(screen.getByText(/línea 113 opción 5/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Ingresa el correo con el que creaste tu cuenta y te indicaremos cómo recuperar el acceso.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Usa el mismo correo que registraste en CampusMente."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Volver al inicio de sesión" }),
+    ).toHaveAttribute("href", "/login");
+    const footer = screen.getByText(
+      /CampusMente garantiza la confidencialidad/i,
+    );
+    expect(panel).toContainElement(footer);
+    expect(group).not.toContainElement(footer);
+    expect(footer).toHaveClass("w-full", "shrink-0");
+    expect(footer).not.toHaveClass("max-w-[370px]");
+    expect(
+      screen.queryByText(/línea 113|emergencia emocional/i),
+    ).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
+    expect(footer).toHaveTextContent("Ley N° 29733");
+    expect(
+      screen.getByRole("img", { name: /estudiantes universitarios/i }),
+    ).toHaveAttribute("src", expect.stringContaining("register-campus.jpg"));
+    expect(
+      screen.getByRole("heading", { name: "Retoma tu camino, a tu ritmo." }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Estamos aquí para acompañarte en tu etapa universitaria.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /google/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("valida correo vacío en el cliente sin disparar petición", async () => {
     render(<ForgotPasswordPage />);
-
-    const submitBtn = screen.getByRole("button", { name: /enviar enlace de recuperación/i });
-    fireEvent.click(submitBtn);
-
+    fireEvent.click(
+      screen.getByRole("button", { name: /enviar enlace de recuperación/i }),
+    );
     expect(
-      await screen.findByText(/por favor, ingresa tu correo electrónico institucional/i),
+      await screen.findByText(
+        /por favor, ingresa tu correo electrónico institucional/i,
+      ),
     ).toBeInTheDocument();
     expect(authApi.forgotPassword).not.toHaveBeenCalled();
   });
 
   it("valida formato sintáctico de correo inválido", async () => {
     render(<ForgotPasswordPage />);
-
-    const emailInput = screen.getByLabelText(/correo electrónico institucional/i);
-    fireEvent.change(emailInput, { target: { value: "correo-invalido" } });
-
-    const submitBtn = screen.getByRole("button", { name: /enviar enlace de recuperación/i });
-    fireEvent.click(submitBtn);
-
+    submitEmail("correo-invalido");
     expect(
-      await screen.findByText(/por favor, ingresa un correo electrónico válido/i),
+      await screen.findByText(
+        /por favor, ingresa un correo electrónico válido/i,
+      ),
     ).toBeInTheDocument();
     expect(authApi.forgotPassword).not.toHaveBeenCalled();
   });
 
-  it("envío exitoso muestra notificación uniforme anti-enumeración de cuentas (RF-AUTH-04/CA-01, HU-AUTH-03/CA-01)", async () => {
-    vi.mocked(authApi.forgotPassword).mockResolvedValueOnce({
-      success: true,
-      message:
-        "Si la cuenta existe y está activa, recibirás un correo electrónico con instrucciones.",
-    });
-
-    render(<ForgotPasswordPage />);
-
-    const emailInput = screen.getByLabelText(/correo electrónico institucional/i);
-    fireEvent.change(emailInput, { target: { value: "estudiante@unsch.edu.pe" } });
-
-    const submitBtn = screen.getByRole("button", { name: /enviar enlace de recuperación/i });
-    fireEvent.click(submitBtn);
-
-    expect(
-      await screen.findByRole("heading", { name: /solicitud enviada correctamente/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/si la cuenta existe y está activa, recibirás un correo/i),
-    ).toBeInTheDocument();
-    expect(authApi.forgotPassword).toHaveBeenCalledWith({ email: "estudiante@unsch.edu.pe" });
-  });
+  it.each(["estudiante@unsch.edu.pe", "estudiante@example.com"])(
+    "envío exitoso de %s muestra notificación uniforme anti-enumeración y permite volver al formulario",
+    async (email) => {
+      vi.mocked(authApi.forgotPassword).mockResolvedValueOnce({
+        success: true,
+        message: "Respuesta del servidor",
+      });
+      render(<ForgotPasswordPage />);
+      submitEmail(`  ${email}  `);
+      const heading = await screen.findByRole("heading", {
+        name: "Revisa tu correo",
+      });
+      expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByText(genericMessage)).toBeInTheDocument();
+      expect(authApi.forgotPassword).toHaveBeenCalledWith({ email });
+      expect(heading.closest(".my-auto")?.parentElement).toHaveClass(
+        "justify-center",
+      );
+      expect(
+        screen.queryByText("Respuesta del servidor"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: /volver al inicio/i }),
+      ).toHaveAttribute("href", "/login");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Solicitar otro enlace" }),
+      );
+      expect(
+        screen.getByRole("heading", { name: "Recuperar contraseña" }),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/^correo electrónico$/i)).toHaveValue("");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    },
+  );
 
   it("muestra alerta ante fallo del servidor o red", async () => {
     vi.mocked(authApi.forgotPassword).mockRejectedValueOnce(
       new ApiError("Servicio temporalmente no disponible", 503),
     );
-
     render(<ForgotPasswordPage />);
+    submitEmail("estudiante@unsch.edu.pe");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Servicio temporalmente no disponible",
+    );
+    expect(screen.getByRole("alert")).toHaveAttribute("aria-live", "assertive");
+    expect(
+      screen.getByRole("button", { name: /enviar enlace/i }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
 
-    const emailInput = screen.getByLabelText(/correo electrónico institucional/i);
-    fireEvent.change(emailInput, { target: { value: "estudiante@unsch.edu.pe" } });
-
-    const submitBtn = screen.getByRole("button", { name: /enviar enlace de recuperación/i });
-    fireEvent.click(submitBtn);
-
-    expect(await screen.findByText(/servicio temporalmente no disponible/i)).toBeInTheDocument();
+  it("bloquea envíos duplicados y no confirma antes de resolver la petición", async () => {
+    let resolve!: (value: { success: boolean; message: string }) => void;
+    vi.mocked(authApi.forgotPassword).mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    render(<ForgotPasswordPage />);
+    submitEmail("estudiante@example.com");
+    const button = screen.getByRole("button", { name: "Enviando…" });
+    expect(button).toBeDisabled();
+    expect(screen.getByLabelText(/^correo electrónico$/i)).toBeDisabled();
+    fireEvent.submit(button.closest("form")!);
+    expect(authApi.forgotPassword).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    await act(async () =>
+      resolve({ success: true, message: "Respuesta genérica" }),
+    );
+    expect(screen.getByText(genericMessage)).toBeInTheDocument();
   });
 });

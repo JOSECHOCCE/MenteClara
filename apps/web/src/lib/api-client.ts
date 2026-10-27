@@ -1,5 +1,6 @@
 import type {
   AuthenticatedUser,
+  GoogleAuthCapability,
   LoginRequestDto,
   RegisterRequestDto,
   ForgotPasswordRequestDto,
@@ -16,6 +17,12 @@ import type {
   DeletionRequestDto,
   DeletionRequestResponseDto,
 } from "@campusmente/contracts";
+
+export interface GoogleLinkStatus {
+  available: boolean;
+  needsLogin: boolean;
+  ready: boolean;
+}
 
 export interface ApiErrorResponse {
   message: string;
@@ -69,7 +76,10 @@ export async function apiRequest<T>(
       // cuerpo no es JSON
     }
 
-    const innerError = rawError?.error && typeof rawError.error === "object" ? rawError.error : null;
+    const innerError =
+      rawError?.error && typeof rawError.error === "object"
+        ? rawError.error
+        : null;
     const code = innerError?.code || rawError?.code;
     const message =
       innerError?.message ||
@@ -84,7 +94,10 @@ export async function apiRequest<T>(
   }
 
   // Si la respuesta no tiene contenido (p. ej. 204 o logout vacío)
-  if (response.status === 204 || response.headers.get("content-length") === "0") {
+  if (
+    response.status === 204 ||
+    response.headers.get("content-length") === "0"
+  ) {
     return {} as T;
   }
 
@@ -92,6 +105,62 @@ export async function apiRequest<T>(
 }
 
 export const authApi = {
+  googleCapability(signal?: AbortSignal): Promise<GoogleAuthCapability> {
+    return apiRequest("/auth/google/capability", { signal, cache: "no-store" });
+  },
+
+  async googleLinkStatus(signal?: AbortSignal): Promise<GoogleLinkStatus> {
+    const status = await apiRequest<GoogleLinkStatus>(
+      "/auth/google/link/status",
+      { signal, cache: "no-store" },
+    );
+    if (
+      !status ||
+      typeof status.available !== "boolean" ||
+      typeof status.needsLogin !== "boolean" ||
+      typeof status.ready !== "boolean" ||
+      (status.available
+        ? status.needsLogin === status.ready
+        : status.needsLogin || status.ready)
+    ) {
+      throw new Error("Estado de vinculación no disponible.");
+    }
+    return status;
+  },
+
+  startGoogle(): void {
+    window.location.assign("/api/auth/google/start");
+  },
+
+  async confirmGoogleLink(
+    password: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const bootstrap = await apiRequest<{ success: boolean; csrfToken: string }>(
+      "/security/csrf",
+      { signal, cache: "no-store" },
+    );
+    if (
+      bootstrap.success !== true ||
+      typeof bootstrap.csrfToken !== "string" ||
+      bootstrap.csrfToken.length < 32
+    ) {
+      throw new Error("No se pudo confirmar la vinculación.");
+    }
+    signal?.throwIfAborted();
+    const result = await apiRequest<{ success: boolean }>(
+      "/auth/google/link/confirm",
+      {
+        method: "POST",
+        signal,
+        headers: { "x-csrf-token": bootstrap.csrfToken },
+        body: JSON.stringify({ password }),
+      },
+    );
+    if (result.success !== true)
+      throw new Error("No se pudo confirmar la vinculación.");
+  },
+
   /**
    * Inicia sesión emitiendo la cookie HttpOnly institucional cm_session.
    */
@@ -199,10 +268,13 @@ export const authApi = {
   async requestDeletion(
     dto: DeletionRequestDto,
   ): Promise<DeletionRequestResponseDto> {
-    return apiRequest<DeletionRequestResponseDto>("/auth/me/deletion-requests", {
-      method: "POST",
-      body: JSON.stringify(dto),
-    });
+    return apiRequest<DeletionRequestResponseDto>(
+      "/auth/me/deletion-requests",
+      {
+        method: "POST",
+        body: JSON.stringify(dto),
+      },
+    );
   },
 };
 
@@ -212,9 +284,12 @@ export const consentsApi = {
    * GET /consents/current (RF-AUTH-06, RNF-PRI-02/CA-03)
    */
   async getCurrent(): Promise<UserConsentItemDto[]> {
-    const res = await apiRequest<{ data: UserConsentItemDto[] }>("/consents/current", {
-      method: "GET",
-    });
+    const res = await apiRequest<{ data: UserConsentItemDto[] }>(
+      "/consents/current",
+      {
+        method: "GET",
+      },
+    );
     return res.data;
   },
 
@@ -223,9 +298,12 @@ export const consentsApi = {
    * GET /consents/me
    */
   async getMe(): Promise<UserConsentSummaryDto> {
-    const res = await apiRequest<{ data: UserConsentSummaryDto }>("/consents/me", {
-      method: "GET",
-    });
+    const res = await apiRequest<{ data: UserConsentSummaryDto }>(
+      "/consents/me",
+      {
+        method: "GET",
+      },
+    );
     return res.data;
   },
 
@@ -233,11 +311,16 @@ export const consentsApi = {
    * Registra la aceptación explícita de una versión específica de consentimiento.
    * POST /consents/accept (RF-AUTH-06/CA-02, HU-AUTH-04/CA-02)
    */
-  async accept(dto: AcceptConsentRequestDto): Promise<AcceptConsentResponseDto> {
-    const res = await apiRequest<{ data: AcceptConsentResponseDto }>("/consents/accept", {
-      method: "POST",
-      body: JSON.stringify(dto),
-    });
+  async accept(
+    dto: AcceptConsentRequestDto,
+  ): Promise<AcceptConsentResponseDto> {
+    const res = await apiRequest<{ data: AcceptConsentResponseDto }>(
+      "/consents/accept",
+      {
+        method: "POST",
+        body: JSON.stringify(dto),
+      },
+    );
     return res.data;
   },
 
@@ -245,13 +328,16 @@ export const consentsApi = {
    * Revoca un consentimiento informado explícito y activa cascadas de acceso.
    * POST /consents/revoke (RF-AUTH-07, HU-AUTH-05)
    */
-  async revoke(dto: RevokeConsentRequestDto): Promise<RevokeConsentResponseDto> {
-    const res = await apiRequest<{ data: RevokeConsentResponseDto }>("/consents/revoke", {
-      method: "POST",
-      body: JSON.stringify(dto),
-    });
+  async revoke(
+    dto: RevokeConsentRequestDto,
+  ): Promise<RevokeConsentResponseDto> {
+    const res = await apiRequest<{ data: RevokeConsentResponseDto }>(
+      "/consents/revoke",
+      {
+        method: "POST",
+        body: JSON.stringify(dto),
+      },
+    );
     return res.data;
   },
 };
-
-

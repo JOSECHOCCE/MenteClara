@@ -61,23 +61,32 @@ export default function PrivacyManagementPage() {
   const modalTitleId = useId();
   const modalDescId = useId();
 
-  const [consents, setConsents] = useState<UserConsentItemDto[]>(DEFAULT_CONSENTS);
+  const [consents, setConsents] =
+    useState<UserConsentItemDto[]>(DEFAULT_CONSENTS);
   const [, setIsLoading] = useState<boolean>(true);
 
   // Estados para modal de revocación (RF-AUTH-07, RNF-USE-04)
-  const [revokingConsent, setRevokingConsent] = useState<UserConsentItemDto | null>(null);
+  const [revokingConsent, setRevokingConsent] =
+    useState<UserConsentItemDto | null>(null);
   const [isRevoking, setIsRevoking] = useState<boolean>(false);
-  const [, setRevocationResult] = useState<RevokeConsentResponseDto | null>(null);
+  const [, setRevocationResult] = useState<RevokeConsentResponseDto | null>(
+    null,
+  );
 
   // Estados para desactivación de cuenta (RF-AUTH-08/CA-01, CA-02)
-  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState<boolean>(false);
+  const [showDeactivateConfirm, setShowDeactivateConfirm] =
+    useState<boolean>(false);
   const [isDeactivating, setIsDeactivating] = useState<boolean>(false);
-  const [, setDeactivationResult] = useState<DeactivateAccountResponseDto | null>(null);
+  const [, setDeactivationResult] =
+    useState<DeactivateAccountResponseDto | null>(null);
 
   // Estados para solicitud de purga / eliminación (RF-AUTH-08/CA-03, RNF-PRI-05/CA-02)
-  const [deleteConfirmationInput, setDeleteConfirmationInput] = useState<string>("");
-  const [isRequestingDeletion, setIsRequestingDeletion] = useState<boolean>(false);
-  const [deletionResult, setDeletionResult] = useState<DeletionRequestResponseDto | null>(null);
+  const [deleteConfirmationInput, setDeleteConfirmationInput] =
+    useState<string>("");
+  const [isRequestingDeletion, setIsRequestingDeletion] =
+    useState<boolean>(false);
+  const [deletionResult, setDeletionResult] =
+    useState<DeletionRequestResponseDto | null>(null);
 
   // Notificación general de feedback
   const [feedback, setFeedback] = useState<{
@@ -129,7 +138,8 @@ export default function PrivacyManagementPage() {
     try {
       const result = await consentsApi.revoke({
         consentCode: revokingConsent.code,
-        reason: "Revocación voluntaria desde el Portal de Privacidad del Estudiante",
+        reason:
+          "Revocación voluntaria desde el Portal de Privacidad del Estudiante",
       });
 
       setRevocationResult(result);
@@ -150,7 +160,8 @@ export default function PrivacyManagementPage() {
 
       setRevokingConsent(null);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al procesar la revocación.";
+      const msg =
+        err instanceof Error ? err.message : "Error al procesar la revocación.";
       setFeedback({
         type: "error",
         message: msg,
@@ -185,7 +196,10 @@ export default function PrivacyManagementPage() {
         router.push("/login?deactivated=true");
       }, 2500);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al solicitar la desactivación.";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Error al solicitar la desactivación.";
       setFeedback({
         type: "error",
         message: msg,
@@ -216,7 +230,10 @@ export default function PrivacyManagementPage() {
         message: `Solicitud de purga registrada con identificador: ${result.requestId}. Se ha programado la revisión conforme a la Ley N° 29733 y Ley N° 30947.`,
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al solicitar la purga de datos.";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Error al solicitar la purga de datos.";
       setFeedback({
         type: "error",
         message: msg,
@@ -253,15 +270,6 @@ export default function PrivacyManagementPage() {
           >
             ← Volver al Dashboard
           </Link>
-          <div className="h-5 w-[1px] bg-slate-300 hidden md:block"></div>
-          <a
-            href="tel:113"
-            className="inline-flex items-center gap-2 bg-[#FFDAD6] text-[#93000A] px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-[#BA1A1A] hover:text-white transition-all active:scale-95"
-            aria-label="Llamar a Línea de crisis 113 opción 5"
-          >
-            <span className="text-red-700">📞</span>
-            <span>Línea 113 Opción 5 (Gratis 24/7)</span>
-          </a>
         </div>
       </header>
 
@@ -281,7 +289,13 @@ export default function PrivacyManagementPage() {
             }`}
           >
             <div className="flex items-center gap-2 text-sm font-medium">
-              <span>{feedback.type === "success" ? "✅" : feedback.type === "error" ? "⚠️" : "ℹ️"}</span>
+              <span>
+                {feedback.type === "success"
+                  ? "✅"
+                  : feedback.type === "error"
+                    ? "⚠️"
+                    : "ℹ️"}
+              </span>
               <p>{feedback.message}</p>
             </div>
             <button
@@ -306,10 +320,12 @@ export default function PrivacyManagementPage() {
                 Centro de Privacidad y Gestión de Cuenta
               </h1>
               <p className="text-sm sm:text-base text-[#3E4948] leading-relaxed">
-                Tu bienestar integral en la UNSCH está respaldado por rigurosos estándares de
-                confidencialidad médica y protección de datos personales. Aquí puedes administrar tus
-                consentimientos informados, revisar los límites éticos de las herramientas de apoyo y
-                ejercer tus derechos de control sobre tu información institucional.
+                Tu bienestar integral en la UNSCH está respaldado por rigurosos
+                estándares de confidencialidad médica y protección de datos
+                personales. Aquí puedes administrar tus consentimientos
+                informados, revisar los límites éticos de las herramientas de
+                apoyo y ejercer tus derechos de control sobre tu información
+                institucional.
               </p>
             </div>
 
@@ -342,12 +358,15 @@ export default function PrivacyManagementPage() {
         <section className="space-y-6" aria-labelledby="consents-heading">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
             <div>
-              <h2 id="consents-heading" className="text-xl font-bold text-[#191C1D]">
+              <h2
+                id="consents-heading"
+                className="text-xl font-bold text-[#191C1D]"
+              >
                 Panel de Consentimientos Informados
               </h2>
               <p className="text-xs sm:text-sm text-[#3E4948]">
-                Autorizaciones activas para el procesamiento seguro de datos y herramientas de apoyo
-                en CampusMente.
+                Autorizaciones activas para el procesamiento seguro de datos y
+                herramientas de apoyo en CampusMente.
               </p>
             </div>
             <span className="text-xs sm:text-sm text-[#0D6E6E] font-bold">
@@ -358,7 +377,8 @@ export default function PrivacyManagementPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {consents.map((item) => {
               const isAccepted = item.accepted;
-              const isGeneralPrivacy = item.code === ConsentCode.GENERAL_PRIVACY;
+              const isGeneralPrivacy =
+                item.code === ConsentCode.GENERAL_PRIVACY;
 
               return (
                 <div
@@ -381,7 +401,9 @@ export default function PrivacyManagementPage() {
                       )}
                     </div>
 
-                    <h3 className="text-base font-bold text-[#191C1D]">{item.title}</h3>
+                    <h3 className="text-base font-bold text-[#191C1D]">
+                      {item.title}
+                    </h3>
                     <p className="text-xs sm:text-sm text-[#3E4948] leading-relaxed">
                       {item.description}
                     </p>
@@ -402,7 +424,9 @@ export default function PrivacyManagementPage() {
                         className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:border-red-500 hover:text-red-600 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-red-400"
                         id={`revoke-btn-${item.code}`}
                       >
-                        {item.code === ConsentCode.QR_SHARING ? "Revocar QR" : "Revocar IA"}
+                        {item.code === ConsentCode.QR_SHARING
+                          ? "Revocar QR"
+                          : "Revocar IA"}
                       </button>
                     )}
 
@@ -435,12 +459,16 @@ export default function PrivacyManagementPage() {
           aria-labelledby="account-lifecycle-heading"
         >
           <div className="border-b border-slate-200 pb-4">
-            <h2 id="account-lifecycle-heading" className="text-xl font-bold text-[#191C1D]">
+            <h2
+              id="account-lifecycle-heading"
+              className="text-xl font-bold text-[#191C1D]"
+            >
               Ciclo de Vida y Seguridad de Cuenta
             </h2>
             <p className="text-xs sm:text-sm text-[#3E4948]">
-              Gestión avanzada del acceso a tu perfil institucional y opciones de retención o purga
-              de datos personales conforme a la ley peruana.
+              Gestión avanzada del acceso a tu perfil institucional y opciones
+              de retención o purga de datos personales conforme a la ley
+              peruana.
             </p>
           </div>
 
@@ -453,9 +481,10 @@ export default function PrivacyManagementPage() {
                   <span>Pausar o Desactivar Cuenta (RF-AUTH-08)</span>
                 </div>
                 <p className="text-xs sm:text-sm text-[#3E4948] leading-relaxed">
-                  Cerrará de inmediato todas las sesiones activas en navegadores y dispositivos,
-                  bloqueando el inicio de sesión posterior en CampusMente hasta que solicites su
-                  reactivación en la Dirección de Bienestar Universitario.
+                  Cerrará de inmediato todas las sesiones activas en navegadores
+                  y dispositivos, bloqueando el inicio de sesión posterior en
+                  CampusMente hasta que solicites su reactivación en la
+                  Dirección de Bienestar Universitario.
                 </p>
               </div>
 
@@ -472,8 +501,9 @@ export default function PrivacyManagementPage() {
                 ) : (
                   <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-3">
                     <p className="text-xs font-bold text-amber-900">
-                      ¿Estás seguro de desactivar tu cuenta ahora? Tu sesión actual se cerrará
-                      inmediatamente y no podrás ingresar hasta solicitar reactivación.
+                      ¿Estás seguro de desactivar tu cuenta ahora? Tu sesión
+                      actual se cerrará inmediatamente y no podrás ingresar
+                      hasta solicitar reactivación.
                     </p>
                     <div className="flex items-center gap-2">
                       <button
@@ -483,7 +513,9 @@ export default function PrivacyManagementPage() {
                         className="px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 text-xs font-bold transition-all disabled:opacity-50"
                         id="confirm-deactivate-btn"
                       >
-                        {isDeactivating ? "Desactivando..." : "Sí, confirmar desactivación"}
+                        {isDeactivating
+                          ? "Desactivando..."
+                          : "Sí, confirmar desactivación"}
                       </button>
                       <button
                         type="button"
@@ -508,25 +540,32 @@ export default function PrivacyManagementPage() {
                 </div>
                 <p className="text-xs sm:text-sm text-[#3E4948] leading-relaxed">
                   Eliminación de credenciales y registros no esenciales.{" "}
-                  <strong>Aviso legal de retención (DEC-P03):</strong> Las historias clínicas y notas
-                  asistenciales previas se conservan de forma obligatoria por mandato deontológico del
-                  personal de salud y la Ley N° 30947.
+                  <strong>Aviso legal de retención (DEC-P03):</strong> Las
+                  historias clínicas y notas asistenciales previas se conservan
+                  de forma obligatoria por mandato deontológico del personal de
+                  salud y la Ley N° 30947.
                 </p>
 
-                <form onSubmit={handleRequestDeletion} className="space-y-3 pt-2">
+                <form
+                  onSubmit={handleRequestDeletion}
+                  className="space-y-3 pt-2"
+                >
                   <div>
                     <label
                       htmlFor="delete-confirmation-input"
                       className="text-xs font-semibold text-slate-700 block mb-1"
                     >
-                      Escribe <span className="font-bold text-red-600">ELIMINAR</span> para
-                      habilitar la solicitud:
+                      Escribe{" "}
+                      <span className="font-bold text-red-600">ELIMINAR</span>{" "}
+                      para habilitar la solicitud:
                     </label>
                     <input
                       id="delete-confirmation-input"
                       type="text"
                       value={deleteConfirmationInput}
-                      onChange={(e) => setDeleteConfirmationInput(e.target.value)}
+                      onChange={(e) =>
+                        setDeleteConfirmationInput(e.target.value)
+                      }
                       placeholder="ELIMINAR"
                       className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 uppercase"
                       disabled={isRequestingDeletion}
@@ -537,10 +576,12 @@ export default function PrivacyManagementPage() {
                     type="submit"
                     onClick={handleRequestDeletion}
                     disabled={
-                      deleteConfirmationInput.trim() !== "ELIMINAR" || isRequestingDeletion
+                      deleteConfirmationInput.trim() !== "ELIMINAR" ||
+                      isRequestingDeletion
                     }
                     className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-                      deleteConfirmationInput.trim() === "ELIMINAR" && !isRequestingDeletion
+                      deleteConfirmationInput.trim() === "ELIMINAR" &&
+                      !isRequestingDeletion
                         ? "bg-red-600 text-white hover:bg-red-700 cursor-pointer shadow-sm"
                         : "bg-slate-200 text-slate-400 cursor-not-allowed"
                     }`}
@@ -555,7 +596,9 @@ export default function PrivacyManagementPage() {
 
               {deletionResult && (
                 <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-900">
-                  <p className="font-bold">Solicitud #{deletionResult.requestId} Registrada</p>
+                  <p className="font-bold">
+                    Solicitud #{deletionResult.requestId} Registrada
+                  </p>
                   <p className="text-[11px] mt-1 text-emerald-800">
                     {deletionResult.dataTreatmentNotice?.retainedData?.[0]}
                   </p>
@@ -572,7 +615,8 @@ export default function PrivacyManagementPage() {
               Garantías Legales y Marco Ético
             </h2>
             <p className="text-xs sm:text-sm text-[#3E4948]">
-              Fundamentos normativos peruanos que protegen tus derechos en la comunidad universitaria.
+              Fundamentos normativos peruanos que protegen tus derechos en la
+              comunidad universitaria.
             </p>
           </div>
 
@@ -585,11 +629,14 @@ export default function PrivacyManagementPage() {
                 <span className="text-xs font-bold text-[#0D6E6E] uppercase tracking-wider">
                   Ley N° 29733
                 </span>
-                <h3 className="text-base font-bold text-[#191C1D]">Protección de Datos Personales</h3>
+                <h3 className="text-base font-bold text-[#191C1D]">
+                  Protección de Datos Personales
+                </h3>
                 <p className="text-xs sm:text-sm text-[#3E4948] leading-relaxed">
-                  Garantiza que el tratamiento de tu información personal se realice bajo
-                  consentimiento previo, informado, expreso e inequívoco, con fines estrictamente
-                  institucionales y de bienestar universitario.
+                  Garantiza que el tratamiento de tu información personal se
+                  realice bajo consentimiento previo, informado, expreso e
+                  inequívoco, con fines estrictamente institucionales y de
+                  bienestar universitario.
                 </p>
               </div>
               <div className="pt-4 border-t border-slate-100">
@@ -611,13 +658,15 @@ export default function PrivacyManagementPage() {
                   Salud Mental y Secreto Profesional
                 </h3>
                 <p className="text-xs sm:text-sm text-[#3E4948] leading-relaxed">
-                  Asegura que toda asistencia psicológica recibida en el ámbito de la UNSCH mantenga
-                  absoluta reserva médica, protegiendo al estudiante de cualquier discriminación o sesgo
-                  académico.
+                  Asegura que toda asistencia psicológica recibida en el ámbito
+                  de la UNSCH mantenga absoluta reserva médica, protegiendo al
+                  estudiante de cualquier discriminación o sesgo académico.
                 </p>
               </div>
               <div className="pt-4 border-t border-slate-100">
-                <span className="text-xs text-slate-500">Ministerio de Salud del Perú (MINSA)</span>
+                <span className="text-xs text-slate-500">
+                  Ministerio de Salud del Perú (MINSA)
+                </span>
               </div>
             </div>
 
@@ -629,10 +678,13 @@ export default function PrivacyManagementPage() {
                 <span className="text-xs font-bold text-[#515F74] uppercase tracking-wider">
                   Defensoría Universitaria
                 </span>
-                <h3 className="text-base font-bold text-[#191C1D]">Canal de Atención Institucional</h3>
+                <h3 className="text-base font-bold text-[#191C1D]">
+                  Canal de Atención Institucional
+                </h3>
                 <p className="text-xs sm:text-sm text-[#3E4948] leading-relaxed">
-                  Instancia autónoma de la UNSCH encargada de tutelar los derechos de los estudiantes y
-                  velar por el respeto al debido proceso, privacidad y bienestar.
+                  Instancia autónoma de la UNSCH encargada de tutelar los
+                  derechos de los estudiantes y velar por el respeto al debido
+                  proceso, privacidad y bienestar.
                 </p>
               </div>
               <div className="pt-4 border-t border-slate-100">
@@ -664,7 +716,10 @@ export default function PrivacyManagementPage() {
                   ⚠️
                 </div>
                 <div>
-                  <h3 id={modalTitleId} className="text-lg font-bold text-slate-900">
+                  <h3
+                    id={modalTitleId}
+                    className="text-lg font-bold text-slate-900"
+                  >
                     Confirmar Revocación de Consentimiento
                   </h3>
                   <span className="text-xs font-bold text-red-600 block">
@@ -683,7 +738,10 @@ export default function PrivacyManagementPage() {
               </button>
             </div>
 
-            <div id={modalDescId} className="space-y-4 text-xs sm:text-sm text-slate-700">
+            <div
+              id={modalDescId}
+              className="space-y-4 text-xs sm:text-sm text-slate-700"
+            >
               <p className="font-semibold text-slate-900">
                 Al revocar este consentimiento informado (RF-AUTH-07):
               </p>
@@ -691,23 +749,26 @@ export default function PrivacyManagementPage() {
                 <li className="flex items-start gap-2">
                   <span className="text-red-500 font-bold">✕</span>
                   <span>
-                    <strong>1) Pases QR cancelados:</strong> Todos tus pases QR activos quedarán
-                    inmediatamente cancelados e inaccesibles en triaje.
+                    <strong>1) Pases QR cancelados:</strong> Todos tus pases QR
+                    activos quedarán inmediatamente cancelados e inaccesibles en
+                    triaje.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-red-500 font-bold">✕</span>
                   <span>
-                    <strong>2) Funciones deshabilitadas:</strong> No podrás generar nuevos pases de
-                    derivación rápida ni acceder a las herramientas asociadas.
+                    <strong>2) Funciones deshabilitadas:</strong> No podrás
+                    generar nuevos pases de derivación rápida ni acceder a las
+                    herramientas asociadas.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-teal-700 font-bold">ℹ️</span>
                   <span>
-                    <strong>3) Retención médica (DEC-P03):</strong> Las atenciones y notas clínicas
-                    pasadas registradas bajo secreto profesional médico no se modifican ni destruyen
-                    (Ley N° 30947).
+                    <strong>3) Retención médica (DEC-P03):</strong> Las
+                    atenciones y notas clínicas pasadas registradas bajo secreto
+                    profesional médico no se modifican ni destruyen (Ley N°
+                    30947).
                   </span>
                 </li>
               </ul>
@@ -730,7 +791,9 @@ export default function PrivacyManagementPage() {
                 className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-xs sm:text-sm font-bold shadow-sm transition-all disabled:opacity-50"
                 id="confirm-revoke-btn"
               >
-                {isRevoking ? "Procesando revocación..." : "Confirmar Revocación"}
+                {isRevoking
+                  ? "Procesando revocación..."
+                  : "Confirmar Revocación"}
               </button>
             </div>
           </div>
@@ -745,15 +808,14 @@ export default function PrivacyManagementPage() {
               Universidad Nacional de San Cristóbal de Huamanga
             </span>
             <p className="text-xs text-slate-500">
-              © 2024 CampusMente - Dirección de Bienestar Universitario UNSCH. Todos los derechos
-              reservados.
+              © 2024 CampusMente - Dirección de Bienestar Universitario UNSCH.
+              Todos los derechos reservados.
             </p>
           </div>
-          <nav aria-label="Enlaces de soporte y políticas" className="flex flex-wrap justify-center gap-4 text-xs font-semibold text-[#0D6E6E]">
-            <a href="tel:113" className="hover:underline">
-              Línea 113 MINSA
-            </a>
-            <span className="text-slate-300">|</span>
+          <nav
+            aria-label="Enlaces de soporte y políticas"
+            className="flex flex-wrap justify-center gap-4 text-xs font-semibold text-[#0D6E6E]"
+          >
             <Link href="/dashboard/student" className="hover:underline">
               Dashboard Estudiante
             </Link>

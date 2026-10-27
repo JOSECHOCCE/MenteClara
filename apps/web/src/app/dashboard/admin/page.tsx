@@ -26,14 +26,17 @@ export default function AdminDashboardPage() {
             Administración del Sistema: {user?.fullName || "Administrador"} 🛡️
           </h1>
           <p className="text-sm text-amber-900 max-w-2xl">
-            Gestión de infraestructura, cuentas institucionales, cuotas de rate limiting
-            y trazabilidad inmutable de eventos de auditoría.
+            Gestión de infraestructura, cuentas institucionales, cuotas de rate
+            limiting y trazabilidad inmutable de eventos de auditoría.
           </p>
         </div>
 
         <div>
           <Link href="/admin/usuarios">
-            <Button variant="primary" className="bg-amber-700 hover:bg-amber-800 shadow-sm font-semibold">
+            <Button
+              variant="primary"
+              className="bg-amber-700 hover:bg-amber-800 shadow-sm font-semibold"
+            >
               Gestionar Usuarios
             </Button>
           </Link>
@@ -48,13 +51,18 @@ export default function AdminDashboardPage() {
         >
           <div className="text-xs sm:text-sm text-slate-800 space-y-1">
             <p>
-              <strong>Por principio ético y diseño de seguridad de CampusMente:</strong> el rol de
-              Administrador no posee facultades ni acceso a respuestas de autoevaluación, diagnósticos,
-              notas clínicas ni datos sensibles de salud mental de la comunidad universitaria.
+              <strong>
+                Por principio ético y diseño de seguridad de CampusMente:
+              </strong>{" "}
+              el rol de Administrador no posee facultades ni acceso a respuestas
+              de autoevaluación, diagnósticos, notas clínicas ni datos sensibles
+              de salud mental de la comunidad universitaria.
             </p>
             <p className="text-slate-600">
-              Cualquier intento de acceso a rutas o tablas clínicas por parte de cuentas de TI es bloqueado
-              de inmediato mediante <code>ClinicalPrivacyGuard</code> y registrado como evento de seguridad inmutable.
+              Cualquier intento de acceso a rutas o tablas clínicas por parte de
+              cuentas de TI es bloqueado de inmediato mediante{" "}
+              <code>ClinicalPrivacyGuard</code> y registrado como evento de
+              seguridad inmutable.
             </p>
           </div>
         </Alert>
@@ -62,7 +70,10 @@ export default function AdminDashboardPage() {
 
       {/* Módulos de Gestión de Infraestructura */}
       <section aria-labelledby="admin-modules-heading">
-        <h2 id="admin-modules-heading" className="text-xl font-bold text-slate-900 mb-4">
+        <h2
+          id="admin-modules-heading"
+          className="text-xl font-bold text-slate-900 mb-4"
+        >
           Operaciones de Plataforma y Seguridad
         </h2>
 
@@ -77,8 +88,9 @@ export default function AdminDashboardPage() {
             }
           >
             <p>
-              Revisa los usuarios registrados, asigna roles de psicólogo o administrador,
-              y suspende cuentas ante infracciones de seguridad respetando el principio de mínimo privilegio.
+              Revisa los usuarios registrados, asigna roles de psicólogo o
+              administrador, y suspende cuentas ante infracciones de seguridad
+              respetando el principio de mínimo privilegio.
             </p>
           </Card>
 
@@ -92,8 +104,9 @@ export default function AdminDashboardPage() {
             }
           >
             <p>
-              Inspecciona eventos append-only de autenticación (logins, fallos de credenciales con hash de IP,
-              cierres de sesión) y modificaciones de configuración de sistema.
+              Inspecciona eventos append-only de autenticación (logins, fallos
+              de credenciales con hash de IP, cierres de sesión) y
+              modificaciones de configuración de sistema.
             </p>
           </Card>
 
@@ -107,8 +120,9 @@ export default function AdminDashboardPage() {
             }
           >
             <p>
-              Monitorea el consumo de cuotas de peticiones, configura ventanas de tiempo y verifica
-              el estado de conectividad con la base de datos PostgreSQL y proveedores externos.
+              Monitorea el consumo de cuotas de peticiones, configura ventanas
+              de tiempo y verifica el estado de conectividad con la base de
+              datos PostgreSQL y proveedores externos.
             </p>
           </Card>
         </div>
