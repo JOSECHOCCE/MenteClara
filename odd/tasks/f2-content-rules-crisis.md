@@ -63,9 +63,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
 - [ ] **CM-CNT-007**: Construir biblioteca y fuentes visibles
   - _Dependencias_: CM-CNT-006, CM-FND-011
   - _Superficies_: `apps/web/`
-- [ ] **CM-CNT-008**: Preparar catálogo demo y revisión de textos
+- [x] **CM-CNT-008**: Preparar catálogo demo y revisión de textos (commit pendiente)
   - _Dependencias_: CM-CNT-001, CM-IDN-009
   - _Superficies_: `scripts/seeders/`, `apps/api/`
+  - _Criterios_: Seeder modular `contentSeeder` (`SeedModuleId.F6_CONTENT`) con 7 recursos sintéticos (6 publicados y 1 borrador de aislamiento); marcador obligatorio `SYNTHETIC_SEED_TAG` (`RNF-PRI-08`); fuentes clínicas/académicas formales (MINSA, OMS, OPS, UNSCH); textos pedagógicos empáticos no patologizantes; idempotencia estricta y reset acotado (`CM-FND-012`); registro en `defaultSeedRegistry`; 7 pruebas automatizadas nuevas.
+  - _Evidencia_: [`docs/evidencias/cnt-008-demo-catalog-seeders.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-008-demo-catalog-seeders.md)
 
 ### B. Motor de Reglas Clínicas e Instrumentos
 
