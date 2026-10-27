@@ -37,7 +37,7 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/`
   - _Criterios_: Modelos relacionales `ContentResource`, `ContentVersion`, `ContentReview` en Prisma; enums y esquemas Zod en contratos (`ContentCategory`, `ContentResourceType`, `ContentVersionStatus`, `ContentReviewDecision`); fuente obligatoria (`RF-CONT-06/CA-01`); visibilidad de borradores (`RF-CONT-03/CA-01`); inmutabilidad de versión publicada; 20 pruebas nuevas (11 en contracts, 9 en API).
   - _Evidencia_: [`docs/evidencias/cnt-001-content-model-metadata.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-001-content-model-metadata.md)
-- [x] **CM-CNT-002**: Crear y editar borradores de recursos
+- [x] **CM-CNT-002**: Crear y editar borradores de recursos (commit `13a3913`)
   - _Dependencias_: CM-CNT-001, CM-SEC-003
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
   - _Criterios_: Endpoints de autoría de borradores por roles autorizados (`PSYCHOLOGIST`, `CLINICAL_REVIEWER`, `ADMIN`); generación de slug; guardado en estado `DRAFT` no visible para estudiantes (`RF-CONT-03/CA-01`); inmutabilidad in situ de versiones publicadas (`RNF-MOD-05`); fuente obligatoria (`RF-CONT-06/CA-01`); 19 pruebas nuevas (9 unitarias, 10 de integración API).
