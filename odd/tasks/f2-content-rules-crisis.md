@@ -32,7 +32,7 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
 
 ### A. Contenido Psicoeducativo Versionado
 
-- [x] **CM-CNT-001**: Modelar contenido versionado y metadatos
+- [x] **CM-CNT-001**: Modelar contenido versionado y metadatos (commit `2dac22f`)
   - _Dependencias_: CM-FND-005, CM-IDN-005
   - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/`
   - _Criterios_: Modelos relacionales `ContentResource`, `ContentVersion`, `ContentReview` en Prisma; enums y esquemas Zod en contratos (`ContentCategory`, `ContentResourceType`, `ContentVersionStatus`, `ContentReviewDecision`); fuente obligatoria (`RF-CONT-06/CA-01`); visibilidad de borradores (`RF-CONT-03/CA-01`); inmutabilidad de versión publicada; 20 pruebas nuevas (11 en contracts, 9 en API).
