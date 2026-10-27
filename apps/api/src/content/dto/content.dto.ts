@@ -1,0 +1,103 @@
+import { z } from "zod";
+import {
+  ContentCategory,
+  ContentResourceType,
+  ContentReviewDecision,
+} from "@campusmente/contracts";
+
+/**
+ * Validación estricta de slug URL (minúsculas, números y guiones).
+ */
+export const contentSlugSchema = z
+  .string({ required_error: "El slug es obligatorio" })
+  .trim()
+  .min(3, "El slug debe tener al menos 3 caracteres")
+  .max(200, "El slug no puede exceder los 200 caracteres")
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    "El slug debe contener únicamente letras minúsculas, números y guiones sencillos",
+  );
+
+/**
+ * DTO para la creación de un nuevo recurso psicoeducativo lógico (agrupador de versiones).
+ */
+export const createContentResourceDtoSchema = z.object({
+  slug: contentSlugSchema,
+  category: z.nativeEnum(ContentCategory, {
+    errorMap: () => ({ message: "Categoría de contenido inválida" }),
+  }),
+  resourceType: z.nativeEnum(ContentResourceType, {
+    errorMap: () => ({ message: "Tipo de recurso inválido" }),
+  }),
+});
+
+export type CreateContentResourceDto = z.infer<
+  typeof createContentResourceDtoSchema
+>;
+
+/**
+ * DTO para la creación de una versión de contenido.
+ * RF-CONT-06/CA-01: Exige fuente bibliográfica/clínica verificable no vacía.
+ */
+export const createContentVersionDtoSchema = z.object({
+  title: z
+    .string({ required_error: "El título es obligatorio" })
+    .trim()
+    .min(1, "El título no puede estar vacío")
+    .max(250, "El título no puede exceder los 250 caracteres"),
+  summary: z
+    .string()
+    .trim()
+    .max(1000, "El resumen no puede exceder 1000 caracteres")
+    .optional(),
+  bodyMarkdown: z
+    .string({ required_error: "El cuerpo de contenido es obligatorio" })
+    .trim()
+    .min(1, "El cuerpo de contenido no puede estar vacío"),
+  sourceReference: z
+    .string({
+      required_error:
+        "La fuente bibliográfica o clínica es obligatoria (RF-CONT-06/CA-01)",
+    })
+    .trim()
+    .min(
+      1,
+      "La fuente bibliográfica o clínica es obligatoria y no puede estar vacía (RF-CONT-06/CA-01)",
+    ),
+});
+
+export type CreateContentVersionDto = z.infer<
+  typeof createContentVersionDtoSchema
+>;
+
+/**
+ * DTO para la revisión clínica de una versión.
+ */
+export const submitContentReviewDtoSchema = z
+  .object({
+    decision: z.nativeEnum(ContentReviewDecision, {
+      errorMap: () => ({ message: "Decisión de revisión inválida" }),
+    }),
+    comments: z
+      .string()
+      .trim()
+      .max(2000, "Los comentarios no pueden exceder 2000 caracteres")
+      .optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.decision !== ContentReviewDecision.APPROVED) {
+        return Boolean(data.comments && data.comments.length > 0);
+      }
+      return true;
+    },
+    {
+      message:
+        "Debe incluir comentarios u observaciones si solicita cambios o rechaza la versión",
+      path: ["comments"],
+    },
+  );
+
+export type SubmitContentReviewDto = z.infer<
+  typeof submitContentReviewDtoSchema
+>;

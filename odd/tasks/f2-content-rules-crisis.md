@@ -1,0 +1,93 @@
+# Feature: F2 — Contenido Psicoeducativo, Motor de Reglas e Instrumentos Clínicos, Protocolo de Crisis
+
+- **Documento:** `odd/tasks/f2-content-rules-crisis.md`
+- **Topic Engram:** `odd/f2-content-rules-crisis/tasks`
+- **Bloque:** F2 (CM-CNT-001 a CM-CNT-008, CM-RUL-001 a CM-RUL-006, CM-CRI-001 a CM-CRI-006)
+- **Modo TDD:** ON para contratos, modelos, validaciones y motores deterministas de cálculo
+- **Estado global:** EN_CURSO
+
+---
+
+## 1. Contexto y Objetivo
+
+El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de seguridad inmediata de CampusMente v2:
+1. **Contenido Psicoeducativo versionado y trazable (`CM-CNT`):** Modelos relacionales con control estricto de versiones, estados de ciclo de vida (`DRAFT`, `IN_REVIEW`, `APPROVED`, `PUBLISHED`, `ARCHIVED`), fuentes clínicas/académicas obligatorias, revisiones por pares y preparación para el motor RAG.
+2. **Motor de Reglas Clínicas e Instrumentos (`CM-RUL`):** Catálogo formal de instrumentos psicométricos estandarizados (PHQ-9 para sintomatología depresiva, GAD-7 para ansiedad), con cálculo determinista local de severidad sin dependencias de red ni cajas negras.
+3. **Protocolo de Crisis y Seguridad Inmediata (`CM-CRI`):** Detección incondicional de señales críticas (ideación suicida en ítem 9 de PHQ-9 o crisis explícita) con prioridad ética absoluta (Ley N° 30947, DEC-P02), derivación garantizada a la Línea 113 / Bienestar UNSCH y registro mínimo inmutable.
+
+---
+
+## 2. Restricciones y Contratos
+
+1. **Aislamiento clínico:** El contenido en borrador (`DRAFT`) o revisión (`IN_REVIEW`) jamás es visible a estudiantes ni indexable por el motor RAG (`RF-CONT-03/CA-01`).
+2. **Fuente obligatoria:** Todo contenido publicado debe contar con fuente bibliográfica/clínica verificable y responsable registrado (`RF-CONT-06/CA-01`).
+3. **Inmutabilidad de versiones publicadas:** Una versión en estado `PUBLISHED` o `ARCHIVED` no se sobrescribe in situ; cualquier actualización genera una nueva versión secuencial (`RNF-MOD-05/CA-01`).
+4. **Trazabilidad temporal:** Debe ser posible determinar con exactitud qué versión estuvo vigente en cualquier fecha histórica (`RF-CONT-06/CA-02`).
+5. **Cálculo local y determinista:** La puntuación y clasificación de PHQ-9 y GAD-7 se computan en backend/contratos sin invocaciones a modelos de lenguaje (`RNF-REL-01`).
+6. **Prioridad ética de crisis:** La detección de riesgo vital activa respuestas prioritarias e incondicionales (`DEC-P02`).
+
+---
+
+## 3. Plan de Tareas del Bloque F2
+
+### A. Contenido Psicoeducativo Versionado
+
+- [x] **CM-CNT-001**: Modelar contenido versionado y metadatos
+  - _Dependencias_: CM-FND-005, CM-IDN-005
+  - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/`
+  - _Criterios_: Modelos relacionales `ContentResource`, `ContentVersion`, `ContentReview` en Prisma; enums y esquemas Zod en contratos (`ContentCategory`, `ContentResourceType`, `ContentVersionStatus`, `ContentReviewDecision`); fuente obligatoria (`RF-CONT-06/CA-01`); visibilidad de borradores (`RF-CONT-03/CA-01`); inmutabilidad de versión publicada; 20 pruebas nuevas (11 en contracts, 9 en API).
+  - _Evidencia_: [`docs/evidencias/cnt-001-content-model-metadata.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-001-content-model-metadata.md)
+- [ ] **CM-CNT-002**: Crear y editar borradores de recursos
+  - _Dependencias_: CM-CNT-001, CM-SEC-003
+  - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
+  - _Criterios_: Endpoints de autoría de borradores por roles autorizados (`PSYCHOLOGIST`, `CLINICAL_REVIEWER`, `ADMIN`); generación de slug; guardado en estado `DRAFT` no visible para estudiantes.
+- [ ] **CM-CNT-003**: Enviar a revisión, aprobar o devolver correcciones
+  - _Dependencias_: CM-CNT-002, CM-SEC-004
+  - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
+  - _Criterios_: Transiciones de estado `DRAFT` -> `IN_REVIEW` -> `APPROVED` / `CHANGES_REQUESTED`; registro inmutable en `ContentReview`; autorización clínica.
+- [ ] **CM-CNT-004**: Publicar, reemplazar y archivar versiones
+  - _Dependencias_: CM-CNT-003, CM-SEC-005
+  - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
+  - _Criterios_: Publicación de versión aprobada; actualización atómica de `current_version_id`; archivado de versiones obsoletas; trazabilidad de vigencia (`valid_from`, `valid_to`).
+- [ ] **CM-CNT-005**: Construir panel de edición, revisión y publicación
+  - _Dependencias_: CM-CNT-004, CM-FND-011
+  - _Superficies_: `apps/web/`
+- [ ] **CM-CNT-006**: Consultar biblioteca con filtros y búsqueda
+  - _Dependencias_: CM-CNT-004, CM-SEC-007
+  - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
+- [ ] **CM-CNT-007**: Construir biblioteca y fuentes visibles
+  - _Dependencias_: CM-CNT-006, CM-FND-011
+  - _Superficies_: `apps/web/`
+- [ ] **CM-CNT-008**: Preparar catálogo demo y revisión de textos
+  - _Dependencias_: CM-CNT-001, CM-IDN-009
+  - _Superficies_: `scripts/seeders/`, `apps/api/`
+
+### B. Motor de Reglas Clínicas e Instrumentos
+
+- [ ] **CM-RUL-001**: Fijar catálogo/versiones de instrumentos (PHQ-9, GAD-7)
+- [ ] **CM-RUL-002**: Gestionar configuraciones por instrumento
+- [ ] **CM-RUL-003**: Calcular PHQ-9 localmente
+- [ ] **CM-RUL-004**: Calcular GAD-7 localmente
+- [ ] **CM-RUL-005**: Clasificar y explicar con plantillas versionadas
+- [ ] **CM-RUL-006**: Construir panel de instrumentos y reglas
+
+### C. Protocolo de Crisis y Seguridad Inmediata
+
+- [ ] **CM-CRI-001**: Versionar protocolo y contactos demo
+- [ ] **CM-CRI-002**: Crear política de señal crítica independiente
+- [ ] **CM-CRI-003**: Exponer guía urgente y fallback fijo
+- [ ] **CM-CRI-004**: Registrar eventos y acknowledgement mínimos
+- [ ] **CM-CRI-005**: Construir pantalla prioritaria y ayuda manual
+- [ ] **CM-CRI-006**: Construir panel de protocolo y contactos
+
+---
+
+## 4. Registro de Evidencias
+
+*(Se registrarán las evidencias conforme se complete cada tarjeta).*
+
+---
+
+## 5. Log
+
+- **L1 (Original):** "ADELANTE" -> Autorización explícita para iniciar el bloque F2, arrancando con la tarea `CM-CNT-001`.

@@ -2398,3 +2398,6 @@ export interface DeletionRequestResponseDto {
   message: string;
   dataTreatmentNotice: DataTreatmentNoticeDto;
 }
+
+// Dominio Content / Psicoeducación (CM-CNT-001 / DOC-09 §10)
+export * from "./content";
