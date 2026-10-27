@@ -1,4 +1,9 @@
 import { Module } from "@nestjs/common";
+import { getGoogleOidcConfig, validateApiEnv } from "@campusmente/config";
+import {
+  GoogleOidcService,
+  GOOGLE_OIDC_OPTIONS,
+} from "./google-oidc.service.js";
 import { IdentityService } from "./identity.service.js";
 import { PasswordHasherService } from "./password-hasher.service.js";
 import { SessionService } from "./session.service.js";
@@ -14,6 +19,17 @@ import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
   imports: [PrismaModule, EmailModule],
   controllers: [AuthController, AdminUsersController, ConsentController],
   providers: [
+    {
+      provide: GOOGLE_OIDC_OPTIONS,
+      useFactory: () => {
+        const env = validateApiEnv(process.env);
+        return {
+          config: getGoogleOidcConfig(env),
+          frontendUrl: env.FRONTEND_URL,
+        };
+      },
+    },
+    GoogleOidcService,
     IdentityService,
     PasswordHasherService,
     SessionService,
@@ -21,6 +37,7 @@ import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
     ConsentService,
   ],
   exports: [
+    GoogleOidcService,
     IdentityService,
     PasswordHasherService,
     SessionService,
@@ -30,4 +47,3 @@ import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
   ],
 })
 export class IdentityModule {}
-

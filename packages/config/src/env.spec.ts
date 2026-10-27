@@ -1,5 +1,72 @@
 import { describe, it, expect } from "vitest";
-import { validateApiEnv, validateWebEnv } from "./env.js";
+import { validateApiEnv, validateWebEnv, getGoogleOidcConfig } from "./env.js";
+
+describe("Google OIDC configuration", () => {
+  const base = { DATABASE_URL: "postgresql://localhost/test" };
+  const google = {
+    GOOGLE_OIDC_CLIENT_ID: "fixture-client",
+    GOOGLE_OIDC_CLIENT_SECRET: "fixture-private-value",
+    GOOGLE_OIDC_REDIRECT_URI: "http://localhost:3000/api/auth/google/callback",
+  };
+
+  it("fails closed for absent or partial configuration", () => {
+    expect(getGoogleOidcConfig(validateApiEnv(base))).toBeNull();
+    for (const key of Object.keys(google)) {
+      expect(
+        getGoogleOidcConfig(
+          validateApiEnv({
+            ...base,
+            [key]: google[key as keyof typeof google],
+          }),
+        ),
+      ).toBeNull();
+    }
+    expect(
+      getGoogleOidcConfig(validateApiEnv({ ...base, ...google })),
+    ).not.toBeNull();
+  });
+
+  it.each([
+    "http://example.com/api/auth/google/callback",
+    "https://example.com/wrong",
+    "https://example.com/api/auth/google/callback?next=evil",
+    "https://user:pass@example.com/api/auth/google/callback",
+    "https://example.com/api/auth/google/callback#fragment",
+  ])(
+    "rejects unsafe configured redirects without leaking values: %s",
+    (uri) => {
+      expect(() =>
+        validateApiEnv({ ...base, ...google, GOOGLE_OIDC_REDIRECT_URI: uri }),
+      ).toThrow();
+      try {
+        validateApiEnv({ ...base, ...google, GOOGLE_OIDC_REDIRECT_URI: uri });
+      } catch (error) {
+        expect(String(error)).not.toContain(uri);
+        expect(String(error)).not.toContain(google.GOOGLE_OIDC_CLIENT_SECRET);
+      }
+    },
+  );
+
+  it("requires HTTPS in production and never exposes private Google configuration to web", () => {
+    expect(() =>
+      validateApiEnv({ ...base, ...google, NODE_ENV: "production" }),
+    ).toThrow();
+    expect(
+      getGoogleOidcConfig(
+        validateApiEnv({
+          ...base,
+          ...google,
+          NODE_ENV: "production",
+          GOOGLE_OIDC_REDIRECT_URI:
+            "https://campus.example/api/auth/google/callback",
+        }),
+      ),
+    ).not.toBeNull();
+    expect(validateWebEnv(google)).not.toHaveProperty(
+      "GOOGLE_OIDC_CLIENT_SECRET",
+    );
+  });
+});
 
 describe("@campusmente/config - Validación de Entorno", () => {
   it("debe validar correctamente un entorno API válido con valores por defecto", () => {

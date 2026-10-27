@@ -416,6 +416,33 @@ export const COOKIE_NAMES = {
   CSRF: "cm_csrf",
 } as const;
 
+export interface GoogleAuthCapability {
+  available: boolean;
+}
+
+/** Identidad externa verificada; el correo nunca es una clave de vinculación automática. */
+export interface VerifiedGoogleIdentity {
+  provider: "GOOGLE";
+  issuer: string;
+  subject: string;
+  email: string;
+}
+
+export const GOOGLE_TRANSACTION_TTL_MS = 5 * 60 * 1000;
+
+export function buildGoogleTransactionCookieOptions(
+  isProduction: boolean,
+): CookieSecurityOptions {
+  return {
+    name: "cm_google_transaction",
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: "lax",
+    path: "/api/auth/google/callback",
+    maxAge: GOOGLE_TRANSACTION_TTL_MS,
+  };
+}
+
 export type SameSitePolicy = "strict" | "lax" | "none";
 
 /**
@@ -1411,7 +1438,9 @@ export const DEFAULT_SECURITY_HEADERS: Record<string, string> = {
 export function buildSecurityHeaders(
   config: SecurityHeadersConfig = {},
 ): Record<string, string> {
-  const connectSources = ["'self'", ...(config.extraConnectSrc || [])].join(" ");
+  const connectSources = ["'self'", ...(config.extraConnectSrc || [])].join(
+    " ",
+  );
   const scriptSources = ["'self'", ...(config.extraScriptSrc || [])].join(" ");
   const styleSources = [
     "'self'",
@@ -1484,10 +1513,19 @@ export function sanitizeHtmlContent(rawHtml: string): string {
   let clean = rawHtml;
 
   // 1. Eliminar etiquetas no permitidas / peligrosas y su contenido interno
-  clean = clean.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
+  clean = clean.replace(
+    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+    "",
+  );
   clean = clean.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "");
-  clean = clean.replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
-  clean = clean.replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, "");
+  clean = clean.replace(
+    /<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi,
+    "",
+  );
+  clean = clean.replace(
+    /<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi,
+    "",
+  );
   clean = clean.replace(/<embed\b[^>]*>/gi, "");
   clean = clean.replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, "");
   clean = clean.replace(
@@ -1503,12 +1541,18 @@ export function sanitizeHtmlContent(rawHtml: string): string {
     /(href|src)\s*=\s*['"]\s*(javascript|vbscript|data\s*:\s*text\/html)[^'"]*['"]/gi,
     '$1="#"',
   );
-  clean = clean.replace(/(href|src)\s*=\s*(javascript|vbscript)[^\s>]+/gi, '$1="#"');
+  clean = clean.replace(
+    /(href|src)\s*=\s*(javascript|vbscript)[^\s>]+/gi,
+    '$1="#"',
+  );
 
   // 4. Agregar rel="noopener noreferrer" a enlaces <a>
   clean = clean.replace(/<a\b([^>]*)>/gi, (match, attrs) => {
     if (/rel\s*=/i.test(attrs)) {
-      return match.replace(/rel\s*=\s*['"][^'"]*['"]/i, 'rel="noopener noreferrer"');
+      return match.replace(
+        /rel\s*=\s*['"][^'"]*['"]/i,
+        'rel="noopener noreferrer"',
+      );
     }
     return `<a${attrs} rel="noopener noreferrer">`;
   });
@@ -1613,7 +1657,7 @@ export function sanitizeUserDto(user: any): UserProfileDto {
       ? user.roles.map((r: any) =>
           typeof r === "string"
             ? (r as UserRole)
-            : (r.code || r.role?.code || UserRole.STUDENT),
+            : r.code || r.role?.code || UserRole.STUDENT,
         )
       : Array.isArray(user.userRoles)
         ? user.userRoles.map((ur: any) =>
@@ -1812,7 +1856,10 @@ export function hashSessionToken(token: string): string {
  */
 export function isSessionExpired(expiresAt: Date | string): boolean {
   if (!expiresAt) return true;
-  const expTime = expiresAt instanceof Date ? expiresAt.getTime() : new Date(expiresAt).getTime();
+  const expTime =
+    expiresAt instanceof Date
+      ? expiresAt.getTime()
+      : new Date(expiresAt).getTime();
   if (isNaN(expTime)) return true;
   return Date.now() >= expTime;
 }
@@ -1924,23 +1971,22 @@ export interface RenderedEmail {
 export function renderPasswordResetEmailTemplate(
   payload: PasswordResetEmailPayload,
 ): RenderedEmail {
-  const safeName = payload.recipientName
-    .replace(/[&<>"']/g, (m) => {
-      switch (m) {
-        case "&":
-          return "&amp;";
-        case "<":
-          return "&lt;";
-        case ">":
-          return "&gt;";
-        case '"':
-          return "&quot;";
-        case "'":
-          return "&#039;";
-        default:
-          return m;
-      }
-    });
+  const safeName = payload.recipientName.replace(/[&<>"']/g, (m) => {
+    switch (m) {
+      case "&":
+        return "&amp;";
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case '"':
+        return "&quot;";
+      case "'":
+        return "&#039;";
+      default:
+        return m;
+    }
+  });
 
   const subject = "CampusMente UNSCH - Restablecimiento de contraseña";
 
@@ -1998,7 +2044,9 @@ export function renderPasswordResetEmailTemplate(
  */
 export interface EmailPort {
   send(message: EmailMessage): Promise<EmailSendResult>;
-  sendPasswordReset(payload: PasswordResetEmailPayload): Promise<EmailSendResult>;
+  sendPasswordReset(
+    payload: PasswordResetEmailPayload,
+  ): Promise<EmailSendResult>;
 }
 
 /**
@@ -2033,7 +2081,9 @@ export const PASSWORD_RESET_CONSTRAINTS = {
  */
 export function generatePasswordResetToken(): string {
   if (crypto && typeof crypto.randomBytes === "function") {
-    return crypto.randomBytes(PASSWORD_RESET_CONSTRAINTS.TOKEN_BYTES).toString("hex");
+    return crypto
+      .randomBytes(PASSWORD_RESET_CONSTRAINTS.TOKEN_BYTES)
+      .toString("hex");
   }
   return "";
 }
@@ -2055,7 +2105,10 @@ export function hashPasswordResetToken(token: string): string {
  */
 export function isPasswordResetTokenExpired(expiresAt: Date | string): boolean {
   if (!expiresAt) return true;
-  const expTime = expiresAt instanceof Date ? expiresAt.getTime() : new Date(expiresAt).getTime();
+  const expTime =
+    expiresAt instanceof Date
+      ? expiresAt.getTime()
+      : new Date(expiresAt).getTime();
   if (isNaN(expTime)) return true;
   return Date.now() >= expTime;
 }
@@ -2193,7 +2246,8 @@ export const CANONICAL_CONSENT_VERSIONS: readonly ConsentVersionDefinition[] = [
     code: ConsentCode.GENERAL_PRIVACY,
     version: "1.0",
     title: "Términos Generales de Privacidad y Confidencialidad Institucional",
-    description: "Tratamiento confidencial de datos de salud mental universitaria conforme a la Ley 29733 y estándares éticos de la UNSCH.",
+    description:
+      "Tratamiento confidencial de datos de salud mental universitaria conforme a la Ley 29733 y estándares éticos de la UNSCH.",
     contentMarkdown: `## Consentimiento Informado General y Tratamiento de Datos
 
 La Universidad Nacional de San Cristóbal de Huamanga (UNSCH), a través de su Dirección de Bienestar Universitario, pone a disposición la plataforma **CampusMente** para la detección temprana y orientación en salud mental.
@@ -2208,8 +2262,10 @@ La Universidad Nacional de San Cristóbal de Huamanga (UNSCH), a través de su D
   {
     code: ConsentCode.LLM_LIMITS,
     version: "1.0",
-    title: "Aviso de Límites del Copiloto Psicoeducativo de Inteligencia Artificial",
-    description: "Reconocimiento explícito del alcance, limitaciones y protocolos de emergencia del asistente virtual.",
+    title:
+      "Aviso de Límites del Copiloto Psicoeducativo de Inteligencia Artificial",
+    description:
+      "Reconocimiento explícito del alcance, limitaciones y protocolos de emergencia del asistente virtual.",
     contentMarkdown: `## Aviso de Alcance y Límites del Copiloto Inteligente
 
 Antes de interactuar con el copiloto psicoeducativo de CampusMente, es fundamental que conozcas sus límites éticos y técnicos:
@@ -2224,7 +2280,8 @@ Antes de interactuar con el copiloto psicoeducativo de CampusMente, es fundament
     code: ConsentCode.QR_SHARING,
     version: "1.0",
     title: "Consentimiento para Compartir Ficha de Atención vía Pase QR",
-    description: "Autorización voluntaria para proyectar resultados de orientación ante el profesional de salud mental.",
+    description:
+      "Autorización voluntaria para proyectar resultados de orientación ante el profesional de salud mental.",
     contentMarkdown: `## Consentimiento para Compartir Información con el Profesional
 
 Mediante la generación de un Pase QR de atención, autorizas expresamente la visualización de tus resultados orientativos seleccionados:
@@ -2252,7 +2309,12 @@ export function findCanonicalConsentVersion(
 }
 
 export function computeUserConsentSummary(
-  userConsents: Array<{ code: string; version: string; status: string; acceptedAt?: Date | string | null }>,
+  userConsents: Array<{
+    code: string;
+    version: string;
+    status: string;
+    acceptedAt?: Date | string | null;
+  }>,
   activeVersions: readonly ConsentVersionDefinition[] = CANONICAL_CONSENT_VERSIONS,
 ): UserConsentSummaryDto {
   const consentsList = activeVersions.map((activeDef) => {
@@ -2336,12 +2398,3 @@ export interface DeletionRequestResponseDto {
   message: string;
   dataTreatmentNotice: DataTreatmentNoticeDto;
 }
-
-
-
-
-
-
-
-
-

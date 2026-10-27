@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { SessionService } from "./session.service.js";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
-import { UserRole, AccountStatus, hashSessionToken } from "@campusmente/contracts";
+import type { Prisma } from "@prisma/client";
+import {
+  UserRole,
+  AccountStatus,
+  hashSessionToken,
+} from "@campusmente/contracts";
 
 describe("SessionService (CM-IDN-003 / RNF-SEC-05)", () => {
   let service: SessionService;
@@ -124,6 +129,46 @@ describe("SessionService (CM-IDN-003 / RNF-SEC-05)", () => {
 
     const result = await service.validateSession(rawToken);
     expect(result).toBeNull();
+  });
+
+  it("invalidateAllUserSessions defaults to the root client for existing callers", async () => {
+    mockPrisma.session.updateMany.mockResolvedValue({ count: 2 });
+    expect(await service.invalidateAllUserSessions("user-123")).toBe(2);
+    expect(mockPrisma.session.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-123", isValid: true },
+      data: { isValid: false },
+    });
+  });
+
+  it("invalidateAllUserSessions uses only the supplied transaction client", async () => {
+    mockPrisma.session.updateMany.mockResolvedValue({ count: 99 });
+    const tx = {
+      session: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+    };
+    expect(
+      await service.invalidateAllUserSessions(
+        "user-123",
+        tx as unknown as Prisma.TransactionClient,
+      ),
+    ).toBe(2);
+    expect(tx.session.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-123", isValid: true },
+      data: { isValid: false },
+    });
+    expect(mockPrisma.session.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("transaction revocation errors propagate without fallback to root client", async () => {
+    mockPrisma.session.updateMany.mockResolvedValue({ count: 99 });
+    const failure = new Error("Synthetic transaction failure");
+    const tx = { session: { updateMany: vi.fn().mockRejectedValue(failure) } };
+    await expect(
+      service.invalidateAllUserSessions(
+        "user-123",
+        tx as unknown as Prisma.TransactionClient,
+      ),
+    ).rejects.toBe(failure);
+    expect(mockPrisma.session.updateMany).not.toHaveBeenCalled();
   });
 
   it("debe invalidar una sesión activa marcando isValid = false (RNF-SEC-05/CA-01)", async () => {

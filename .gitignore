@@ -42,3 +42,8 @@ blob-report/
 .idea/
 .DS_Store
 Thumbs.db
+# Local Pi runtime state
+.atl/
+
+# Warp Terminal
+.warp/

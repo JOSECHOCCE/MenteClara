@@ -1,5 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
   hashSessionToken,
@@ -36,11 +37,16 @@ export class SessionService {
   /**
    * Crea una nueva sesión persistente y retorna el token en texto plano para la cookie HttpOnly
    */
-  async createSession(params: CreateSessionParams): Promise<CreateSessionResult> {
-    const rawToken = randomBytes(SESSION_CONSTRAINTS.TOKEN_BYTES).toString("hex");
+  async createSession(
+    params: CreateSessionParams,
+  ): Promise<CreateSessionResult> {
+    const rawToken = randomBytes(SESSION_CONSTRAINTS.TOKEN_BYTES).toString(
+      "hex",
+    );
     const tokenHash = hashSessionToken(rawToken);
 
-    const duration = params.durationMs || SESSION_CONSTRAINTS.DEFAULT_DURATION_MS;
+    const duration =
+      params.durationMs || SESSION_CONSTRAINTS.DEFAULT_DURATION_MS;
     const expiresAt = new Date(Date.now() + duration);
 
     const session = await this.prisma.session.create({
@@ -144,10 +150,14 @@ export class SessionService {
   /**
    * Invalida todas las sesiones activas de un usuario (para cierre forzado o cambio de contraseña)
    */
-  async invalidateAllUserSessions(userId: string): Promise<number> {
+  async invalidateAllUserSessions(
+    userId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<number> {
     if (!userId) return 0;
 
-    const result = await this.prisma.session.updateMany({
+    // Propagate transaction failures; never fall back to a separate root-client write.
+    const result = await tx.session.updateMany({
       where: {
         userId,
         isValid: true,

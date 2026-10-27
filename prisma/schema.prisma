@@ -80,6 +80,7 @@ model User {
   id           String               @id @default(uuid()) @db.Uuid
   email        String               @unique(map: "uq_users_email") @db.VarChar(255)
   passwordHash String               @map("password_hash") @db.VarChar(255)
+  passwordAuthEnabled Boolean        @default(true) @map("password_auth_enabled")
   fullName     String               @map("full_name") @db.VarChar(150)
   status       String               @default("ACTIVE") @db.VarChar(30) // ACTIVE, SUSPENDED, PENDING_VERIFICATION, DEACTIVATED
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -90,9 +91,56 @@ model User {
   passwordResetTokens PasswordResetToken[]
   userConsents        UserConsent[]
   deletionRequests    DeletionRequest[]
+  externalIdentities  ExternalIdentity[]
+  googlePendingLinks  GooglePendingLink[]
 
   @@index([status], map: "idx_users_status")
   @@map("users")
+}
+
+model ExternalIdentity {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  provider  String   @db.VarChar(30)
+  issuer    String   @db.VarChar(255)
+  subject   String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, issuer, subject], map: "uq_external_identity_provider_issuer_subject")
+  @@unique([userId, provider], map: "uq_external_identity_user_provider")
+  @@map("external_identities")
+}
+
+model GoogleOidcTransaction {
+  id           String    @id @default(uuid()) @db.Uuid
+  stateHash    String    @unique(map: "uq_google_oidc_state_hash") @map("state_hash") @db.VarChar(64)
+  cookieHash   String    @map("cookie_hash") @db.VarChar(64)
+  nonceHash    String    @map("nonce_hash") @db.VarChar(64)
+  verifierHash String    @map("verifier_hash") @db.VarChar(64)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt   DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([expiresAt], map: "idx_google_oidc_expires_at")
+  @@map("google_oidc_transactions")
+}
+
+model GooglePendingLink {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerUserId String    @map("owner_user_id") @db.Uuid
+  tokenHash   String    @unique(map: "uq_google_pending_link_token_hash") @map("token_hash") @db.VarChar(64)
+  issuer      String    @db.VarChar(255)
+  subject     String    @db.VarChar(255)
+  email       String    @db.VarChar(255)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner       User      @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt], map: "idx_google_pending_link_expires_at")
+  @@index([ownerUserId], map: "idx_google_pending_link_owner")
+  @@map("google_pending_links")
 }
 
 // ------------------------------------------------------------------------------
@@ -135,7 +183,7 @@ model UserRoleAssignment {
 model Session {
   id             String   @id @default(uuid()) @db.Uuid
   userId         String   @map("user_id") @db.Uuid
-  tokenHash      String   @unique(map: "uq_sessions_token_hash") @db.VarChar(128)
+  tokenHash      String   @unique(map: "uq_sessions_token_hash") @map("token_hash") @db.VarChar(128)
   userAgent      String?  @map("user_agent") @db.VarChar(255)
   ipHash         String?  @map("ip_hash") @db.VarChar(128)
   isValid        Boolean  @default(true) @map("is_valid")

@@ -2,12 +2,14 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import express from "express";
 import cookieParser from "cookie-parser";
-import { AppModule } from "./app.module.js";
+import { loadStartupEnv } from "./startup-env.js";
 import { validateApiEnv } from "@campusmente/config";
 import { buildCorsConfig, SECURITY_LIMITS } from "@campusmente/contracts";
 
 async function bootstrap() {
+  loadStartupEnv();
   const env = validateApiEnv(process.env);
+  const { AppModule } = await import("./app.module.js");
   const app = await NestFactory.create(AppModule);
 
   // 1. Parser de cuerpo con límite estricto de 100 KB para mitigar DoS (RNF-PERF-09)

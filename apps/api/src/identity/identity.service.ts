@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   Inject,
   Optional,
   BadRequestException,
@@ -26,6 +27,9 @@ import {
   AuditAction,
   AuditOutcome,
   hashIpAddress,
+  hashSessionToken,
+  SESSION_CONSTRAINTS,
+  type VerifiedGoogleIdentity,
   generatePasswordResetToken,
   hashPasswordResetToken,
   isPasswordResetTokenExpired,
@@ -40,6 +44,37 @@ import {
   type DeletionRequestResponseDto,
 } from "@campusmente/contracts";
 import { EMAIL_PORT } from "./email/email.tokens.js";
+import { randomBytes } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { GoogleOidcService } from "./google-oidc.service.js";
+
+type GoogleDiagnostic =
+  | "GOOGLE_IDENTITY_INPUT"
+  | "GOOGLE_IDENTITY_TRANSACTION"
+  | "GOOGLE_IDENTITY_LOOKUP"
+  | "GOOGLE_IDENTITY_EMAIL_LOOKUP"
+  | "GOOGLE_IDENTITY_LOCK"
+  | "GOOGLE_IDENTITY_LINK_POLICY"
+  | "GOOGLE_IDENTITY_PENDING_LINK"
+  | "GOOGLE_IDENTITY_ROLE"
+  | "GOOGLE_IDENTITY_CREATE"
+  | "GOOGLE_IDENTITY_BIND"
+  | "GOOGLE_IDENTITY_AUDIT"
+  | "GOOGLE_IDENTITY_RACE_TRANSACTION"
+  | "GOOGLE_IDENTITY_RACE_LOOKUP"
+  | "GOOGLE_IDENTITY_RACE_MISSING"
+  | "GOOGLE_IDENTITY_COMMIT"
+  | "GOOGLE_SESSION_LOCK"
+  | "GOOGLE_SESSION_CREATE"
+  | "GOOGLE_SESSION_AUDIT"
+  | "GOOGLE_SESSION_RESULT";
+const GOOGLE_FAILURE = "No se pudo autenticar con Google.";
+const googleUserInclude = { userRoles: { include: { role: true } } } as const;
+type GoogleUser = Prisma.UserGetPayload<{ include: typeof googleUserInclude }>;
+type GoogleLoginContext = { clientIp?: string; userAgent?: string };
+export type GoogleLoginResult =
+  | ({ kind: "session" } & LoginResult)
+  | { kind: "link-required"; token: string; expiresAt: Date };
 
 export interface RegisterStudentParams {
   email: string;
@@ -107,6 +142,8 @@ export interface ResetPasswordParams {
  */
 @Injectable()
 export class IdentityService {
+  private readonly logger = new Logger(IdentityService.name);
+
   constructor(
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
@@ -120,14 +157,277 @@ export class IdentityService {
     @Optional()
     @Inject(EMAIL_PORT)
     private readonly emailPort?: EmailPort,
+    @Optional()
+    @Inject(GoogleOidcService)
+    private readonly googleOidc?: GoogleOidcService,
   ) {}
+
+  /** Only verified OIDC claims enter here; email is never an authentication key. */
+  async resolveGoogleIdentity(
+    identity: VerifiedGoogleIdentity,
+    context: GoogleLoginContext = {},
+  ): Promise<GoogleLoginResult> {
+    let stage: GoogleDiagnostic = "GOOGLE_IDENTITY_INPUT";
+    const setStage = (value: GoogleDiagnostic) => {
+      stage = value;
+    };
+    let where: {
+      provider_issuer_subject: Pick<
+        VerifiedGoogleIdentity,
+        "provider" | "issuer" | "subject"
+      >;
+    };
+    try {
+      this.assertGoogleIdentity(identity);
+      const { provider, issuer, subject } = identity;
+      where = { provider_issuer_subject: { provider, issuer, subject } };
+      setStage("GOOGLE_IDENTITY_TRANSACTION");
+      const result = await this.prisma.$transaction(async (tx) => {
+        setStage("GOOGLE_IDENTITY_LOOKUP");
+        const linked = await tx.externalIdentity.findUnique({
+          where,
+          include: { user: { include: googleUserInclude } },
+        });
+        if (linked)
+          return this.createGoogleSession(tx, linked.user, context, setStage);
+        setStage("GOOGLE_IDENTITY_EMAIL_LOOKUP");
+        const collision = await tx.user.findUnique({
+          where: { email: normalizeEmail(identity.email) },
+          include: googleUserInclude,
+        });
+        if (collision) {
+          setStage("GOOGLE_IDENTITY_LOCK");
+          await this.lockActiveGoogleUser(tx, collision);
+          setStage("GOOGLE_IDENTITY_LINK_POLICY");
+          if (!this.googleOidc || collision.passwordAuthEnabled === false) {
+            throw new UnauthorizedException(GOOGLE_FAILURE);
+          }
+          setStage("GOOGLE_IDENTITY_PENDING_LINK");
+          const pending = await this.googleOidc.createPendingLink(
+            collision.id,
+            identity,
+            tx,
+          );
+          setStage("GOOGLE_IDENTITY_COMMIT");
+          return { kind: "link-required" as const, ...pending };
+        }
+        setStage("GOOGLE_IDENTITY_ROLE");
+        const role = await tx.role.upsert({
+          where: { code: UserRole.STUDENT },
+          update: {},
+          create: { code: UserRole.STUDENT, name: "Estudiante" },
+        });
+        setStage("GOOGLE_IDENTITY_CREATE");
+        const user = await tx.user.create({
+          data: {
+            email: normalizeEmail(identity.email),
+            fullName: "Estudiante UNSCH",
+            status: AccountStatus.ACTIVE,
+            passwordAuthEnabled: false,
+            passwordHash: await this.passwordHasher.hash(
+              randomBytes(48).toString("base64url"),
+            ),
+            userRoles: { create: { roleId: role.id } },
+          },
+          include: googleUserInclude,
+        });
+        setStage("GOOGLE_IDENTITY_BIND");
+        await tx.externalIdentity.create({
+          data: { provider, issuer, subject, userId: user.id },
+        });
+        setStage("GOOGLE_IDENTITY_AUDIT");
+        await this.recordGoogleAudit(
+          tx,
+          user,
+          AuditAction.USER_REGISTERED,
+          context.clientIp,
+        );
+        return this.createGoogleSession(tx, user, context, setStage);
+      });
+      return result;
+    } catch (error: unknown) {
+      // A failed signup transaction rolls back the user. Only provider identity can resolve a race.
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "P2002"
+      ) {
+        try {
+          setStage("GOOGLE_IDENTITY_RACE_TRANSACTION");
+          return await this.prisma.$transaction(async (tx) => {
+            setStage("GOOGLE_IDENTITY_RACE_LOOKUP");
+            const linked = await tx.externalIdentity.findUnique({
+              where,
+              include: { user: { include: googleUserInclude } },
+            });
+            setStage("GOOGLE_IDENTITY_RACE_MISSING");
+            if (!linked) throw new UnauthorizedException(GOOGLE_FAILURE);
+            return this.createGoogleSession(tx, linked.user, context, setStage);
+          });
+        } catch (raceError) {
+          this.logger.warn(stage);
+          throw raceError;
+        }
+      }
+      this.logger.warn(stage);
+      throw new UnauthorizedException(GOOGLE_FAILURE);
+    }
+  }
+
+  async confirmGoogleLink(
+    ownerUserId: string,
+    token: string,
+    password: string,
+  ): Promise<{ success: true }> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: ownerUserId },
+          include: googleUserInclude,
+        });
+        if (
+          !user ||
+          user.status !== AccountStatus.ACTIVE ||
+          user.passwordAuthEnabled === false ||
+          !password ||
+          !this.googleOidc
+        ) {
+          throw new Error();
+        }
+        if (!(await this.passwordHasher.verify(password, user.passwordHash)))
+          throw new Error();
+        // Lock the exact account snapshot; email changes must fail before pending consumption.
+        const locked = await tx.user.updateMany({
+          where: {
+            id: user.id,
+            status: AccountStatus.ACTIVE,
+            passwordAuthEnabled: true,
+            passwordHash: user.passwordHash,
+            email: user.email,
+          },
+          data: { updatedAt: new Date() },
+        });
+        if (locked.count !== 1) throw new Error();
+        const identity = await this.googleOidc.consumePendingLink(
+          token,
+          user.id,
+          tx,
+        );
+        this.assertGoogleIdentity(identity);
+        if (normalizeEmail(user.email) !== normalizeEmail(identity.email))
+          throw new Error();
+        const { provider, issuer, subject } = identity;
+        // Unique provider-subject and user-provider constraints prevent reassignment, even concurrently.
+        await tx.externalIdentity.create({
+          data: { provider, issuer, subject, userId: user.id },
+        });
+        await this.recordGoogleAudit(tx, user, "GOOGLE_IDENTITY_LINKED");
+        return { success: true as const };
+      });
+    } catch {
+      // Consumption and identity creation roll back together; password failure never consumes.
+      throw new UnauthorizedException(
+        "No se pudo vincular la cuenta de Google.",
+      );
+    }
+  }
+
+  private assertGoogleIdentity(identity: VerifiedGoogleIdentity): void {
+    if (
+      identity.provider !== "GOOGLE" ||
+      identity.issuer !== "https://accounts.google.com" ||
+      !/^[\x21-\x7E]{1,255}$/.test(identity.subject) ||
+      !isValidEmail(identity.email, { allowedDomains: ["unsch.edu.pe"] })
+    ) {
+      throw new UnauthorizedException(GOOGLE_FAILURE);
+    }
+  }
+
+  private async lockActiveGoogleUser(
+    tx: Prisma.TransactionClient,
+    user: GoogleUser,
+  ): Promise<void> {
+    if (user.status !== AccountStatus.ACTIVE)
+      throw new UnauthorizedException(GOOGLE_FAILURE);
+    // Serialize with suspension/deactivation updates before issuing a session or pending link.
+    const locked = await tx.user.updateMany({
+      where: { id: user.id, status: AccountStatus.ACTIVE },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count !== 1) throw new UnauthorizedException(GOOGLE_FAILURE);
+  }
+
+  private async createGoogleSession(
+    tx: Prisma.TransactionClient,
+    user: GoogleUser,
+    context: GoogleLoginContext,
+    setStage: (value: GoogleDiagnostic) => void,
+  ): Promise<GoogleLoginResult> {
+    setStage("GOOGLE_SESSION_LOCK");
+    await this.lockActiveGoogleUser(tx, user);
+    // Same opaque token/hash/lifetime as SessionService, persisted in the identity transaction.
+    setStage("GOOGLE_SESSION_CREATE");
+    const sessionToken = randomBytes(SESSION_CONSTRAINTS.TOKEN_BYTES).toString(
+      "hex",
+    );
+    await tx.session.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashSessionToken(sessionToken),
+        isValid: true,
+        expiresAt: new Date(
+          Date.now() + SESSION_CONSTRAINTS.DEFAULT_DURATION_MS,
+        ),
+        userAgent: context.userAgent?.slice(0, 255),
+        ipHash: context.clientIp ? hashIpAddress(context.clientIp) : undefined,
+      },
+    });
+    setStage("GOOGLE_SESSION_AUDIT");
+    await this.recordGoogleAudit(
+      tx,
+      user,
+      AuditAction.AUTH_LOGIN,
+      context.clientIp,
+    );
+    setStage("GOOGLE_SESSION_RESULT");
+    const result = {
+      kind: "session" as const,
+      sessionToken,
+      user: sanitizeUserDto(user),
+    };
+    setStage("GOOGLE_IDENTITY_COMMIT");
+    return result;
+  }
+
+  private async recordGoogleAudit(
+    tx: Prisma.TransactionClient,
+    user: GoogleUser,
+    action: string,
+    clientIp?: string,
+  ): Promise<void> {
+    await tx.auditEvent.create({
+      data: {
+        action,
+        entityType: "USER",
+        entityId: user.id,
+        actorId: user.id,
+        actorRole: user.userRoles[0]?.role.code || UserRole.STUDENT,
+        outcome: AuditOutcome.SUCCESS,
+        ipHash: clientIp ? hashIpAddress(clientIp) : undefined,
+        metadata: { provider: "GOOGLE" },
+      },
+    });
+  }
 
   /**
    * Registra una cuenta de estudiante garantizando normalización de correo,
    * derivación criptográfica de contraseña (scrypt/salt), asignación forzada de rol STUDENT,
    * auditoría append-only y retorno seguro sin secretos (RF-AUTH-01, RF-AUTH-02, RNF-SEC-02)
    */
-  async registerStudent(params: RegisterStudentParams): Promise<UserProfileDto> {
+  async registerStudent(
+    params: RegisterStudentParams,
+  ): Promise<UserProfileDto> {
     const normalized = normalizeEmail(params.email);
 
     if (!isValidEmail(normalized)) {
@@ -208,7 +508,9 @@ export class IdentityService {
             actorRole: UserRole.STUDENT,
             outcome: AuditOutcome.SUCCESS,
             requestId: params.requestId,
-            ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
+            ipHash: params.clientIp
+              ? hashIpAddress(params.clientIp)
+              : undefined,
             metadata: {
               email: normalized,
               assignedRole: assignedRole,
@@ -255,7 +557,7 @@ export class IdentityService {
 
     const user = await this.findByEmail(normalized);
 
-    if (!user) {
+    if (!user || user.passwordAuthEnabled === false) {
       await this.recordLoginFailure(params, genericInvalidError);
       throw genericInvalidError;
     }
@@ -287,6 +589,13 @@ export class IdentityService {
       });
     }
 
+    if (user.status !== AccountStatus.ACTIVE) {
+      throw new ForbiddenException({
+        code: ApiErrorCode.FORBIDDEN,
+        message: "Cuenta no disponible: Acceso restringido.",
+      });
+    }
+
     // Creación de sesión persistente con hash SHA-256
     const { sessionToken } = await this.sessionService.createSession({
       userId: user.id,
@@ -307,8 +616,7 @@ export class IdentityService {
     // Auditoría de login exitoso
     if (this.auditService) {
       try {
-        const primaryRole =
-          user.userRoles?.[0]?.role?.code || UserRole.STUDENT;
+        const primaryRole = user.userRoles?.[0]?.role?.code || UserRole.STUDENT;
         await this.auditService.record({
           action: AuditAction.AUTH_LOGIN,
           entityType: "USER",
@@ -486,7 +794,9 @@ export class IdentityService {
     });
 
     if (!role) {
-      throw new NotFoundException(`El rol ${newRole} no se encuentra registrado en el sistema.`);
+      throw new NotFoundException(
+        `El rol ${newRole} no se encuentra registrado en el sistema.`,
+      );
     }
 
     const previousRoles = Array.isArray(targetUser.userRoles)
@@ -548,8 +858,11 @@ export class IdentityService {
    * Modifica el estado de cuenta de un usuario (ACTIVE, SUSPENDED, DEACTIVATED).
    * Al suspender o desactivar, invalida de inmediato todas sus sesiones activas (RNF-SEC-03, RF-ADMIN-01/CA-02).
    */
-  async updateUserStatus(params: UpdateUserStatusParams): Promise<UserProfileDto> {
-    const { adminUser, targetUserId, newStatus, reason, clientIp, requestId } = params;
+  async updateUserStatus(
+    params: UpdateUserStatusParams,
+  ): Promise<UserProfileDto> {
+    const { adminUser, targetUserId, newStatus, reason, clientIp, requestId } =
+      params;
 
     const targetUser = await this.findById(targetUserId);
     if (!targetUser) {
@@ -597,7 +910,10 @@ export class IdentityService {
     });
 
     // Invalida inmediatamente todas las sesiones activas ante suspensión o desactivación (RNF-SEC-05)
-    if (newStatus === AccountStatus.SUSPENDED || newStatus === AccountStatus.DEACTIVATED) {
+    if (
+      newStatus === AccountStatus.SUSPENDED ||
+      newStatus === AccountStatus.DEACTIVATED
+    ) {
       await this.sessionService.invalidateAllUserSessions(targetUserId);
     }
 
@@ -658,13 +974,19 @@ export class IdentityService {
     }
 
     const user = await this.findByEmail(normalized);
-    if (!user || user.status !== AccountStatus.ACTIVE) {
+    if (
+      !user ||
+      user.status !== AccountStatus.ACTIVE ||
+      user.passwordAuthEnabled === false
+    ) {
       return genericResponse;
     }
 
     const rawToken = generatePasswordResetToken();
     const tokenHash = hashPasswordResetToken(rawToken);
-    const expiresAt = new Date(Date.now() + PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MS);
+    const expiresAt = new Date(
+      Date.now() + PASSWORD_RESET_CONSTRAINTS.EXPIRATION_MS,
+    );
 
     await this.prisma.passwordResetToken.create({
       data: {
@@ -674,7 +996,8 @@ export class IdentityService {
       },
     });
 
-    const baseUrl = params.frontendUrl || process.env.FRONTEND_URL || "http://localhost:3000";
+    const baseUrl =
+      params.frontendUrl || process.env.FRONTEND_URL || "http://localhost:3000";
     const resetUrl = `${baseUrl}/auth/reset-password?token=${rawToken}`;
 
     if (this.emailPort) {
@@ -694,7 +1017,8 @@ export class IdentityService {
     if (this.auditService) {
       try {
         const firstUserRole = user.userRoles?.[0];
-        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+        const primaryRole =
+          (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
 
         await this.auditService.record({
           action: AuditAction.PASSWORD_RESET_REQUESTED,
@@ -725,7 +1049,11 @@ export class IdentityService {
   async resetPassword(
     params: ResetPasswordParams,
   ): Promise<PasswordResetResponseDto> {
-    if (!params.token || typeof params.token !== "string" || params.token.trim().length < 16) {
+    if (
+      !params.token ||
+      typeof params.token !== "string" ||
+      params.token.trim().length < 16
+    ) {
       throw new BadRequestException({
         code: ApiErrorCode.INVALID_RESET_TOKEN,
         message: "El enlace de restablecimiento es inválido o no existe.",
@@ -778,7 +1106,14 @@ export class IdentityService {
       });
     }
 
-    if (tokenRecord.user.status === AccountStatus.SUSPENDED) {
+    if (tokenRecord.user.passwordAuthEnabled === false) {
+      throw new BadRequestException({
+        code: ApiErrorCode.INVALID_RESET_TOKEN,
+        message: "El enlace de restablecimiento es inválido o no existe.",
+      });
+    }
+
+    if (tokenRecord.user.status !== AccountStatus.ACTIVE) {
       throw new ForbiddenException({
         code: ApiErrorCode.FORBIDDEN,
         message: "Cuenta suspendida: No puedes restablecer la contraseña.",
@@ -787,28 +1122,43 @@ export class IdentityService {
 
     const newPasswordHash = await this.passwordHasher.hash(params.newPassword);
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.passwordResetToken.update({
-        where: { id: tokenRecord.id },
-        data: { consumedAt: new Date() },
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Extended unique filters lock and recheck eligibility after the asynchronous hash.
+        await tx.user.update({
+          where: {
+            id: tokenRecord.userId,
+            status: AccountStatus.ACTIVE,
+            passwordAuthEnabled: true,
+          },
+          data: { passwordHash: newPasswordHash, updatedAt: new Date() },
+        });
+        await tx.passwordResetToken.update({
+          where: {
+            id: tokenRecord.id,
+            consumedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          data: { consumedAt: new Date() },
+        });
+        await this.sessionService.invalidateAllUserSessions(
+          tokenRecord.userId,
+          tx,
+        );
       });
-
-      await tx.user.update({
-        where: { id: tokenRecord.userId },
-        data: {
-          passwordHash: newPasswordHash,
-          updatedAt: new Date(),
-        },
+    } catch {
+      // Replay, eligibility changes or revocation failure roll back password, token and sessions.
+      throw new BadRequestException({
+        code: ApiErrorCode.INVALID_RESET_TOKEN,
+        message: "El enlace de restablecimiento es inválido o no existe.",
       });
-    });
-
-    // Invalida inmediatamente todas las sesiones activas previas (RF-AUTH-04/CA-03, RNF-SEC-03, RNF-SEC-05)
-    await this.sessionService.invalidateAllUserSessions(tokenRecord.userId);
+    }
 
     if (this.auditService) {
       try {
         const firstUserRole = tokenRecord.user.userRoles?.[0];
-        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+        const primaryRole =
+          (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
 
         await this.auditService.record({
           action: AuditAction.PASSWORD_RESET_COMPLETED,
@@ -875,7 +1225,8 @@ export class IdentityService {
     if (this.auditService) {
       try {
         const firstUserRole = user.userRoles?.[0];
-        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+        const primaryRole =
+          (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
 
         await this.auditService.record({
           action: AuditAction.ACCOUNT_DEACTIVATED,
@@ -887,7 +1238,9 @@ export class IdentityService {
           requestId: params.requestId,
           ipHash: params.clientIp ? hashIpAddress(params.clientIp) : undefined,
           metadata: {
-            reason: input.reason || "Desactivación voluntaria solicitada por el usuario",
+            reason:
+              input.reason ||
+              "Desactivación voluntaria solicitada por el usuario",
             selfDeactivation: true,
             confirmation: input.confirmation,
             dataTreatmentNotice: CANONICAL_DATA_TREATMENT_NOTICE,
@@ -961,7 +1314,8 @@ export class IdentityService {
     if (this.auditService) {
       try {
         const firstUserRole = user.userRoles?.[0];
-        const primaryRole = (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
+        const primaryRole =
+          (firstUserRole?.role?.code as UserRole) || UserRole.STUDENT;
 
         await this.auditService.record({
           action: AuditAction.ACCOUNT_DELETION_REQUESTED,
@@ -996,4 +1350,3 @@ export class IdentityService {
     };
   }
 }
-

@@ -7,6 +7,7 @@ import cookieParser from "cookie-parser";
 import { AppModule } from "../src/app.module.js";
 import { PrismaService } from "../src/infrastructure/prisma/prisma.service.js";
 import { IdentityModule } from "../src/identity/identity.module.js";
+import { GoogleOidcService } from "../src/identity/google-oidc.service.js";
 import {
   UserRole,
   AccountStatus,
@@ -26,13 +27,16 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
     inMemorySessions.clear();
 
     const activeUserPasswordHash = await hashPassword("PasswordValida2026!");
-    const suspendedUserPasswordHash = await hashPassword("PasswordSuspendido2026!");
+    const suspendedUserPasswordHash = await hashPassword(
+      "PasswordSuspendido2026!",
+    );
 
     const userActive = {
       id: "usr-active-001",
       email: "estudiante.activo@unsch.edu.pe",
       fullName: "Estudiante Activo",
       passwordHash: activeUserPasswordHash,
+      passwordAuthEnabled: true,
       status: AccountStatus.ACTIVE,
       createdAt: new Date(),
       userRoles: [{ role: { code: UserRole.STUDENT } }],
@@ -54,6 +58,9 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
     const mockPrisma = {
       $connect: vi.fn().mockResolvedValue(undefined),
       $disconnect: vi.fn().mockResolvedValue(undefined),
+      externalIdentity: {
+        findUnique: vi.fn().mockResolvedValue({ user: userActive }),
+      },
       auditEvent: {
         create: vi.fn().mockResolvedValue({ id: "audit-session-1" }),
       },
@@ -64,18 +71,21 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
         }),
       },
       user: {
-        findUnique: vi.fn(async (params: { where: { email?: string; id?: string } }) => {
-          if (params.where.email) {
-            return inMemoryUsers.get(params.where.email) || null;
-          }
-          if (params.where.id) {
-            for (const u of inMemoryUsers.values()) {
-              if (u.id === params.where.id) return u;
+        findUnique: vi.fn(
+          async (params: { where: { email?: string; id?: string } }) => {
+            if (params.where.email) {
+              return inMemoryUsers.get(params.where.email) || null;
             }
-          }
-          return null;
-        }),
+            if (params.where.id) {
+              for (const u of inMemoryUsers.values()) {
+                if (u.id === params.where.id) return u;
+              }
+            }
+            return null;
+          },
+        ),
         update: vi.fn().mockResolvedValue({}),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       session: {
         create: vi.fn(async (params: { data: any }) => {
@@ -110,18 +120,27 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
             user,
           };
         }),
-        updateMany: vi.fn(async (params: { where: { tokenHash: string; isValid?: boolean }; data: any }) => {
-          const session = inMemorySessions.get(params.where.tokenHash);
-          if (session) {
-            session.isValid = params.data.isValid;
-            return { count: 1 };
-          }
-          return { count: 0 };
-        }),
+        updateMany: vi.fn(
+          async (params: {
+            where: { tokenHash: string; isValid?: boolean };
+            data: any;
+          }) => {
+            const session = inMemorySessions.get(params.where.tokenHash);
+            if (session) {
+              session.isValid = params.data.isValid;
+              return { count: 1 };
+            }
+            return { count: 0 };
+          },
+        ),
       },
       userRoleAssignment: {
         create: vi.fn().mockResolvedValue({ id: "ura-mock-1" }),
       },
+      $transaction: vi.fn(
+        async (callback: (tx: any) => Promise<unknown>): Promise<unknown> =>
+          callback(mockPrisma),
+      ),
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -129,6 +148,18 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
     })
       .overrideProvider(PrismaService)
       .useValue(mockPrisma)
+      .overrideProvider(GoogleOidcService)
+      .useValue({
+        frontendOrigin: () => "https://campus.example",
+        completeTransaction: vi
+          .fn()
+          .mockResolvedValue({
+            provider: "GOOGLE",
+            issuer: "https://accounts.google.com",
+            subject: "synthetic-linked-subject",
+            email: userActive.email,
+          }),
+      })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -140,6 +171,42 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
   afterAll(async () => {
     if (app) {
       await app.close();
+    }
+  });
+
+  // Real identity/session services over in-memory Prisma: no database integration claim.
+  it("Google callback session hydrates on subsequent same-site /auth/me without weakening Strict", async () => {
+    const callback = await request(app.getHttpServer())
+      .get("/auth/google/callback?state=synthetic&code=synthetic")
+      .expect(302);
+    expect(callback.headers.location).toBe(
+      "https://campus.example/dashboard/student",
+    );
+    const cookie = (callback.headers["set-cookie"] as unknown as string[]).find(
+      (value) => value.startsWith("cm_session="),
+    )!;
+    expect(cookie).toContain("SameSite=Strict");
+    expect(cookie).toContain("HttpOnly");
+    const me = await request(app.getHttpServer())
+      .get("/auth/me")
+      .set("Cookie", cookie.split(";")[0]!)
+      .expect(200);
+    expect(me.body.user.id).toBe("usr-active-001");
+    expect(me.body.user.roles).toEqual([UserRole.STUDENT]);
+  });
+
+  it("OAuth-only rejects even a matching legacy password with generic credentials error", async () => {
+    const user = inMemoryUsers.get("estudiante.activo@unsch.edu.pe");
+    user.passwordAuthEnabled = false;
+    try {
+      const response = await request(app.getHttpServer())
+        .post("/auth/login")
+        .send({ email: user.email, password: "PasswordValida2026!" })
+        .expect(401);
+      expect(response.body.error.code).toBe(ApiErrorCode.INVALID_CREDENTIALS);
+      expect(response.headers["set-cookie"]).toBeUndefined();
+    } finally {
+      user.passwordAuthEnabled = true;
     }
   });
 
@@ -179,7 +246,10 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
   });
 
   it("2. Verificación de persistencia: la base de datos almacena el tokenHash SHA-256 y nunca el token plano (RNF-SEC-02/CA-01)", () => {
-    const rawToken = authenticatedCookie.replace(`${COOKIE_NAMES.SESSION}=`, "");
+    const rawToken = authenticatedCookie.replace(
+      `${COOKIE_NAMES.SESSION}=`,
+      "",
+    );
     const tokenHash = hashSessionToken(rawToken);
 
     const storedSession = inMemorySessions.get(tokenHash);
@@ -211,7 +281,9 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
       .expect(401);
 
     expect(wrongPassRes.body.error.code).toBe(ApiErrorCode.INVALID_CREDENTIALS);
-    expect(wrongPassRes.body.error.message).toContain("Correo electrónico o contraseña incorrectos");
+    expect(wrongPassRes.body.error.message).toContain(
+      "Correo electrónico o contraseña incorrectos",
+    );
 
     // Correo inexistente (debe responder exactamente el mismo mensaje genérico)
     const nonexistentEmailRes = await request(app.getHttpServer())
@@ -222,8 +294,12 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
       })
       .expect(401);
 
-    expect(nonexistentEmailRes.body.error.code).toBe(ApiErrorCode.INVALID_CREDENTIALS);
-    expect(nonexistentEmailRes.body.error.message).toBe(wrongPassRes.body.error.message);
+    expect(nonexistentEmailRes.body.error.code).toBe(
+      ApiErrorCode.INVALID_CREDENTIALS,
+    );
+    expect(nonexistentEmailRes.body.error.message).toBe(
+      wrongPassRes.body.error.message,
+    );
   });
 
   it("5. Bloqueo de usuario suspendido con HTTP 403 (RF-AUTH-03, RNF-SEC-03)", async () => {
@@ -240,7 +316,10 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
   });
 
   it("6. Cierre de sesión (logout): invalida la sesión en BD y limpia la cookie (RF-AUTH-03/CA-03, RNF-SEC-05/CA-01)", async () => {
-    const rawToken = authenticatedCookie.replace(`${COOKIE_NAMES.SESSION}=`, "");
+    const rawToken = authenticatedCookie.replace(
+      `${COOKIE_NAMES.SESSION}=`,
+      "",
+    );
     const tokenHash = hashSessionToken(rawToken);
 
     const logoutResponse = await request(app.getHttpServer())
