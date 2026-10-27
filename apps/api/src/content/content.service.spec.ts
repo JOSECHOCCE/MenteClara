@@ -49,6 +49,7 @@ describe("ContentService (CM-CNT-002 / CM-CNT-003)", () => {
       contentResource: {
         findUnique: vi.fn(),
         create: vi.fn(),
+        update: vi.fn(),
         findMany: vi.fn(),
       },
       contentVersion: {
@@ -583,6 +584,153 @@ describe("ContentService (CM-CNT-002 / CM-CNT-003)", () => {
       await expect(
         service.getVersionReviews("ver-rev-hist", mockStudent),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe("publishVersion (CM-CNT-004)", () => {
+    it("publica versión en estado APPROVED, actualiza currentVersionId y archiva versión anterior", async () => {
+      const mockResource = {
+        id: "res-publish-1",
+        slug: "guia-estres-academico",
+        currentVersionId: "ver-old-published",
+      };
+
+      const mockVersion = {
+        id: "ver-new-appr",
+        contentResourceId: "res-publish-1",
+        versionNumber: 2,
+        status: ContentVersionStatus.APPROVED,
+        resource: mockResource,
+      };
+
+      prismaMock.contentVersion.findUnique.mockResolvedValue(mockVersion);
+      prismaMock.contentVersion.findMany.mockResolvedValue([
+        {
+          id: "ver-old-published",
+          contentResourceId: "res-publish-1",
+          status: ContentVersionStatus.PUBLISHED,
+        },
+      ]);
+
+      prismaMock.contentVersion.update.mockImplementation(
+        ({ where, data }: any) => ({
+          id: where.id,
+          ...data,
+        }),
+      );
+
+      prismaMock.contentResource.update.mockResolvedValue({
+        id: "res-publish-1",
+        currentVersionId: "ver-new-appr",
+      });
+
+      const result = await service.publishVersion(
+        "ver-new-appr",
+        mockReviewer.id,
+        {
+          validFrom: new Date("2026-03-01T00:00:00Z"),
+        },
+      );
+
+      expect(result.version.status).toBe(ContentVersionStatus.PUBLISHED);
+      expect(result.resource.currentVersionId).toBe("ver-new-appr");
+
+      // Verificar archivado atómico de versión anterior
+      expect(prismaMock.contentVersion.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "ver-old-published" },
+          data: expect.objectContaining({
+            status: ContentVersionStatus.ARCHIVED,
+          }),
+        }),
+      );
+
+      // Verificar actualización de recurso
+      expect(prismaMock.contentResource.update).toHaveBeenCalledWith({
+        where: { id: "res-publish-1" },
+        data: { currentVersionId: "ver-new-appr" },
+      });
+
+      // Verificar auditoría
+      expect(auditMock.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "CONTENT_VERSION_PUBLISHED",
+          entityId: "ver-new-appr",
+        }),
+      );
+    });
+
+    it("rechaza con BadRequestException si la versión no está en estado APPROVED", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-draft-unapproved",
+        status: ContentVersionStatus.DRAFT,
+      });
+
+      await expect(
+        service.publishVersion("ver-draft-unapproved", mockReviewer.id),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("rechaza con NotFoundException si la versión no existe", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.publishVersion("no-existe", mockReviewer.id),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe("archiveVersion (CM-CNT-004)", () => {
+    it("archiva versión y desvincula currentVersionId si era la versión activa", async () => {
+      const mockResource = {
+        id: "res-arch-1",
+        currentVersionId: "ver-to-arch",
+      };
+
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-to-arch",
+        contentResourceId: "res-arch-1",
+        status: ContentVersionStatus.PUBLISHED,
+        resource: mockResource,
+      });
+
+      prismaMock.contentVersion.update.mockResolvedValue({
+        id: "ver-to-arch",
+        status: ContentVersionStatus.ARCHIVED,
+      });
+
+      prismaMock.contentResource.update.mockResolvedValue({
+        id: "res-arch-1",
+        currentVersionId: null,
+      });
+
+      const result = await service.archiveVersion(
+        "ver-to-arch",
+        mockReviewer.id,
+      );
+
+      expect(result.status).toBe(ContentVersionStatus.ARCHIVED);
+      expect(prismaMock.contentResource.update).toHaveBeenCalledWith({
+        where: { id: "res-arch-1" },
+        data: { currentVersionId: null },
+      });
+      expect(auditMock.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "CONTENT_VERSION_ARCHIVED",
+          entityId: "ver-to-arch",
+        }),
+      );
+    });
+
+    it("rechaza con BadRequestException si la versión ya está archivada", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-already-arch",
+        status: ContentVersionStatus.ARCHIVED,
+      });
+
+      await expect(
+        service.archiveVersion("ver-already-arch", mockReviewer.id),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

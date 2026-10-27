@@ -14,6 +14,8 @@ import {
   UserRole,
   canSubmitForReview,
   canReviewVersion,
+  canPublishVersion,
+  canArchiveVersion,
   isSelfReview,
   type AuthenticatedUser,
 } from "@campusmente/contracts";
@@ -22,6 +24,7 @@ import {
   CreateContentVersionDto,
   UpdateContentVersionDto,
   SubmitContentReviewDto,
+  PublishContentVersionDto,
 } from "./dto/content.dto.js";
 
 @Injectable()
@@ -420,6 +423,154 @@ export class ContentService {
         },
       },
       orderBy: { reviewedAt: "desc" },
+    });
+  }
+
+  /**
+   * Publica formalmente una versión en estado APPROVED.
+   * Actualiza el puntero currentVersionId del recurso y archiva atómicamente la versión publicada previa.
+   * Criterio CM-CNT-004.
+   */
+  async publishVersion(
+    versionId: string,
+    publisherId: string,
+    options?: PublishContentVersionDto,
+  ) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+      include: { resource: true },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    if (!canPublishVersion(version.status as ContentVersionStatus)) {
+      throw new BadRequestException(
+        "Solo las versiones formalmente en estado APPROVED pueden ser publicadas.",
+      );
+    }
+
+    const now = new Date();
+    const validFrom = options?.validFrom ? new Date(options.validFrom) : now;
+    const validTo = options?.validTo ? new Date(options.validTo) : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Archivar atómicamente cualquier versión previamente publicada para este recurso
+      const previousPublished = await tx.contentVersion.findMany({
+        where: {
+          contentResourceId: version.contentResourceId,
+          status: ContentVersionStatus.PUBLISHED,
+        },
+      });
+
+      for (const prev of previousPublished) {
+        if (prev.id !== versionId) {
+          await tx.contentVersion.update({
+            where: { id: prev.id },
+            data: {
+              status: ContentVersionStatus.ARCHIVED,
+              archivedAt: now,
+              validTo: now,
+            },
+          });
+        }
+      }
+
+      // 2. Transicionar la nueva versión a PUBLISHED con metadatos de vigencia
+      const publishedVersion = await tx.contentVersion.update({
+        where: { id: versionId },
+        data: {
+          status: ContentVersionStatus.PUBLISHED,
+          publishedAt: now,
+          validFrom,
+          validTo,
+        },
+      });
+
+      // 3. Actualizar el recurso lógico apuntando a la versión oficial vigente
+      const updatedResource = await tx.contentResource.update({
+        where: { id: version.contentResourceId },
+        data: {
+          currentVersionId: versionId,
+        },
+      });
+
+      // 4. Registro append-only en auditoría
+      await this.auditService.record({
+        action: "CONTENT_VERSION_PUBLISHED",
+        entityType: "ContentVersion",
+        entityId: versionId,
+        actorId: publisherId,
+        actorRole: UserRole.CLINICAL_REVIEWER,
+        outcome: "SUCCESS",
+        metadata: {
+          contentResourceId: version.contentResourceId,
+          versionNumber: version.versionNumber,
+          validFrom: validFrom.toISOString(),
+          validTo: validTo?.toISOString() ?? null,
+        },
+      });
+
+      return { version: publishedVersion, resource: updatedResource };
+    });
+  }
+
+  /**
+   * Archiva una versión de contenido existente.
+   * Si era la versión oficial activa del recurso, desvincula currentVersionId.
+   * Criterio CM-CNT-004.
+   */
+  async archiveVersion(versionId: string, actorId: string) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+      include: { resource: true },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    if (!canArchiveVersion(version.status as ContentVersionStatus)) {
+      throw new BadRequestException("La versión ya se encuentra archivada.");
+    }
+
+    const now = new Date();
+
+    return this.prisma.$transaction(async (tx) => {
+      const archived = await tx.contentVersion.update({
+        where: { id: versionId },
+        data: {
+          status: ContentVersionStatus.ARCHIVED,
+          archivedAt: now,
+          validTo: now,
+        },
+      });
+
+      if (version.resource.currentVersionId === versionId) {
+        await tx.contentResource.update({
+          where: { id: version.contentResourceId },
+          data: {
+            currentVersionId: null,
+          },
+        });
+      }
+
+      await this.auditService.record({
+        action: "CONTENT_VERSION_ARCHIVED",
+        entityType: "ContentVersion",
+        entityId: versionId,
+        actorId,
+        actorRole: UserRole.CLINICAL_REVIEWER,
+        outcome: "SUCCESS",
+        metadata: {
+          contentResourceId: version.contentResourceId,
+          versionNumber: version.versionNumber,
+          previousStatus: version.status,
+        },
+      });
+
+      return archived;
     });
   }
 }

@@ -47,10 +47,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
   - _Criterios_: Transiciones de estado `DRAFT` / `CHANGES_REQUESTED` -> `IN_REVIEW` -> `APPROVED` / `CHANGES_REQUESTED` / `ARCHIVED`; segregación estricta de funciones y prohibición de autorrevisión por pares (`isSelfReview`); registro inmutable en `ContentReview`; autorización clínica (`CLINICAL_REVIEWER`, `ADMIN`); aislamiento frente a estudiantes (`RF-CONT-03/CA-01`); 26 pruebas nuevas (4 en contracts, 11 unitarias, 11 de integración API).
   - _Evidencia_: [`docs/evidencias/cnt-003-review-approval-changes.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-003-review-approval-changes.md)
-- [ ] **CM-CNT-004**: Publicar, reemplazar y archivar versiones
+- [x] **CM-CNT-004**: Publicar, reemplazar y archivar versiones
   - _Dependencias_: CM-CNT-003, CM-SEC-005
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
-  - _Criterios_: Publicación de versión aprobada; actualización atómica de `current_version_id`; archivado de versiones obsoletas; trazabilidad de vigencia (`valid_from`, `valid_to`).
+  - _Criterios_: Publicación de versión aprobada (`APPROVED` -> `PUBLISHED`); actualización atómica de `currentVersionId`; archivado atómico de versiones obsoletas previas; trazabilidad de vigencia (`validFrom`, `validTo`, `publishedAt`); visibilidad dinámica de estudiantes (`RF-CONT-03/CA-01`); 16 pruebas nuevas (2 en contracts, 5 unitarias, 9 de integración API).
+  - _Evidencia_: [`docs/evidencias/cnt-004-publish-replace-archive.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-004-publish-replace-archive.md)
 - [ ] **CM-CNT-005**: Construir panel de edición, revisión y publicación
   - _Dependencias_: CM-CNT-004, CM-FND-011
   - _Superficies_: `apps/web/`

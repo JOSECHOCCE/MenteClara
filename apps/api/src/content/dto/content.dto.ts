@@ -168,3 +168,15 @@ export const submitContentReviewDtoSchema = z
 export type SubmitContentReviewDto = z.infer<
   typeof submitContentReviewDtoSchema
 >;
+
+/**
+ * DTO opcional para especificar rangos de vigencia temporal al publicar (RF-CONT-06/CA-02).
+ */
+export const publishContentVersionDtoSchema = z.object({
+  validFrom: z.coerce.date().optional(),
+  validTo: z.coerce.date().optional(),
+});
+
+export type PublishContentVersionDto = z.infer<
+  typeof publishContentVersionDtoSchema
+>;

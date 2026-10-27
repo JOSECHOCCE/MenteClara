@@ -336,3 +336,19 @@ export function isValidVersionStatusTransition(
       return false;
   }
 }
+
+/**
+ * Determina si una versión puede ser formalmente publicada.
+ * Criterio CM-CNT-004: Solo versiones formalmente aprobadas (APPROVED) pueden publicarse.
+ */
+export function canPublishVersion(status: ContentVersionStatus): boolean {
+  return status === ContentVersionStatus.APPROVED;
+}
+
+/**
+ * Determina si una versión puede ser archivada.
+ * Cualquier versión excepto la que ya está archivada puede transicionar a ARCHIVED.
+ */
+export function canArchiveVersion(status: ContentVersionStatus): boolean {
+  return status !== ContentVersionStatus.ARCHIVED;
+}

@@ -21,6 +21,8 @@ import {
   UpdateContentVersionDto,
   submitContentReviewDtoSchema,
   SubmitContentReviewDto,
+  publishContentVersionDtoSchema,
+  PublishContentVersionDto,
 } from "./dto/content.dto.js";
 
 @Controller("content")
@@ -142,5 +144,36 @@ export class ContentController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.contentService.getVersionReviews(versionId, user);
+  }
+
+  /**
+   * Publica formalmente una versión en estado APPROVED.
+   * Actualiza el puntero currentVersionId del recurso y archiva la versión previa.
+   * Criterio CM-CNT-004.
+   */
+  @Post("versions/:versionId/publish")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.PSYCHOLOGIST, UserRole.CLINICAL_REVIEWER, UserRole.ADMIN)
+  async publishVersion(
+    @Param("versionId") versionId: string,
+    @Body(new ZodValidationPipe(publishContentVersionDtoSchema))
+    body: PublishContentVersionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.contentService.publishVersion(versionId, user.id, body);
+  }
+
+  /**
+   * Archiva una versión existente.
+   * Criterio CM-CNT-004.
+   */
+  @Post("versions/:versionId/archive")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.PSYCHOLOGIST, UserRole.CLINICAL_REVIEWER, UserRole.ADMIN)
+  async archiveVersion(
+    @Param("versionId") versionId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.contentService.archiveVersion(versionId, user.id);
   }
 }

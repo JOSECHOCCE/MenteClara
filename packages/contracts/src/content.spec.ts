@@ -14,6 +14,8 @@ import {
   canReviewVersion,
   isSelfReview,
   isValidVersionStatusTransition,
+  canPublishVersion,
+  canArchiveVersion,
 } from "./content";
 
 describe("Contratos de Contenido Versionado y Metadatos (CM-CNT-001)", () => {
@@ -316,6 +318,30 @@ describe("Contratos de Contenido Versionado y Metadatos (CM-CNT-001)", () => {
           ContentVersionStatus.DRAFT,
         ),
       ).toBe(false);
+    });
+  });
+
+  describe("Publicación, Reemplazo y Archivado (CM-CNT-004)", () => {
+    it("canPublishVersion solo permite publicar versiones previamente en estado APPROVED", () => {
+      expect(canPublishVersion(ContentVersionStatus.APPROVED)).toBe(true);
+      expect(canPublishVersion(ContentVersionStatus.DRAFT)).toBe(false);
+      expect(canPublishVersion(ContentVersionStatus.IN_REVIEW)).toBe(false);
+      expect(canPublishVersion(ContentVersionStatus.CHANGES_REQUESTED)).toBe(
+        false,
+      );
+      expect(canPublishVersion(ContentVersionStatus.PUBLISHED)).toBe(false);
+      expect(canPublishVersion(ContentVersionStatus.ARCHIVED)).toBe(false);
+    });
+
+    it("canArchiveVersion permite archivar cualquier versión que no esté ya archivada", () => {
+      expect(canArchiveVersion(ContentVersionStatus.PUBLISHED)).toBe(true);
+      expect(canArchiveVersion(ContentVersionStatus.APPROVED)).toBe(true);
+      expect(canArchiveVersion(ContentVersionStatus.IN_REVIEW)).toBe(true);
+      expect(canArchiveVersion(ContentVersionStatus.DRAFT)).toBe(true);
+      expect(canArchiveVersion(ContentVersionStatus.CHANGES_REQUESTED)).toBe(
+        true,
+      );
+      expect(canArchiveVersion(ContentVersionStatus.ARCHIVED)).toBe(false);
     });
   });
 });
