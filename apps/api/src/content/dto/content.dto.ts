@@ -180,3 +180,18 @@ export const publishContentVersionDtoSchema = z.object({
 export type PublishContentVersionDto = z.infer<
   typeof publishContentVersionDtoSchema
 >;
+
+/**
+ * DTO para parámetros de búsqueda y filtros en el catálogo de biblioteca (CM-CNT-006).
+ */
+export const contentLibraryQueryDtoSchema = z.object({
+  category: z.nativeEnum(ContentCategory).optional(),
+  resourceType: z.nativeEnum(ContentResourceType).optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type ContentLibraryQueryDto = z.infer<
+  typeof contentLibraryQueryDtoSchema
+>;

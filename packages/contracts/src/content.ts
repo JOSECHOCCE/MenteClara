@@ -352,3 +352,127 @@ export function canPublishVersion(status: ContentVersionStatus): boolean {
 export function canArchiveVersion(status: ContentVersionStatus): boolean {
   return status !== ContentVersionStatus.ARCHIVED;
 }
+
+/**
+ * Parámetros de consulta y filtros para la biblioteca psicoeducativa.
+ * Criterio CM-CNT-006.
+ */
+export interface ContentLibraryQueryParams {
+  category?: ContentCategory;
+  resourceType?: ContentResourceType;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Resumen de un recurso publicado para listados de biblioteca.
+ */
+export interface ContentLibraryItem {
+  id: string;
+  slug: string;
+  category: ContentCategory;
+  resourceType: ContentResourceType;
+  currentVersion: {
+    id: string;
+    versionNumber: number;
+    title: string;
+    summary?: string | null;
+    sourceReference: string;
+    status: ContentVersionStatus;
+    publishedAt?: Date | string | null;
+    validFrom?: Date | string | null;
+    validTo?: Date | string | null;
+  };
+}
+
+/**
+ * Detalle completo de un recurso publicado consultado por slug.
+ */
+export interface ContentLibraryDetail {
+  id: string;
+  slug: string;
+  category: ContentCategory;
+  resourceType: ContentResourceType;
+  version: {
+    id: string;
+    versionNumber: number;
+    title: string;
+    summary?: string | null;
+    bodyMarkdown: string;
+    sourceReference: string;
+    publishedAt?: Date | string | null;
+    validFrom?: Date | string | null;
+    validTo?: Date | string | null;
+  };
+}
+
+/**
+ * Resultado paginado de la biblioteca.
+ */
+export interface PaginatedLibraryResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+/**
+ * Función de dominio pura: filtra y pagina recursos de biblioteca garantizando que
+ * únicamente versiones PUBLISHED sean incluidas (RF-CONT-03/CA-01).
+ */
+export function filterPublishedLibraryItems(
+  items: ContentLibraryItem[],
+  params: ContentLibraryQueryParams = {},
+): PaginatedLibraryResult<ContentLibraryItem> {
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.max(1, Math.min(100, params.limit ?? 20));
+
+  // 1. Filtrar solo recursos cuya versión vigente sea PUBLISHED (Aislamiento de borradores)
+  let filtered = items.filter(
+    (item) =>
+      item.currentVersion &&
+      item.currentVersion.status === ContentVersionStatus.PUBLISHED,
+  );
+
+  // 2. Filtro por categoría
+  if (params.category) {
+    filtered = filtered.filter((item) => item.category === params.category);
+  }
+
+  // 3. Filtro por tipo de recurso
+  if (params.resourceType) {
+    filtered = filtered.filter(
+      (item) => item.resourceType === params.resourceType,
+    );
+  }
+
+  // 4. Búsqueda por texto (q) en título, resumen o slug
+  if (params.q) {
+    const query = params.q.trim().toLowerCase();
+    filtered = filtered.filter((item) => {
+      const matchTitle = item.currentVersion.title
+        .toLowerCase()
+        .includes(query);
+      const matchSummary = item.currentVersion.summary
+        ? item.currentVersion.summary.toLowerCase().includes(query)
+        : false;
+      const matchSlug = item.slug.toLowerCase().includes(query);
+      return matchTitle || matchSummary || matchSlug;
+    });
+  }
+
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / limit) || 1;
+  const startIndex = (page - 1) * limit;
+  const paginatedItems = filtered.slice(startIndex, startIndex + limit);
+
+  return {
+    items: paginatedItems,
+    total,
+    page,
+    limit,
+    totalPages,
+  };
+}

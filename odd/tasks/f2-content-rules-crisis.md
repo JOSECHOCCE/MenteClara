@@ -55,9 +55,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
 - [ ] **CM-CNT-005**: Construir panel de edición, revisión y publicación
   - _Dependencias_: CM-CNT-004, CM-FND-011
   - _Superficies_: `apps/web/`
-- [ ] **CM-CNT-006**: Consultar biblioteca con filtros y búsqueda
+- [x] **CM-CNT-006**: Consultar biblioteca con filtros y búsqueda (commit pendiente)
   - _Dependencias_: CM-CNT-004, CM-SEC-007
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
+  - _Criterios_: Catálogo de biblioteca pública/estudiante (`GET /content/library`) y detalle por slug (`GET /content/library/:slug`); aislamiento estricto de borradores y archivados (`RF-CONT-03/CA-01`); filtros por `category`, `resourceType` y búsqueda `q`; fuente obligatoria en detalle (`RF-CONT-06/CA-01`); paginación canónica; acceso abierto `@Public()`; 22 pruebas nuevas (5 en contracts, 4 unitarias, 13 de integración API).
+  - _Evidencia_: [`docs/evidencias/cnt-006-library-search-filters.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-006-library-search-filters.md)
 - [ ] **CM-CNT-007**: Construir biblioteca y fuentes visibles
   - _Dependencias_: CM-CNT-006, CM-FND-011
   - _Superficies_: `apps/web/`

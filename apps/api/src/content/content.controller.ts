@@ -5,11 +5,17 @@ import {
   Get,
   Body,
   Param,
+  Query,
   HttpStatus,
   HttpCode,
   Inject,
 } from "@nestjs/common";
-import { Roles, CurrentUser, ZodValidationPipe } from "../common/index.js";
+import {
+  Roles,
+  Public,
+  CurrentUser,
+  ZodValidationPipe,
+} from "../common/index.js";
 import { UserRole, type AuthenticatedUser } from "@campusmente/contracts";
 import { ContentService } from "./content.service.js";
 import {
@@ -23,6 +29,8 @@ import {
   SubmitContentReviewDto,
   publishContentVersionDtoSchema,
   PublishContentVersionDto,
+  contentLibraryQueryDtoSchema,
+  ContentLibraryQueryDto,
 } from "./dto/content.dto.js";
 
 @Controller("content")
@@ -175,5 +183,32 @@ export class ContentController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.contentService.archiveVersion(versionId, user.id);
+  }
+
+  /**
+   * Consulta el catálogo público/estudiante de la biblioteca psicoeducativa con filtros y búsqueda.
+   * RF-CONT-03/CA-01: Exclusivo para recursos con versión oficial publicada (PUBLISHED).
+   * Criterio CM-CNT-006.
+   */
+  @Get("library")
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async getLibraryCatalog(
+    @Query(new ZodValidationPipe(contentLibraryQueryDtoSchema))
+    query: ContentLibraryQueryDto,
+  ) {
+    return this.contentService.getLibraryCatalog(query);
+  }
+
+  /**
+   * Consulta el detalle de un recurso psicoeducativo por su slug URL amigable.
+   * RF-CONT-03/CA-01: Solo disponible si el recurso cuenta con versión oficial PUBLISHED.
+   * Criterio CM-CNT-006.
+   */
+  @Get("library/:slug")
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async getLibraryResourceBySlug(@Param("slug") slug: string) {
+    return this.contentService.getLibraryResourceBySlug(slug);
   }
 }

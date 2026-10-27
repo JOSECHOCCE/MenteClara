@@ -9,6 +9,8 @@ import {
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
 import {
+  ContentCategory,
+  ContentResourceType,
   ContentVersionStatus,
   ContentReviewDecision,
   UserRole,
@@ -18,6 +20,9 @@ import {
   canArchiveVersion,
   isSelfReview,
   type AuthenticatedUser,
+  type ContentLibraryItem,
+  type ContentLibraryDetail,
+  type PaginatedLibraryResult,
 } from "@campusmente/contracts";
 import {
   CreateDraftResourceDto,
@@ -25,6 +30,7 @@ import {
   UpdateContentVersionDto,
   SubmitContentReviewDto,
   PublishContentVersionDto,
+  ContentLibraryQueryDto,
 } from "./dto/content.dto.js";
 
 @Injectable()
@@ -572,5 +578,143 @@ export class ContentService {
 
       return archived;
     });
+  }
+
+  /**
+   * Consulta el catálogo público/estudiante de la biblioteca psicoeducativa con filtros y búsqueda.
+   * RF-CONT-03/CA-01: Excluye de forma estricta cualquier versión no publicada.
+   * Criterio CM-CNT-006.
+   */
+  async getLibraryCatalog(
+    query: ContentLibraryQueryDto,
+  ): Promise<PaginatedLibraryResult<ContentLibraryItem>> {
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.max(1, Math.min(100, query.limit ?? 20));
+
+    const whereClause: any = {
+      currentVersionId: { not: null },
+    };
+
+    if (query.category) {
+      whereClause.category = query.category;
+    }
+
+    if (query.resourceType) {
+      whereClause.resourceType = query.resourceType;
+    }
+
+    if (query.q) {
+      const q = query.q.trim();
+      whereClause.OR = [
+        { slug: { contains: q, mode: "insensitive" } },
+        {
+          versions: {
+            some: {
+              status: ContentVersionStatus.PUBLISHED,
+              OR: [
+                { title: { contains: q, mode: "insensitive" } },
+                { summary: { contains: q, mode: "insensitive" } },
+              ],
+            },
+          },
+        },
+      ];
+    }
+
+    const [resources, total] = await Promise.all([
+      this.prisma.contentResource.findMany({
+        where: whereClause,
+        include: {
+          versions: {
+            where: { status: ContentVersionStatus.PUBLISHED },
+            orderBy: { versionNumber: "desc" },
+            take: 1,
+          },
+        },
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { updatedAt: "desc" },
+      }),
+      this.prisma.contentResource.count({
+        where: whereClause,
+      }),
+    ]);
+
+    const items: ContentLibraryItem[] = resources
+      .filter(
+        (r) =>
+          r.versions && r.versions.length > 0 && r.versions[0] !== undefined,
+      )
+      .map((r) => {
+        const v = r.versions[0]!;
+        return {
+          id: r.id,
+          slug: r.slug,
+          category: r.category as ContentCategory,
+          resourceType: r.resourceType as ContentResourceType,
+          currentVersion: {
+            id: v.id,
+            versionNumber: v.versionNumber,
+            title: v.title,
+            summary: v.summary,
+            sourceReference: v.sourceReference,
+            status: v.status as ContentVersionStatus,
+            publishedAt: v.publishedAt,
+            validFrom: v.validFrom,
+            validTo: v.validTo,
+          },
+        };
+      });
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    };
+  }
+
+  /**
+   * Consulta el detalle completo de un recurso psicoeducativo por su slug URL amigable.
+   * RF-CONT-03/CA-01: Exclusivo para recursos con versión oficial PUBLISHED.
+   * Criterio CM-CNT-006.
+   */
+  async getLibraryResourceBySlug(slug: string): Promise<ContentLibraryDetail> {
+    const resource = await this.prisma.contentResource.findUnique({
+      where: { slug },
+      include: {
+        versions: {
+          where: { status: ContentVersionStatus.PUBLISHED },
+          orderBy: { versionNumber: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    const v = resource?.versions?.[0];
+    if (!resource || !v) {
+      throw new NotFoundException(
+        "Recurso psicoeducativo no encontrado o no disponible.",
+      );
+    }
+
+    return {
+      id: resource.id,
+      slug: resource.slug,
+      category: resource.category as ContentCategory,
+      resourceType: resource.resourceType as ContentResourceType,
+      version: {
+        id: v.id,
+        versionNumber: v.versionNumber,
+        title: v.title,
+        summary: v.summary,
+        bodyMarkdown: v.bodyMarkdown,
+        sourceReference: v.sourceReference,
+        publishedAt: v.publishedAt,
+        validFrom: v.validFrom,
+        validTo: v.validTo,
+      },
+    };
   }
 }

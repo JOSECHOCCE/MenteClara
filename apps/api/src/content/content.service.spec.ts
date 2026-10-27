@@ -51,6 +51,7 @@ describe("ContentService (CM-CNT-002 / CM-CNT-003)", () => {
         create: vi.fn(),
         update: vi.fn(),
         findMany: vi.fn(),
+        count: vi.fn(),
       },
       contentVersion: {
         findUnique: vi.fn(),
@@ -731,6 +732,124 @@ describe("ContentService (CM-CNT-002 / CM-CNT-003)", () => {
       await expect(
         service.archiveVersion("ver-already-arch", mockReviewer.id),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe("getLibraryCatalog (CM-CNT-006)", () => {
+    it("obtiene catálogo paginado de recursos publicados con su versión vigente", async () => {
+      const mockResources = [
+        {
+          id: "res-1",
+          slug: "tecnicas-respiracion",
+          category: ContentCategory.ANXIETY,
+          resourceType: ContentResourceType.ARTICLE,
+          currentVersionId: "v-1",
+          versions: [
+            {
+              id: "v-1",
+              versionNumber: 1,
+              title: "Técnicas de respiración",
+              summary: "Guía práctica",
+              sourceReference: "MINSA 2024",
+              status: ContentVersionStatus.PUBLISHED,
+              publishedAt: new Date("2026-01-01"),
+              validFrom: new Date("2026-01-01"),
+              validTo: null,
+            },
+          ],
+        },
+      ];
+
+      prismaMock.contentResource.findMany.mockResolvedValue(mockResources);
+      prismaMock.contentResource.count.mockResolvedValue(1);
+
+      const result = await service.getLibraryCatalog({
+        category: ContentCategory.ANXIETY,
+        page: 1,
+        limit: 10,
+      });
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].slug).toBe("tecnicas-respiracion");
+      expect(result.items[0].currentVersion.title).toBe(
+        "Técnicas de respiración",
+      );
+      expect(result.total).toBe(1);
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(10);
+    });
+
+    it("aplica filtro de búsqueda por texto libre q", async () => {
+      prismaMock.contentResource.findMany.mockResolvedValue([]);
+      prismaMock.contentResource.count.mockResolvedValue(0);
+
+      const result = await service.getLibraryCatalog({
+        q: "mindfulness",
+      });
+
+      expect(result.items).toHaveLength(0);
+      expect(prismaMock.contentResource.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: expect.arrayContaining([
+              expect.objectContaining({
+                slug: { contains: "mindfulness", mode: "insensitive" },
+              }),
+            ]),
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("getLibraryResourceBySlug (CM-CNT-006)", () => {
+    it("retorna detalle completo con cuerpo Markdown y fuente verificable para slug existente", async () => {
+      prismaMock.contentResource.findUnique.mockResolvedValue({
+        id: "res-detail-1",
+        slug: "higiene-del-sueno",
+        category: ContentCategory.SLEEP,
+        resourceType: ContentResourceType.ARTICLE,
+        versions: [
+          {
+            id: "ver-detail-1",
+            versionNumber: 1,
+            title: "Pautas de higiene del sueño",
+            summary: "Estrategias para descansar",
+            bodyMarkdown: "## Contenido extenso de higiene del sueño...",
+            sourceReference: "Guía MINSA de Sueño 2024",
+            status: ContentVersionStatus.PUBLISHED,
+            publishedAt: new Date(),
+            validFrom: new Date(),
+            validTo: null,
+          },
+        ],
+      });
+
+      const detail =
+        await service.getLibraryResourceBySlug("higiene-del-sueno");
+
+      expect(detail.slug).toBe("higiene-del-sueno");
+      expect(detail.version.title).toBe("Pautas de higiene del sueño");
+      expect(detail.version.bodyMarkdown).toContain("Contenido extenso");
+      expect(detail.version.sourceReference).toBe("Guía MINSA de Sueño 2024");
+    });
+
+    it("lanza NotFoundException si el recurso no existe o no tiene versión publicada", async () => {
+      prismaMock.contentResource.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.getLibraryResourceBySlug("slug-inexistente"),
+      ).rejects.toThrow(NotFoundException);
+
+      prismaMock.contentResource.findUnique.mockResolvedValue({
+        id: "res-sin-pub",
+        slug: "sin-publicar",
+        versions: [], // Sin versión publicada
+      });
+
+      await expect(
+        service.getLibraryResourceBySlug("sin-publicar"),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

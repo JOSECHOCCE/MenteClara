@@ -16,6 +16,7 @@ import {
   isValidVersionStatusTransition,
   canPublishVersion,
   canArchiveVersion,
+  filterPublishedLibraryItems,
 } from "./content";
 
 describe("Contratos de Contenido Versionado y Metadatos (CM-CNT-001)", () => {
@@ -342,6 +343,114 @@ describe("Contratos de Contenido Versionado y Metadatos (CM-CNT-001)", () => {
         true,
       );
       expect(canArchiveVersion(ContentVersionStatus.ARCHIVED)).toBe(false);
+    });
+  });
+
+  describe("Consulta de Biblioteca con Filtros y Búsqueda (CM-CNT-006)", () => {
+    const mockLibrary = [
+      {
+        id: "res-1",
+        slug: "tecnicas-respiracion-diafragmatica",
+        category: ContentCategory.ANXIETY,
+        resourceType: ContentResourceType.ARTICLE,
+        currentVersion: {
+          id: "v-1",
+          versionNumber: 1,
+          title: "Técnicas de respiración diafragmática para la calma",
+          summary: "Ejercicios prácticos de respiración",
+          sourceReference: "MINSA 2024",
+          status: ContentVersionStatus.PUBLISHED,
+        },
+      },
+      {
+        id: "res-2",
+        slug: "higiene-sueno-universitarios",
+        category: ContentCategory.SLEEP,
+        resourceType: ContentResourceType.ARTICLE,
+        currentVersion: {
+          id: "v-2",
+          versionNumber: 2,
+          title: "Pautas de higiene del sueño para universitarios",
+          summary: "Estrategias para un descanso reparador",
+          sourceReference: "OMS 2024",
+          status: ContentVersionStatus.PUBLISHED,
+        },
+      },
+      {
+        id: "res-3",
+        slug: "guia-borrador-no-publicada",
+        category: ContentCategory.STRESS,
+        resourceType: ContentResourceType.ARTICLE,
+        currentVersion: {
+          id: "v-3",
+          versionNumber: 1,
+          title: "Borrador de manejo del estrés",
+          summary: "En revisión",
+          sourceReference: "Borrador",
+          status: ContentVersionStatus.DRAFT, // NO PUBLISHED
+        },
+      },
+      {
+        id: "res-4",
+        slug: "simulador-ansiedad-examenes",
+        category: ContentCategory.ANXIETY,
+        resourceType: ContentResourceType.SIMULATOR_CONTENT,
+        currentVersion: {
+          id: "v-4",
+          versionNumber: 1,
+          title: "Simulador de afrontamiento ante exámenes",
+          summary: "Simulación interactiva paso a paso",
+          sourceReference: "UNSCH 2024",
+          status: ContentVersionStatus.PUBLISHED,
+        },
+      },
+    ];
+
+    it("excluye de forma estricta recursos en borrador o no publicados (RF-CONT-03/CA-01)", () => {
+      const result = filterPublishedLibraryItems(mockLibrary as any, {});
+      expect(result.total).toBe(3);
+      expect(result.items.some((i: any) => i.id === "res-3")).toBe(false);
+    });
+
+    it("filtra por categoría temática", () => {
+      const result = filterPublishedLibraryItems(mockLibrary as any, {
+        category: ContentCategory.SLEEP,
+      });
+      expect(result.total).toBe(1);
+      expect(result.items[0].id).toBe("res-2");
+    });
+
+    it("filtra por tipo de recurso", () => {
+      const result = filterPublishedLibraryItems(mockLibrary as any, {
+        resourceType: ContentResourceType.SIMULATOR_CONTENT,
+      });
+      expect(result.total).toBe(1);
+      expect(result.items[0].id).toBe("res-4");
+    });
+
+    it("busca por texto libre (q) en título o resumen", () => {
+      const result = filterPublishedLibraryItems(mockLibrary as any, {
+        q: "respiración",
+      });
+      expect(result.total).toBe(1);
+      expect(result.items[0].id).toBe("res-1");
+    });
+
+    it("aplica paginación determinista (page, limit)", () => {
+      const page1 = filterPublishedLibraryItems(mockLibrary as any, {
+        page: 1,
+        limit: 2,
+      });
+      expect(page1.items).toHaveLength(2);
+      expect(page1.total).toBe(3);
+      expect(page1.totalPages).toBe(2);
+
+      const page2 = filterPublishedLibraryItems(mockLibrary as any, {
+        page: 2,
+        limit: 2,
+      });
+      expect(page2.items).toHaveLength(1);
+      expect(page2.items[0].id).toBe("res-4");
     });
   });
 });
