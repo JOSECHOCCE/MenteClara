@@ -1,0 +1,259 @@
+import {
+  Injectable,
+  Inject,
+  ConflictException,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
+import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
+import { AuditService } from "../common/audit/audit.service.js";
+import {
+  ContentVersionStatus,
+  UserRole,
+  type AuthenticatedUser,
+} from "@campusmente/contracts";
+import {
+  CreateDraftResourceDto,
+  CreateContentVersionDto,
+  UpdateContentVersionDto,
+} from "./dto/content.dto.js";
+
+@Injectable()
+export class ContentService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AuditService) private readonly auditService: AuditService,
+  ) {}
+
+  /**
+   * Crea un nuevo recurso lógico con su versión inicial en estado borrador (DRAFT).
+   * Criterios RF-CONT-03/CA-01, CA-02 y HU-CONT-01/CA-01.
+   */
+  async createDraftResource(input: CreateDraftResourceDto, authorId: string) {
+    const existing = await this.prisma.contentResource.findUnique({
+      where: { slug: input.slug },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        `Ya existe un recurso registrado con el slug '${input.slug}'.`,
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const resource = await tx.contentResource.create({
+        data: {
+          slug: input.slug,
+          category: input.category,
+          resourceType: input.resourceType,
+          currentVersionId: null,
+        },
+      });
+
+      const version = await tx.contentVersion.create({
+        data: {
+          contentResourceId: resource.id,
+          versionNumber: 1,
+          title: input.title,
+          summary: input.summary ?? null,
+          bodyMarkdown: input.bodyMarkdown,
+          sourceReference: input.sourceReference,
+          status: ContentVersionStatus.DRAFT,
+          createdByUserId: authorId,
+        },
+      });
+
+      await this.auditService.record({
+        action: "CONTENT_DRAFT_CREATED",
+        entityType: "ContentResource",
+        entityId: resource.id,
+        actorId: authorId,
+        actorRole: UserRole.PSYCHOLOGIST,
+        outcome: "SUCCESS",
+        metadata: {
+          slug: resource.slug,
+          versionNumber: 1,
+          versionId: version.id,
+        },
+      });
+
+      return { resource, version };
+    });
+  }
+
+  /**
+   * Crea una nueva versión secuencial en estado DRAFT para un recurso existente.
+   */
+  async createDraftVersion(
+    resourceId: string,
+    input: CreateContentVersionDto,
+    authorId: string,
+  ) {
+    const resource = await this.prisma.contentResource.findUnique({
+      where: { id: resourceId },
+    });
+
+    if (!resource) {
+      throw new NotFoundException("Recurso de contenido no encontrado.");
+    }
+
+    const latestVersion = await this.prisma.contentVersion.findFirst({
+      where: { contentResourceId: resourceId },
+      orderBy: { versionNumber: "desc" },
+    });
+
+    const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
+
+    const version = await this.prisma.contentVersion.create({
+      data: {
+        contentResourceId: resourceId,
+        versionNumber: nextVersionNumber,
+        title: input.title,
+        summary: input.summary ?? null,
+        bodyMarkdown: input.bodyMarkdown,
+        sourceReference: input.sourceReference,
+        status: ContentVersionStatus.DRAFT,
+        createdByUserId: authorId,
+      },
+    });
+
+    await this.auditService.record({
+      action: "CONTENT_DRAFT_CREATED",
+      entityType: "ContentVersion",
+      entityId: version.id,
+      actorId: authorId,
+      actorRole: UserRole.PSYCHOLOGIST,
+      outcome: "SUCCESS",
+      metadata: {
+        contentResourceId: resourceId,
+        versionNumber: nextVersionNumber,
+      },
+    });
+
+    return version;
+  }
+
+  /**
+   * Actualiza el contenido de una versión en borrador.
+   * RNF-MOD-05: Si la versión está en PUBLISHED o ARCHIVED, la edición está estrictamente prohibida.
+   */
+  async updateDraftVersion(
+    versionId: string,
+    input: UpdateContentVersionDto,
+    editorId: string,
+  ) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    if (
+      version.status === ContentVersionStatus.PUBLISHED ||
+      version.status === ContentVersionStatus.ARCHIVED
+    ) {
+      throw new BadRequestException(
+        "Una versión publicada o archivada es inmutable (RNF-MOD-05). Debe crear una nueva versión borrador.",
+      );
+    }
+
+    const updated = await this.prisma.contentVersion.update({
+      where: { id: versionId },
+      data: {
+        ...(input.title !== undefined && { title: input.title }),
+        ...(input.summary !== undefined && { summary: input.summary }),
+        ...(input.bodyMarkdown !== undefined && {
+          bodyMarkdown: input.bodyMarkdown,
+        }),
+        ...(input.sourceReference !== undefined && {
+          sourceReference: input.sourceReference,
+        }),
+      },
+    });
+
+    await this.auditService.record({
+      action: "CONTENT_DRAFT_UPDATED",
+      entityType: "ContentVersion",
+      entityId: versionId,
+      actorId: editorId,
+      actorRole: UserRole.PSYCHOLOGIST,
+      outcome: "SUCCESS",
+      metadata: {
+        versionNumber: version.versionNumber,
+      },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Consulta una versión de contenido con control de aislamiento para estudiantes.
+   * RF-CONT-03/CA-01: Un borrador no es visible al estudiante.
+   */
+  async getDraftVersion(versionId: string, user: AuthenticatedUser) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+      include: { resource: true },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    const isStudent =
+      user.role === UserRole.STUDENT ||
+      (user.roles &&
+        user.roles.includes(UserRole.STUDENT) &&
+        !user.roles.includes(UserRole.PSYCHOLOGIST) &&
+        !user.roles.includes(UserRole.ADMIN) &&
+        !user.roles.includes(UserRole.CLINICAL_REVIEWER));
+
+    if (isStudent && version.status !== ContentVersionStatus.PUBLISHED) {
+      throw new ForbiddenException(
+        "Los estudiantes no tienen autorización para consultar borradores no publicados (RF-CONT-03/CA-01).",
+      );
+    }
+
+    return version;
+  }
+
+  /**
+   * Lista todos los borradores pendientes de revisión o publicación para personal clínico.
+   */
+  async listDrafts(user: AuthenticatedUser) {
+    const isStudent =
+      user.role === UserRole.STUDENT ||
+      (user.roles &&
+        user.roles.includes(UserRole.STUDENT) &&
+        !user.roles.includes(UserRole.PSYCHOLOGIST) &&
+        !user.roles.includes(UserRole.ADMIN) &&
+        !user.roles.includes(UserRole.CLINICAL_REVIEWER));
+
+    if (isStudent) {
+      throw new ForbiddenException(
+        "Los estudiantes no tienen autorización para listar borradores no publicados (RF-CONT-03/CA-01).",
+      );
+    }
+
+    return this.prisma.contentVersion.findMany({
+      where: {
+        status: {
+          in: [
+            ContentVersionStatus.DRAFT,
+            ContentVersionStatus.IN_REVIEW,
+            ContentVersionStatus.APPROVED,
+          ],
+        },
+      },
+      include: {
+        resource: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+  }
+}

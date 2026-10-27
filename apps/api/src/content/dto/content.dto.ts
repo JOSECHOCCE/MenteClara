@@ -71,6 +71,73 @@ export type CreateContentVersionDto = z.infer<
 >;
 
 /**
+ * DTO para crear un recurso completo con su primer borrador integrado.
+ */
+export const createDraftResourceDtoSchema =
+  createContentResourceDtoSchema.extend({
+    title: z
+      .string({ required_error: "El título es obligatorio" })
+      .trim()
+      .min(1, "El título no puede estar vacío")
+      .max(250, "El título no puede exceder los 250 caracteres"),
+    summary: z
+      .string()
+      .trim()
+      .max(1000, "El resumen no puede exceder 1000 caracteres")
+      .optional(),
+    bodyMarkdown: z
+      .string({ required_error: "El cuerpo de contenido es obligatorio" })
+      .trim()
+      .min(1, "El cuerpo de contenido no puede estar vacío"),
+    sourceReference: z
+      .string({
+        required_error:
+          "La fuente bibliográfica o clínica es obligatoria (RF-CONT-06/CA-01)",
+      })
+      .trim()
+      .min(
+        1,
+        "La fuente bibliográfica o clínica es obligatoria y no puede estar vacía (RF-CONT-06/CA-01)",
+      ),
+  });
+
+export type CreateDraftResourceDto = z.infer<
+  typeof createDraftResourceDtoSchema
+>;
+
+/**
+ * DTO para actualización de una versión en estado borrador.
+ * RNF-MOD-05: Solo aplicable a DRAFT / IN_REVIEW; PUBLISHED es inmutable.
+ */
+export const updateContentVersionDtoSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "El título no puede estar vacío")
+    .max(250, "El título no puede exceder los 250 caracteres")
+    .optional(),
+  summary: z
+    .string()
+    .trim()
+    .max(1000, "El resumen no puede exceder 1000 caracteres")
+    .optional(),
+  bodyMarkdown: z
+    .string()
+    .trim()
+    .min(1, "El cuerpo no puede estar vacío")
+    .optional(),
+  sourceReference: z
+    .string()
+    .trim()
+    .min(1, "La fuente no puede estar vacía (RF-CONT-06/CA-01)")
+    .optional(),
+});
+
+export type UpdateContentVersionDto = z.infer<
+  typeof updateContentVersionDtoSchema
+>;
+
+/**
  * DTO para la revisión clínica de una versión.
  */
 export const submitContentReviewDtoSchema = z

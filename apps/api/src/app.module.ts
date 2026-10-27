@@ -17,6 +17,7 @@ import {
   SecurityHeadersMiddleware,
 } from "./common/index.js";
 import { IdentityModule, SessionAuthMiddleware } from "./identity/index.js";
+import { ContentModule } from "./content/index.js";
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { IdentityModule, SessionAuthMiddleware } from "./identity/index.js";
     IdempotencyModule,
     RateLimitModule,
     IdentityModule,
+    ContentModule,
   ],
   controllers: [CsrfController],
   providers: [
@@ -66,4 +68,3 @@ export class AppModule implements NestModule {
       .forRoutes("*");
   }
 }
-
