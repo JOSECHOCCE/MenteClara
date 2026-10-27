@@ -10,13 +10,18 @@ import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
 import {
   ContentVersionStatus,
+  ContentReviewDecision,
   UserRole,
+  canSubmitForReview,
+  canReviewVersion,
+  isSelfReview,
   type AuthenticatedUser,
 } from "@campusmente/contracts";
 import {
   CreateDraftResourceDto,
   CreateContentVersionDto,
   UpdateContentVersionDto,
+  SubmitContentReviewDto,
 } from "./dto/content.dto.js";
 
 @Injectable()
@@ -254,6 +259,167 @@ export class ContentService {
       orderBy: {
         createdAt: "desc",
       },
+    });
+  }
+
+  /**
+   * Envía una versión en estado DRAFT o CHANGES_REQUESTED a revisión clínica.
+   * Criterio CM-CNT-003.
+   */
+  async submitForReview(versionId: string, authorId: string) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    if (!canSubmitForReview(version.status as ContentVersionStatus)) {
+      throw new BadRequestException(
+        "Solo las versiones en estado DRAFT o CHANGES_REQUESTED pueden ser enviadas a revisión.",
+      );
+    }
+
+    const updated = await this.prisma.contentVersion.update({
+      where: { id: versionId },
+      data: { status: ContentVersionStatus.IN_REVIEW },
+    });
+
+    await this.auditService.record({
+      action: "CONTENT_VERSION_SUBMITTED_FOR_REVIEW",
+      entityType: "ContentVersion",
+      entityId: versionId,
+      actorId: authorId,
+      actorRole: UserRole.PSYCHOLOGIST,
+      outcome: "SUCCESS",
+      metadata: {
+        versionNumber: version.versionNumber,
+        previousStatus: version.status,
+      },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Realiza la evaluación clínica por pares de una versión en estado IN_REVIEW.
+   * Segregación de roles: Prohíbe autorrevisión del autor.
+   * Criterio CM-CNT-003.
+   */
+  async reviewVersion(
+    versionId: string,
+    input: SubmitContentReviewDto,
+    reviewer: AuthenticatedUser,
+  ) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    if (!canReviewVersion(version.status as ContentVersionStatus)) {
+      throw new BadRequestException(
+        "Solo las versiones en estado IN_REVIEW pueden ser evaluadas.",
+      );
+    }
+
+    if (isSelfReview(version.createdByUserId, reviewer.id)) {
+      throw new BadRequestException(
+        "Un autor no puede revisar ni aprobar su propio contenido. Se requiere revisión por pares clínicos.",
+      );
+    }
+
+    let nextStatus: ContentVersionStatus;
+    let approvedBy: string | null = null;
+
+    if (input.decision === ContentReviewDecision.APPROVED) {
+      nextStatus = ContentVersionStatus.APPROVED;
+      approvedBy = reviewer.id;
+    } else if (input.decision === ContentReviewDecision.CHANGES_REQUESTED) {
+      nextStatus = ContentVersionStatus.CHANGES_REQUESTED;
+    } else {
+      nextStatus = ContentVersionStatus.ARCHIVED;
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const review = await tx.contentReview.create({
+        data: {
+          contentVersionId: versionId,
+          reviewerUserId: reviewer.id,
+          decision: input.decision,
+          comments: input.comments ?? null,
+          reviewedAt: new Date(),
+        },
+      });
+
+      const updatedVersion = await tx.contentVersion.update({
+        where: { id: versionId },
+        data: {
+          status: nextStatus,
+          approvedByUserId: approvedBy,
+        },
+      });
+
+      await this.auditService.record({
+        action: "CONTENT_VERSION_REVIEWED",
+        entityType: "ContentVersion",
+        entityId: versionId,
+        actorId: reviewer.id,
+        actorRole: UserRole.CLINICAL_REVIEWER,
+        outcome: "SUCCESS",
+        metadata: {
+          versionNumber: version.versionNumber,
+          decision: input.decision,
+          newStatus: nextStatus,
+        },
+      });
+
+      return { review, version: updatedVersion };
+    });
+  }
+
+  /**
+   * Consulta el historial inmutable de revisiones de una versión de contenido.
+   * Restringido a personal clínico y administradores.
+   */
+  async getVersionReviews(versionId: string, user: AuthenticatedUser) {
+    const version = await this.prisma.contentVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!version) {
+      throw new NotFoundException("Versión de contenido no encontrada.");
+    }
+
+    const isStudent =
+      user.role === UserRole.STUDENT ||
+      (user.roles &&
+        user.roles.includes(UserRole.STUDENT) &&
+        !user.roles.includes(UserRole.PSYCHOLOGIST) &&
+        !user.roles.includes(UserRole.ADMIN) &&
+        !user.roles.includes(UserRole.CLINICAL_REVIEWER));
+
+    if (isStudent) {
+      throw new ForbiddenException(
+        "Los estudiantes no tienen autorización para consultar revisiones clínicas.",
+      );
+    }
+
+    return this.prisma.contentReview.findMany({
+      where: { contentVersionId: versionId },
+      include: {
+        reviewer: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { reviewedAt: "desc" },
     });
   }
 }

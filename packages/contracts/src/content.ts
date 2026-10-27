@@ -37,6 +37,7 @@ export enum ContentVersionStatus {
   DRAFT = "DRAFT",
   IN_REVIEW = "IN_REVIEW",
   APPROVED = "APPROVED",
+  CHANGES_REQUESTED = "CHANGES_REQUESTED",
   PUBLISHED = "PUBLISHED",
   ARCHIVED = "ARCHIVED",
 }
@@ -269,4 +270,69 @@ export function isVersionEffective(
   }
 
   return true;
+}
+
+/**
+ * Determina si una versión puede ser enviada a revisión clínica.
+ * Solo borradores (DRAFT) o versiones con observaciones (CHANGES_REQUESTED) pueden postularse a revisión.
+ */
+export function canSubmitForReview(status: ContentVersionStatus): boolean {
+  return (
+    status === ContentVersionStatus.DRAFT ||
+    status === ContentVersionStatus.CHANGES_REQUESTED
+  );
+}
+
+/**
+ * Determina si una versión admite evaluación clínica por pares.
+ * Solo versiones formalmente en estado IN_REVIEW pueden ser evaluadas.
+ */
+export function canReviewVersion(status: ContentVersionStatus): boolean {
+  return status === ContentVersionStatus.IN_REVIEW;
+}
+
+/**
+ * Determina si el revisor propuesto es el mismo autor de la versión (autorrevisión).
+ * En CampusMente v2, la revisión por pares clínicos exige segregación estricta de funciones.
+ */
+export function isSelfReview(
+  authorUserId: string,
+  reviewerUserId: string,
+): boolean {
+  if (!authorUserId || !reviewerUserId) {
+    return false;
+  }
+  return authorUserId === reviewerUserId;
+}
+
+/**
+ * Valida la transición de estado de una versión según el ciclo de vida editorial formal.
+ */
+export function isValidVersionStatusTransition(
+  from: ContentVersionStatus,
+  to: ContentVersionStatus,
+): boolean {
+  switch (from) {
+    case ContentVersionStatus.DRAFT:
+      return to === ContentVersionStatus.IN_REVIEW;
+    case ContentVersionStatus.CHANGES_REQUESTED:
+      return to === ContentVersionStatus.IN_REVIEW;
+    case ContentVersionStatus.IN_REVIEW:
+      return (
+        to === ContentVersionStatus.APPROVED ||
+        to === ContentVersionStatus.CHANGES_REQUESTED ||
+        to === ContentVersionStatus.ARCHIVED
+      );
+    case ContentVersionStatus.APPROVED:
+      return (
+        to === ContentVersionStatus.PUBLISHED ||
+        to === ContentVersionStatus.ARCHIVED
+      );
+    case ContentVersionStatus.PUBLISHED:
+      return to === ContentVersionStatus.ARCHIVED;
+    case ContentVersionStatus.ARCHIVED:
+      return false;
+    default:
+      return false;
+  }
 }

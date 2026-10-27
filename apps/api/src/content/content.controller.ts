@@ -19,6 +19,8 @@ import {
   CreateContentVersionDto,
   updateContentVersionDtoSchema,
   UpdateContentVersionDto,
+  submitContentReviewDtoSchema,
+  SubmitContentReviewDto,
 } from "./dto/content.dto.js";
 
 @Controller("content")
@@ -95,5 +97,50 @@ export class ContentController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.contentService.getDraftVersion(versionId, user);
+  }
+
+  /**
+   * Postula una versión en borrador a revisión clínica.
+   * Criterio CM-CNT-003.
+   */
+  @Post("versions/:versionId/submit-review")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.PSYCHOLOGIST, UserRole.CLINICAL_REVIEWER, UserRole.ADMIN)
+  async submitForReview(
+    @Param("versionId") versionId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.contentService.submitForReview(versionId, user.id);
+  }
+
+  /**
+   * Evalúa clínicamente una versión en estado IN_REVIEW (aprobar, cambios o rechazar).
+   * Restringido a revisores clínicos y administradores.
+   * Criterio CM-CNT-003.
+   */
+  @Post("versions/:versionId/review")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.CLINICAL_REVIEWER, UserRole.ADMIN)
+  async reviewVersion(
+    @Param("versionId") versionId: string,
+    @Body(new ZodValidationPipe(submitContentReviewDtoSchema))
+    body: SubmitContentReviewDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.contentService.reviewVersion(versionId, body, user);
+  }
+
+  /**
+   * Consulta el historial inmutable de revisiones clínicas de una versión.
+   * Criterio CM-CNT-003.
+   */
+  @Get("versions/:versionId/reviews")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.PSYCHOLOGIST, UserRole.CLINICAL_REVIEWER, UserRole.ADMIN)
+  async getVersionReviews(
+    @Param("versionId") versionId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.contentService.getVersionReviews(versionId, user);
   }
 }

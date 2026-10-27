@@ -871,20 +871,28 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
   describe("Encabezados de Seguridad Web y Sanitización de Renderizado (CM-SEC-007 / RNF-SEC-07, RNF-SEC-12)", () => {
     it("debe generar encabezados de seguridad web por defecto con CSP restrictiva y anti-framing (RNF-SEC-12/CA-01, CA-02)", () => {
       expect(DEFAULT_SECURITY_HEADERS["X-Frame-Options"]).toBe("DENY");
-      expect(DEFAULT_SECURITY_HEADERS["X-Content-Type-Options"]).toBe("nosniff");
+      expect(DEFAULT_SECURITY_HEADERS["X-Content-Type-Options"]).toBe(
+        "nosniff",
+      );
 
       const headers = buildSecurityHeaders();
 
       // Anti-framing (Clickjacking)
       expect(headers["X-Frame-Options"]).toBe("DENY");
-      expect(headers["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
+      expect(headers["Content-Security-Policy"]).toContain(
+        "frame-ancestors 'none'",
+      );
 
       // MIME Sniffing y Referrer
       expect(headers["X-Content-Type-Options"]).toBe("nosniff");
-      expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
+      expect(headers["Referrer-Policy"]).toBe(
+        "strict-origin-when-cross-origin",
+      );
 
       // CSP directivas críticas
-      expect(headers["Content-Security-Policy"]).toContain("default-src 'self'");
+      expect(headers["Content-Security-Policy"]).toContain(
+        "default-src 'self'",
+      );
       expect(headers["Content-Security-Policy"]).toContain("object-src 'none'");
       expect(headers["Content-Security-Policy"]).toContain("base-uri 'self'");
 
@@ -909,7 +917,10 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
     it("debe permitir extender orígenes en connect-src para APIs y servicios externos permitidos", () => {
       const customHeaders = buildSecurityHeaders({
-        extraConnectSrc: ["https://api.campusmente.pe", "wss://realtime.campusmente.pe"],
+        extraConnectSrc: [
+          "https://api.campusmente.pe",
+          "wss://realtime.campusmente.pe",
+        ],
       });
       expect(customHeaders["Content-Security-Policy"]).toContain(
         "connect-src 'self' https://api.campusmente.pe wss://realtime.campusmente.pe",
@@ -938,7 +949,8 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
     it("debe neutralizar scripts, atributos de eventos y protocolos peligrosos en sanitizeHtmlContent (RNF-SEC-07/CA-02)", () => {
       // 1. Script tag
-      const maliciousScript = "<p>Hola</p><script>alert('pwned')</script><span>Mundo</span>";
+      const maliciousScript =
+        "<p>Hola</p><script>alert('pwned')</script><span>Mundo</span>";
       const sanitizedScript = sanitizeHtmlContent(maliciousScript);
       expect(sanitizedScript).not.toContain("<script>");
       expect(sanitizedScript).not.toContain("alert('pwned')");
@@ -969,7 +981,8 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
     });
 
     it("debe sanitizar fragmentos HTML incrustados en texto Markdown preservando sintaxis legítima", () => {
-      const rawMarkdown = "## Título\n**Importante** <script>alert(1)</script> y un <a href=\"javascript:evil()\">link</a>";
+      const rawMarkdown =
+        '## Título\n**Importante** <script>alert(1)</script> y un <a href="javascript:evil()">link</a>';
       const sanitized = sanitizeMarkdownText(rawMarkdown);
       expect(sanitized).toContain("## Título");
       expect(sanitized).toContain("**Importante**");
@@ -1059,7 +1072,9 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
       // Rechaza menores a longitud mínima (8 caracteres)
       expect(validatePasswordPolicy("1234567").valid).toBe(false);
-      expect(validatePasswordPolicy("short").error).toContain("al menos 8 caracteres");
+      expect(validatePasswordPolicy("short").error).toContain(
+        "al menos 8 caracteres",
+      );
 
       // Rechaza mayores a 128 caracteres
       const overlyLong = "a".repeat(129);
@@ -1076,8 +1091,12 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       const hash2 = await hashPassword(password);
 
       // El hash debe cumplir con el formato estructurado $scrypt$
-      expect(hash1).toMatch(/^\$scrypt\$N=16384,r=8,p=1\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
-      expect(hash2).toMatch(/^\$scrypt\$N=16384,r=8,p=1\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
+      expect(hash1).toMatch(
+        /^\$scrypt\$N=16384,r=8,p=1\$[a-f0-9]{32}\$[a-f0-9]{128}$/,
+      );
+      expect(hash2).toMatch(
+        /^\$scrypt\$N=16384,r=8,p=1\$[a-f0-9]{32}\$[a-f0-9]{128}$/,
+      );
 
       // Dos hashes de la misma contraseña deben ser distintos debido a la sal aleatoria
       expect(hash1).not.toBe(hash2);
@@ -1110,8 +1129,12 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
         "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRmb3JkZW1v$CampusMente2026SyntheticPasswordHash";
 
       // Contraseña canónica sintética de demo
-      expect(await verifyPassword("CampusMente2026!", syntheticSeedHash)).toBe(true);
-      expect(await verifyPassword("PasswordIncorrecta!", syntheticSeedHash)).toBe(false);
+      expect(await verifyPassword("CampusMente2026!", syntheticSeedHash)).toBe(
+        true,
+      );
+      expect(
+        await verifyPassword("PasswordIncorrecta!", syntheticSeedHash),
+      ).toBe(false);
     });
 
     it("debe identificar si un string es un hash de contraseña estructurado (RNF-SEC-02/CA-01)", async () => {
@@ -1122,7 +1145,9 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
           "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRmb3JkZW1v$hash",
         ),
       ).toBe(true);
-      expect(isHashedPassword("$2b$12$eCO8h8e.Q6Hj2l.syntheticHash")).toBe(true);
+      expect(isHashedPassword("$2b$12$eCO8h8e.Q6Hj2l.syntheticHash")).toBe(
+        true,
+      );
 
       // Descarta contraseñas en texto plano
       expect(isHashedPassword("MiPassword123!")).toBe(false);
@@ -1137,7 +1162,8 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
   describe("Sesiones y Autenticación (CM-IDN-003 / RF-AUTH-03, RNF-SEC-05)", () => {
     it("debe generar hash SHA-256 determinista para tokens de sesión (RNF-SEC-02/CA-01)", () => {
-      const rawToken = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+      const rawToken =
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
       const hash1 = hashSessionToken(rawToken);
       const hash2 = hashSessionToken(rawToken);
 
@@ -1166,7 +1192,9 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
     it("debe definir las constantes y duración canónica de sesión (7 días)", () => {
       expect(SESSION_CONSTRAINTS.TOKEN_BYTES).toBe(32);
-      expect(SESSION_CONSTRAINTS.DEFAULT_DURATION_MS).toBe(7 * 24 * 60 * 60 * 1000);
+      expect(SESSION_CONSTRAINTS.DEFAULT_DURATION_MS).toBe(
+        7 * 24 * 60 * 60 * 1000,
+      );
       expect(SESSION_CONSTRAINTS.INACTIVITY_LIMIT_MS).toBe(24 * 60 * 60 * 1000);
     });
   });
@@ -1206,7 +1234,8 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
         to: "estudiante.test@unsch.edu.pe",
         recipientName: "María Huamán",
         resetToken: "super-secure-opaque-token-12345",
-        resetUrl: "http://localhost:3000/auth/reset-password?token=super-secure-opaque-token-12345",
+        resetUrl:
+          "http://localhost:3000/auth/reset-password?token=super-secure-opaque-token-12345",
         expiresInMinutes: 15,
       };
 
@@ -1233,12 +1262,14 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
         to: "estudiante.test@unsch.edu.pe",
         recipientName: "Carlos Alanya",
         resetToken: "token-abc-987",
-        resetUrl: "http://localhost:3000/auth/reset-password?token=token-abc-987",
+        resetUrl:
+          "http://localhost:3000/auth/reset-password?token=token-abc-987",
         expiresInMinutes: 15,
       };
 
       const rendered = renderPasswordResetEmailTemplate(payload);
-      const combined = `${rendered.subject} ${rendered.text} ${rendered.html}`.toLowerCase();
+      const combined =
+        `${rendered.subject} ${rendered.text} ${rendered.html}`.toLowerCase();
 
       const forbiddenClinicalKeywords = [
         /\bdepresi[oó]n\b/,
@@ -1262,7 +1293,8 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
         to: "estudiante.xss@unsch.edu.pe",
         recipientName: "<script>alert('xss')</script> & Juan",
         resetToken: "token-xss-123",
-        resetUrl: "http://localhost:3000/auth/reset-password?token=token-xss-123",
+        resetUrl:
+          "http://localhost:3000/auth/reset-password?token=token-xss-123",
         expiresInMinutes: 15,
       };
 
@@ -1348,7 +1380,9 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(general?.version).toBe("1.0");
       expect(general?.requiredFor).toContain("ASSESSMENT");
       expect(general?.requiredFor).toContain("QR");
-      expect(general?.contentMarkdown).toContain("Consentimiento Informado General");
+      expect(general?.contentMarkdown).toContain(
+        "Consentimiento Informado General",
+      );
 
       const llm = findCanonicalConsentVersion(ConsentCode.LLM_LIMITS);
       expect(llm).toBeDefined();
@@ -1366,17 +1400,33 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
 
     it("debe calcular el resumen de consentimientos del usuario reconociendo aceptaciones y exigiendo re-aceptación ante cambios materiales de versión (RF-AUTH-06/CA-03, RNF-PRI-02/CA-02)", () => {
       // Caso 1: Usuario sin aceptaciones
-      const emptySummary = computeUserConsentSummary([], CANONICAL_CONSENT_VERSIONS);
+      const emptySummary = computeUserConsentSummary(
+        [],
+        CANONICAL_CONSENT_VERSIONS,
+      );
       expect(emptySummary.generalAccepted).toBe(false);
       expect(emptySummary.llmAccepted).toBe(false);
       expect(emptySummary.qrSharingAccepted).toBe(false);
 
       // Caso 2: Usuario aceptó v1.0 vigente de GENERAL_PRIVACY y LLM_LIMITS
       const acceptedConsents = [
-        { code: "GENERAL_PRIVACY", version: "1.0", status: "ACCEPTED", acceptedAt: new Date() },
-        { code: "LLM_LIMITS", version: "1.0", status: "ACCEPTED", acceptedAt: new Date() },
+        {
+          code: "GENERAL_PRIVACY",
+          version: "1.0",
+          status: "ACCEPTED",
+          acceptedAt: new Date(),
+        },
+        {
+          code: "LLM_LIMITS",
+          version: "1.0",
+          status: "ACCEPTED",
+          acceptedAt: new Date(),
+        },
       ];
-      const summary2 = computeUserConsentSummary(acceptedConsents, CANONICAL_CONSENT_VERSIONS);
+      const summary2 = computeUserConsentSummary(
+        acceptedConsents,
+        CANONICAL_CONSENT_VERSIONS,
+      );
       expect(summary2.generalAccepted).toBe(true);
       expect(summary2.llmAccepted).toBe(true);
       expect(summary2.qrSharingAccepted).toBe(false);
@@ -1386,13 +1436,12 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
         v.code === ConsentCode.GENERAL_PRIVACY ? { ...v, version: "2.0" } : v,
       );
       // El usuario solo aceptó 1.0, por lo que ante v2.0 se exige re-aceptación (generalAccepted = false)
-      const summaryV2 = computeUserConsentSummary(acceptedConsents, catalogWithV2);
+      const summaryV2 = computeUserConsentSummary(
+        acceptedConsents,
+        catalogWithV2,
+      );
       expect(summaryV2.generalAccepted).toBe(false); // Requiere nueva aceptación!
       expect(summaryV2.llmAccepted).toBe(true); // LLM sigue en 1.0, sigue aceptado
     });
   });
 });
-
-
-
-

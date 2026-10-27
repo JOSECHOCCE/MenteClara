@@ -42,10 +42,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
   - _Criterios_: Endpoints de autoría de borradores por roles autorizados (`PSYCHOLOGIST`, `CLINICAL_REVIEWER`, `ADMIN`); generación de slug; guardado en estado `DRAFT` no visible para estudiantes (`RF-CONT-03/CA-01`); inmutabilidad in situ de versiones publicadas (`RNF-MOD-05`); fuente obligatoria (`RF-CONT-06/CA-01`); 19 pruebas nuevas (9 unitarias, 10 de integración API).
   - _Evidencia_: [`docs/evidencias/cnt-002-draft-creation-edition.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-002-draft-creation-edition.md)
-- [ ] **CM-CNT-003**: Enviar a revisión, aprobar o devolver correcciones
+- [x] **CM-CNT-003**: Enviar a revisión, aprobar o devolver correcciones
   - _Dependencias_: CM-CNT-002, CM-SEC-004
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`
-  - _Criterios_: Transiciones de estado `DRAFT` -> `IN_REVIEW` -> `APPROVED` / `CHANGES_REQUESTED`; registro inmutable en `ContentReview`; autorización clínica.
+  - _Criterios_: Transiciones de estado `DRAFT` / `CHANGES_REQUESTED` -> `IN_REVIEW` -> `APPROVED` / `CHANGES_REQUESTED` / `ARCHIVED`; segregación estricta de funciones y prohibición de autorrevisión por pares (`isSelfReview`); registro inmutable en `ContentReview`; autorización clínica (`CLINICAL_REVIEWER`, `ADMIN`); aislamiento frente a estudiantes (`RF-CONT-03/CA-01`); 26 pruebas nuevas (4 en contracts, 11 unitarias, 11 de integración API).
+  - _Evidencia_: [`docs/evidencias/cnt-003-review-approval-changes.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cnt-003-review-approval-changes.md)
 - [ ] **CM-CNT-004**: Publicar, reemplazar y archivar versiones
   - _Dependencias_: CM-CNT-003, CM-SEC-005
   - _Superficies_: `packages/contracts/`, `apps/api/src/content/`, `apps/api/test/`

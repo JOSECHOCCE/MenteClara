@@ -10,11 +10,12 @@ import {
   ContentCategory,
   ContentResourceType,
   ContentVersionStatus,
+  ContentReviewDecision,
   UserRole,
   type AuthenticatedUser,
 } from "@campusmente/contracts";
 
-describe("ContentService (CM-CNT-002: Crear y editar borradores de recursos)", () => {
+describe("ContentService (CM-CNT-002 / CM-CNT-003)", () => {
   let service: ContentService;
   let prismaMock: any;
   let auditMock: any;
@@ -24,6 +25,14 @@ describe("ContentService (CM-CNT-002: Crear y editar borradores de recursos)", (
     email: "psicologo@unsch.edu.pe",
     role: UserRole.PSYCHOLOGIST,
     roles: [UserRole.PSYCHOLOGIST],
+    status: "ACTIVE" as any,
+  };
+
+  const mockReviewer: AuthenticatedUser = {
+    id: "reviewer-uuid-2",
+    email: "revisor.clinico@unsch.edu.pe",
+    role: UserRole.CLINICAL_REVIEWER,
+    roles: [UserRole.CLINICAL_REVIEWER],
     status: "ACTIVE" as any,
   };
 
@@ -47,6 +56,10 @@ describe("ContentService (CM-CNT-002: Crear y editar borradores de recursos)", (
         findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        findMany: vi.fn(),
+      },
+      contentReview: {
+        create: vi.fn(),
         findMany: vi.fn(),
       },
       $transaction: vi.fn((callback) => callback(prismaMock)),
@@ -298,6 +311,278 @@ describe("ContentService (CM-CNT-002: Crear y editar borradores de recursos)", (
         mockPsychologist,
       );
       expect(result.id).toBe("ver-uuid-draft");
+    });
+  });
+
+  describe("submitForReview (CM-CNT-003)", () => {
+    it("postula a revisión una versión en estado DRAFT cambiando a IN_REVIEW", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-draft-1",
+        status: ContentVersionStatus.DRAFT,
+        versionNumber: 1,
+        createdByUserId: mockPsychologist.id,
+      });
+
+      prismaMock.contentVersion.update.mockResolvedValue({
+        id: "ver-draft-1",
+        status: ContentVersionStatus.IN_REVIEW,
+        versionNumber: 1,
+      });
+
+      const result = await service.submitForReview(
+        "ver-draft-1",
+        mockPsychologist.id,
+      );
+
+      expect(result.status).toBe(ContentVersionStatus.IN_REVIEW);
+      expect(prismaMock.contentVersion.update).toHaveBeenCalledWith({
+        where: { id: "ver-draft-1" },
+        data: { status: ContentVersionStatus.IN_REVIEW },
+      });
+      expect(auditMock.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "CONTENT_VERSION_SUBMITTED_FOR_REVIEW",
+          entityId: "ver-draft-1",
+          actorId: mockPsychologist.id,
+        }),
+      );
+    });
+
+    it("permite postular a revisión una versión en estado CHANGES_REQUESTED", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-changes-1",
+        status: ContentVersionStatus.CHANGES_REQUESTED,
+        versionNumber: 2,
+        createdByUserId: mockPsychologist.id,
+      });
+
+      prismaMock.contentVersion.update.mockResolvedValue({
+        id: "ver-changes-1",
+        status: ContentVersionStatus.IN_REVIEW,
+        versionNumber: 2,
+      });
+
+      const result = await service.submitForReview(
+        "ver-changes-1",
+        mockPsychologist.id,
+      );
+      expect(result.status).toBe(ContentVersionStatus.IN_REVIEW);
+    });
+
+    it("rechaza con BadRequestException si la versión ya está en IN_REVIEW o PUBLISHED", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-in-rev",
+        status: ContentVersionStatus.IN_REVIEW,
+      });
+
+      await expect(
+        service.submitForReview("ver-in-rev", mockPsychologist.id),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("rechaza con NotFoundException si la versión no existe", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.submitForReview("no-existe", mockPsychologist.id),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe("reviewVersion (CM-CNT-003)", () => {
+    it("aprueba versión (APPROVED) por revisor clínico con segregación de autor", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-review-1",
+        versionNumber: 1,
+        status: ContentVersionStatus.IN_REVIEW,
+        createdByUserId: mockPsychologist.id, // Autor es mockPsychologist
+      });
+
+      prismaMock.contentReview.create.mockResolvedValue({
+        id: "rev-1",
+        contentVersionId: "ver-review-1",
+        reviewerUserId: mockReviewer.id,
+        decision: ContentReviewDecision.APPROVED,
+        comments: "Cumple con las guías clínicas institucionales",
+        reviewedAt: new Date(),
+      });
+
+      prismaMock.contentVersion.update.mockResolvedValue({
+        id: "ver-review-1",
+        status: ContentVersionStatus.APPROVED,
+        approvedByUserId: mockReviewer.id,
+      });
+
+      const result = await service.reviewVersion(
+        "ver-review-1",
+        {
+          decision: ContentReviewDecision.APPROVED,
+          comments: "Cumple con las guías clínicas institucionales",
+        },
+        mockReviewer,
+      );
+
+      expect(result.version.status).toBe(ContentVersionStatus.APPROVED);
+      expect(result.review.decision).toBe(ContentReviewDecision.APPROVED);
+      expect(prismaMock.contentReview.create).toHaveBeenCalled();
+      expect(prismaMock.contentVersion.update).toHaveBeenCalledWith({
+        where: { id: "ver-review-1" },
+        data: {
+          status: ContentVersionStatus.APPROVED,
+          approvedByUserId: mockReviewer.id,
+        },
+      });
+      expect(auditMock.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "CONTENT_VERSION_REVIEWED",
+          entityId: "ver-review-1",
+          actorId: mockReviewer.id,
+        }),
+      );
+    });
+
+    it("solicita cambios (CHANGES_REQUESTED) transicionando el estado a CHANGES_REQUESTED", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-review-2",
+        versionNumber: 1,
+        status: ContentVersionStatus.IN_REVIEW,
+        createdByUserId: mockPsychologist.id,
+      });
+
+      prismaMock.contentReview.create.mockResolvedValue({
+        id: "rev-2",
+        contentVersionId: "ver-review-2",
+        reviewerUserId: mockReviewer.id,
+        decision: ContentReviewDecision.CHANGES_REQUESTED,
+        comments: "Se requiere ampliar la bibliografía sobre mindfulness",
+        reviewedAt: new Date(),
+      });
+
+      prismaMock.contentVersion.update.mockResolvedValue({
+        id: "ver-review-2",
+        status: ContentVersionStatus.CHANGES_REQUESTED,
+        approvedByUserId: null,
+      });
+
+      const result = await service.reviewVersion(
+        "ver-review-2",
+        {
+          decision: ContentReviewDecision.CHANGES_REQUESTED,
+          comments: "Se requiere ampliar la bibliografía sobre mindfulness",
+        },
+        mockReviewer,
+      );
+
+      expect(result.version.status).toBe(
+        ContentVersionStatus.CHANGES_REQUESTED,
+      );
+    });
+
+    it("rechaza versión (REJECTED) transicionando a ARCHIVED", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-review-3",
+        versionNumber: 1,
+        status: ContentVersionStatus.IN_REVIEW,
+        createdByUserId: mockPsychologist.id,
+      });
+
+      prismaMock.contentReview.create.mockResolvedValue({
+        id: "rev-3",
+        contentVersionId: "ver-review-3",
+        reviewerUserId: mockReviewer.id,
+        decision: ContentReviewDecision.REJECTED,
+        comments: "Contenido no alineado con la política institucional",
+        reviewedAt: new Date(),
+      });
+
+      prismaMock.contentVersion.update.mockResolvedValue({
+        id: "ver-review-3",
+        status: ContentVersionStatus.ARCHIVED,
+        approvedByUserId: null,
+      });
+
+      const result = await service.reviewVersion(
+        "ver-review-3",
+        {
+          decision: ContentReviewDecision.REJECTED,
+          comments: "Contenido no alineado con la política institucional",
+        },
+        mockReviewer,
+      );
+
+      expect(result.version.status).toBe(ContentVersionStatus.ARCHIVED);
+    });
+
+    it("prohíbe la autorrevisión si el revisor es el mismo autor (Peer review obligatorio)", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-self-review",
+        versionNumber: 1,
+        status: ContentVersionStatus.IN_REVIEW,
+        createdByUserId: mockPsychologist.id, // Mismo autor
+      });
+
+      await expect(
+        service.reviewVersion(
+          "ver-self-review",
+          {
+            decision: ContentReviewDecision.APPROVED,
+          },
+          mockPsychologist, // Intenta evaluarse a sí mismo
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("rechaza la revisión si la versión no está en estado IN_REVIEW", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-draft-not-in-rev",
+        versionNumber: 1,
+        status: ContentVersionStatus.DRAFT,
+        createdByUserId: mockPsychologist.id,
+      });
+
+      await expect(
+        service.reviewVersion(
+          "ver-draft-not-in-rev",
+          {
+            decision: ContentReviewDecision.APPROVED,
+          },
+          mockReviewer,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe("getVersionReviews (CM-CNT-003)", () => {
+    it("obtiene el historial de revisiones para personal clínico", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-rev-hist",
+      });
+
+      prismaMock.contentReview.findMany.mockResolvedValue([
+        {
+          id: "rev-1",
+          decision: ContentReviewDecision.APPROVED,
+          comments: "Aprobado",
+          reviewedAt: new Date(),
+        },
+      ]);
+
+      const reviews = await service.getVersionReviews(
+        "ver-rev-hist",
+        mockReviewer,
+      );
+      expect(reviews).toHaveLength(1);
+      expect(reviews[0].decision).toBe(ContentReviewDecision.APPROVED);
+    });
+
+    it("prohíbe el acceso al historial de revisiones a estudiantes", async () => {
+      prismaMock.contentVersion.findUnique.mockResolvedValue({
+        id: "ver-rev-hist",
+      });
+
+      await expect(
+        service.getVersionReviews("ver-rev-hist", mockStudent),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });

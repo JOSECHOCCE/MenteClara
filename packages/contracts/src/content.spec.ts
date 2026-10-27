@@ -10,6 +10,10 @@ import {
   validateContentReviewInput,
   isVersionVisibleToStudent,
   isVersionEffective,
+  canSubmitForReview,
+  canReviewVersion,
+  isSelfReview,
+  isValidVersionStatusTransition,
 } from "./content";
 
 describe("Contratos de Contenido Versionado y Metadatos (CM-CNT-001)", () => {
@@ -208,6 +212,110 @@ describe("Contratos de Contenido Versionado y Metadatos (CM-CNT-001)", () => {
       expect(isVersionEffective(draft, new Date("2026-03-15T12:00:00Z"))).toBe(
         false,
       );
+    });
+  });
+
+  describe("Transiciones y Reglas de Revisión Clínica (CM-CNT-003)", () => {
+    it("canSubmitForReview solo permite postular DRAFT y CHANGES_REQUESTED", () => {
+      expect(canSubmitForReview(ContentVersionStatus.DRAFT)).toBe(true);
+      expect(canSubmitForReview(ContentVersionStatus.CHANGES_REQUESTED)).toBe(
+        true,
+      );
+      expect(canSubmitForReview(ContentVersionStatus.IN_REVIEW)).toBe(false);
+      expect(canSubmitForReview(ContentVersionStatus.APPROVED)).toBe(false);
+      expect(canSubmitForReview(ContentVersionStatus.PUBLISHED)).toBe(false);
+      expect(canSubmitForReview(ContentVersionStatus.ARCHIVED)).toBe(false);
+    });
+
+    it("canReviewVersion solo permite evaluar versiones en estado IN_REVIEW", () => {
+      expect(canReviewVersion(ContentVersionStatus.IN_REVIEW)).toBe(true);
+      expect(canReviewVersion(ContentVersionStatus.DRAFT)).toBe(false);
+      expect(canReviewVersion(ContentVersionStatus.CHANGES_REQUESTED)).toBe(
+        false,
+      );
+      expect(canReviewVersion(ContentVersionStatus.APPROVED)).toBe(false);
+      expect(canReviewVersion(ContentVersionStatus.PUBLISHED)).toBe(false);
+      expect(canReviewVersion(ContentVersionStatus.ARCHIVED)).toBe(false);
+    });
+
+    it("isSelfReview detecta intento de auto-aprobación del autor", () => {
+      expect(isSelfReview("user-1", "user-1")).toBe(true);
+      expect(isSelfReview("user-1", "user-2")).toBe(false);
+      expect(isSelfReview("", "user-2")).toBe(false);
+    });
+
+    it("isValidVersionStatusTransition valida el flujo formal del ciclo de vida", () => {
+      // DRAFT -> IN_REVIEW
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.DRAFT,
+          ContentVersionStatus.IN_REVIEW,
+        ),
+      ).toBe(true);
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.DRAFT,
+          ContentVersionStatus.PUBLISHED,
+        ),
+      ).toBe(false);
+
+      // CHANGES_REQUESTED -> IN_REVIEW
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.CHANGES_REQUESTED,
+          ContentVersionStatus.IN_REVIEW,
+        ),
+      ).toBe(true);
+
+      // IN_REVIEW -> APPROVED, CHANGES_REQUESTED, ARCHIVED
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.IN_REVIEW,
+          ContentVersionStatus.APPROVED,
+        ),
+      ).toBe(true);
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.IN_REVIEW,
+          ContentVersionStatus.CHANGES_REQUESTED,
+        ),
+      ).toBe(true);
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.IN_REVIEW,
+          ContentVersionStatus.ARCHIVED,
+        ),
+      ).toBe(true);
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.IN_REVIEW,
+          ContentVersionStatus.PUBLISHED,
+        ),
+      ).toBe(false); // No se publica directo sin aprobación previa
+
+      // APPROVED -> PUBLISHED
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.APPROVED,
+          ContentVersionStatus.PUBLISHED,
+        ),
+      ).toBe(true);
+
+      // PUBLISHED -> ARCHIVED
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.PUBLISHED,
+          ContentVersionStatus.ARCHIVED,
+        ),
+      ).toBe(true);
+
+      // ARCHIVED es estado terminal
+      expect(
+        isValidVersionStatusTransition(
+          ContentVersionStatus.ARCHIVED,
+          ContentVersionStatus.DRAFT,
+        ),
+      ).toBe(false);
     });
   });
 });
