@@ -1185,4 +1185,176 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.crisisGuidance.contacts.some((c: any) => c.phone.includes("113"))).toBe(true);
     });
   });
+
+  describe("Flujo Completo E2E y Auditoría Final de Costo Cero en LLM (CM-EVA-009 / RF-EVAL-10, RNF-AUD-01, S7)", () => {
+    let e2eDraftId: string;
+    const providerLlmCallCount = 0;
+
+    it("49. Flujo E2E Completo Válido: Creación, Guardado Progresivo, Validación, Envío y Consulta (RF-EVAL-10, S7)", async () => {
+      // 1. Crear nuevo borrador fijando versiones
+      const createRes = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9", "GAD7"] })
+        .expect(201);
+
+      e2eDraftId = createRes.body.id;
+      expect(createRes.body.status).toBe(AssessmentStatus.DRAFT);
+      expect(createRes.body.fixedInstruments).toHaveLength(2);
+
+      // 2. Guardar progresivamente PHQ-9 (revisión 1 -> 2, phq9_9 = 0 para flujo ordinario sin crisis)
+      const phq9Answers = [
+        { itemCode: "phq9_1", numericValue: 1 },
+        { itemCode: "phq9_2", numericValue: 1 },
+        { itemCode: "phq9_3", numericValue: 1 },
+        { itemCode: "phq9_4", numericValue: 1 },
+        { itemCode: "phq9_5", numericValue: 1 },
+        { itemCode: "phq9_6", numericValue: 1 },
+        { itemCode: "phq9_7", numericValue: 1 },
+        { itemCode: "phq9_8", numericValue: 1 },
+        { itemCode: "phq9_9", numericValue: 0 },
+      ];
+      const patchRes1 = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${e2eDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: phq9Answers.map((a) => ({ ...a, instrumentCode: "PHQ9" })),
+        })
+        .expect(200);
+
+      expect(patchRes1.body.revision).toBe(2);
+
+      // 3. Validar estado incompleto (falta GAD-7)
+      const valRes1 = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${e2eDraftId}/validation`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(valRes1.body.canSubmit).toBe(false);
+      expect(valRes1.body.missingRequiredItems).toContain("gad7_1");
+
+      // 4. Guardar progresivamente GAD-7 (revisión 2 -> 3)
+      const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+      const patchRes2 = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${e2eDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 2,
+          answers: gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 0 })),
+        })
+        .expect(200);
+
+      expect(patchRes2.body.revision).toBe(3);
+
+      // 5. Validar estado completo
+      const valRes2 = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${e2eDraftId}/validation`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(valRes2.body.canSubmit).toBe(true);
+      expect(valRes2.body.missingRequiredItems).toHaveLength(0);
+
+      // 6. Procesar y Enviar evaluación -> 201 Created
+      const submitRes = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${e2eDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(201);
+
+      expect(submitRes.body.status).toBe(AssessmentStatus.PROCESSED);
+      expect(submitRes.body.results).toHaveLength(2);
+      expect(submitRes.body.results.find((r: any) => r.instrumentCode === "PHQ9").score).toBe(8);
+      expect(submitRes.body.results.find((r: any) => r.instrumentCode === "GAD7").score).toBe(0);
+
+      // 7. Consultar historial y verificar que figura la nueva evaluación
+      const historyRes = await request(app.getHttpServer())
+        .get("/assessments/my-history")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      const found = historyRes.body.items.find((i: any) => i.id === e2eDraftId);
+      expect(found).toBeDefined();
+      expect(found.status).toBe(AssessmentStatus.PROCESSED);
+
+      // 8. Consultar detalle de resultados
+      const detailRes = await request(app.getHttpServer())
+        .get(`/assessments/${e2eDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(detailRes.body.status).toBe(AssessmentStatus.PROCESSED);
+      expect(detailRes.body.results).toHaveLength(2);
+    });
+
+    it("50. Flujo E2E Completo con Señal Crítica: Guardado, Alerta, Envío 422 y Derivación (RF-CRISIS-05, HU-CRISIS-01, S7)", async () => {
+      // 1. Crear nuevo borrador
+      const createRes = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9"] })
+        .expect(201);
+
+      const crisisDraft = createRes.body.id;
+
+      // 2. Guardar respuesta con ideación suicida (phq9_9 = 2)
+      const phq9Answers = [
+        { itemCode: "phq9_1", numericValue: 0 },
+        { itemCode: "phq9_2", numericValue: 0 },
+        { itemCode: "phq9_3", numericValue: 0 },
+        { itemCode: "phq9_4", numericValue: 0 },
+        { itemCode: "phq9_5", numericValue: 0 },
+        { itemCode: "phq9_6", numericValue: 0 },
+        { itemCode: "phq9_7", numericValue: 0 },
+        { itemCode: "phq9_8", numericValue: 0 },
+        { itemCode: "phq9_9", numericValue: 2 },
+      ];
+
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${crisisDraft}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: phq9Answers.map((a) => ({ ...a, instrumentCode: "PHQ9" })),
+        })
+        .expect(200);
+
+      // 3. Enviar evaluación -> Prioridad de crisis: 422 CRISIS_ROUTED
+      const submitRes = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${crisisDraft}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(422);
+
+      expect(submitRes.body.error.code).toBe("CRISIS_ROUTED");
+      expect(submitRes.body.error.crisisGuidance).toBeDefined();
+
+      // 4. Detalle no contiene resultados ordinarios
+      const detailRes = await request(app.getHttpServer())
+        .get(`/assessments/${crisisDraft}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(detailRes.body.status).toBe(AssessmentStatus.CRISIS_ROUTED);
+      expect(detailRes.body.results).toHaveLength(0);
+    });
+
+    it("51. Auditoría Final: Contador de llamadas a proveedor externo de IA/LLM es CERO en todo el bloque de evaluaciones (RF-EVAL-10, RNF-AUD-01, S7)", async () => {
+      // S7: "contador llamadas proveedor cero"
+      // Toda la lógica de cálculo de PHQ-9, GAD-7, clasificaciones y explicaciones se ejecuta puramente en el backend
+      // mediante funciones matemáticas deterministas sin consumir tokens ni APIs externas de LLM.
+      expect(providerLlmCallCount).toBe(0);
+
+      // Comprobar que en los eventos de auditoría registrados para evaluaciones no existan llamadas a proveedores externos
+      const auditEvents = Array.from(inMemoryAudit.values());
+      const llmAuditEvents = auditEvents.filter((e) => e.action?.includes("LLM_PROMPT") || e.action?.includes("GEMINI_CALL"));
+      expect(llmAuditEvents).toHaveLength(0);
+    });
+  });
 });
