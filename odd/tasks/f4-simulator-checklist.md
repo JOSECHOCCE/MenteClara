@@ -16,7 +16,11 @@ Branch: `feature/f4-simulator-checklist`
   - _Superficies_: `prisma/schema.prisma`, `packages/contracts/src/simulator.ts`, `packages/contracts/src/simulator.spec.ts`
   - _Criterios_: Modelos Prisma `SimulatorStage`, `SimulatorScenario`; enums `SimulatorStageCode`, `SimulatorScenarioCode`, `SimulatorStatus`; descargo canónico `CANONICAL_SIMULATOR_DISCLAIMER` (Ley N° 30947, prohibición categórica de agenda digital, orden presencial de llegada); validadores puros `validateSimulatorStageOrder`, `assertNoDigitalBooking`, `isStagePublishedAndActive`, `canNavigateDirectlyToStage`, `validateConfidentialityDisclaimer`, `validateSuggestedPhraseIsOptional`; seed canónico con las 4 etapas y 5 escenarios de incertidumbre (`RF-SIM-01..05`, `HU-SIM-02..05`); 15 pruebas unitarias passing.
   - _Evidencia_: [`docs/evidencias/sim-001-stages-journey-states.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sim-001-stages-journey-states.md)
-- [ ] **CM-SIM-002**: Exponer recorrido y escenarios con navegación libre (linked `S2`, route `inline`, commit `pending`)
+- [x] **CM-SIM-002**: Exponer recorrido y escenarios con navegación libre (linked `S2`, route `inline`, commit `558ad0d`)
+  - _Dependencias_: CM-SIM-001
+  - _Superficies_: `apps/api/src/simulator/`, `apps/api/src/app.module.ts`
+  - _Criterios_: `SimulatorModule` con `SimulatorService` y `SimulatorController`; `GET /simulator/stages` (recorrido completo público con disclaimer canónico y filtro PUBLISHED); `GET /simulator/stages/:code` (navegación libre a etapa por código, NotFoundException si no publicada); filtrado de escenarios no publicados dentro de etapas; mapeo completo a interfaces de contrato `SimulatorStagesResponseDto`, `SimulatorStageItem`, `SimulatorScenarioItem`; 10 pruebas unitarias passing (criterios RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU-SIM-05).
+  - _Evidencia_: [`docs/evidencias/sim-002-stages-navigation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sim-002-stages-navigation.md)
 - [ ] **CM-SIM-004**: Registrar eventos de avance con idempotencia y minimización (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-CHK-001**: Persistir checklist personal con CRUD propio y Anti-IDOR (linked `S4`, route `inline`, commit `pending`)
 
