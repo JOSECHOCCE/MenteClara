@@ -13,6 +13,12 @@ import {
   validateConfidentialityDisclaimer,
   validateSuggestedPhraseIsOptional,
   SimulatorStageItem,
+  SimulatorEventCode,
+  SIMULATOR_ALLOWED_EVENT_CODES,
+  PROHIBITED_SIMULATOR_EVENT_FIELDS,
+  validateSimulatorEventPayload,
+  assertAdvanceDoesNotImplyRealVisit,
+  assertAggregatedMetricsDoNotExposePii,
 } from "./simulator.js";
 
 describe("Contratos del Simulador de Primera Visita (CM-SIM-001 / RF-SIM-01, RF-SIM-02, RF-SIM-03, HU-SIM-02, HU-SIM-03, HU-SIM-05)", () => {
@@ -184,4 +190,95 @@ describe("Contratos del Simulador de Primera Visita (CM-SIM-001 / RF-SIM-01, RF-
       expect(isStagePublishedAndActive({ status: SimulatorStatus.ARCHIVED })).toBe(false);
     });
   });
+
+  describe("Eventos Idempotentes y Minimización (CM-SIM-004 / S3, RF-SIM-07, RNF-SEC-04)", () => {
+    it("valida el catálogo restringido de eventos permitidos para el simulador", () => {
+      expect(SIMULATOR_ALLOWED_EVENT_CODES).toContain(SimulatorEventCode.STAGE_VIEWED);
+      expect(SIMULATOR_ALLOWED_EVENT_CODES).toContain(SimulatorEventCode.SCENARIO_VIEWED);
+      expect(SIMULATOR_ALLOWED_EVENT_CODES).toContain(SimulatorEventCode.JOURNEY_STARTED);
+      expect(SIMULATOR_ALLOWED_EVENT_CODES).toContain(SimulatorEventCode.JOURNEY_COMPLETED);
+    });
+
+    it("valida un payload de evento técnico mínimo conforme a la especificación", () => {
+      const validPayload = {
+        eventId: "550e8400-e29b-41d4-a716-446655440000",
+        eventCode: SimulatorEventCode.STAGE_VIEWED,
+        stageCode: SimulatorStageCode.REGISTRATION,
+        stepNumber: 1,
+        contentVersion: "1.0.0",
+      };
+
+      const result = validateSimulatorEventPayload(validPayload);
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+    });
+
+    it("rechaza payloads con códigos de evento fuera del catálogo permitido", () => {
+      const invalidPayload = {
+        eventId: "550e8400-e29b-41d4-a716-446655440000",
+        eventCode: "UNAUTHORIZED_CUSTOM_EVENT",
+        stageCode: SimulatorStageCode.REGISTRATION,
+      };
+
+      const result = validateSimulatorEventPayload(invalidPayload as any);
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes("catálogo permitido"))).toBe(true);
+    });
+
+    it("rechaza payloads sin eventId para garantizar trazabilidad e idempotencia", () => {
+      const missingEventId = {
+        eventCode: SimulatorEventCode.STAGE_VIEWED,
+        stageCode: SimulatorStageCode.REGISTRATION,
+      };
+
+      const result = validateSimulatorEventPayload(missingEventId as any);
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes("eventId"))).toBe(true);
+    });
+
+    it("prohíbe estrictamente campos con texto libre o respuestas personales de salud (RF-SIM-07/CA-01, RNF-SEC-04)", () => {
+      for (const field of PROHIBITED_SIMULATOR_EVENT_FIELDS) {
+        const prohibitedPayload = {
+          eventId: "550e8400-e29b-41d4-a716-446655440000",
+          eventCode: SimulatorEventCode.STAGE_VIEWED,
+          stageCode: SimulatorStageCode.REGISTRATION,
+          [field]: "Texto personal o datos clínicos",
+        };
+
+        const result = validateSimulatorEventPayload(prohibitedPayload as any);
+        expect(result.valid).toBe(false);
+        expect(result.errors.some((e) => e.includes(field))).toBe(true);
+      }
+    });
+
+    it("afirma que el avance en el simulador no implica reserva ni visita real presencial", () => {
+      expect(assertAdvanceDoesNotImplyRealVisit(SimulatorEventCode.JOURNEY_COMPLETED)).toBe(true);
+      expect(assertAdvanceDoesNotImplyRealVisit(SimulatorEventCode.STAGE_VIEWED)).toBe(true);
+      expect(() => assertAdvanceDoesNotImplyRealVisit("REAL_APPOINTMENT_BOOKED" as any)).toThrowError(
+        /VIOLATION_SIMULATOR_INTEGRITY/,
+      );
+    });
+
+    it("verifica que las métricas agregadas omitan identidades individuales y datos personales (RF-SIM-07/CA-01)", () => {
+      const cleanMetrics = {
+        totalEvents: 42,
+        eventsByCode: { [SimulatorEventCode.STAGE_VIEWED]: 30, [SimulatorEventCode.SCENARIO_VIEWED]: 12 },
+        stageViews: { [SimulatorStageCode.REGISTRATION]: 20, [SimulatorStageCode.NURSING_TRIAGE]: 10 },
+        scenarioViews: { [SimulatorScenarioCode.FEAR_OF_BEING_JUDGED]: 12 },
+        generatedAt: new Date().toISOString(),
+      };
+
+      expect(assertAggregatedMetricsDoNotExposePii(cleanMetrics)).toBe(true);
+
+      const pollutedMetrics = {
+        ...cleanMetrics,
+        studentEmail: "estudiante@unsch.edu.pe",
+      };
+
+      expect(() => assertAggregatedMetricsDoNotExposePii(pollutedMetrics as any)).toThrowError(
+        /PII_EXPOSURE_VIOLATION/,
+      );
+    });
+  });
 });
+

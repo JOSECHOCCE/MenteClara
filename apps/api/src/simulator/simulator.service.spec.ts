@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { NotFoundException } from "@nestjs/common";
+import { NotFoundException, BadRequestException } from "@nestjs/common";
 import { SimulatorService } from "./simulator.service.js";
 import {
   SimulatorStageCode,
+  SimulatorScenarioCode,
   SimulatorStatus,
+  SimulatorEventCode,
   CANONICAL_SIMULATOR_DISCLAIMER,
   SIMULATOR_STAGE_ORDER,
+  assertAggregatedMetricsDoNotExposePii,
 } from "@campusmente/contracts";
 
 describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU-SIM-05)", () => {
@@ -65,6 +68,13 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
       simulatorStage: {
         findMany: vi.fn(),
         findFirst: vi.fn(),
+      },
+      simulatorProgressEvent: {
+        findUnique: vi.fn(),
+        create: vi.fn(),
+        count: vi.fn(),
+        groupBy: vi.fn(),
+        findMany: vi.fn(),
       },
     };
     service = new SimulatorService(prismaMock);
@@ -246,6 +256,130 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
 
       expect(result.scenarios).toHaveLength(1);
       expect(result.scenarios[0].code).toBe("scen-pub");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // POST /simulator/events & GET /simulator/metrics/aggregate (CM-SIM-004 / S3)
+  // ---------------------------------------------------------------------------
+
+  describe("recordEvent() — Registro idempotente y minimizado (CM-SIM-004 / S3, RF-SIM-07)", () => {
+    it("crea un nuevo evento inédito y retorna idempotent=false", async () => {
+      prismaMock.simulatorProgressEvent.findUnique.mockResolvedValue(null);
+      const mockCreated = {
+        id: "evt-uuid-1",
+        eventId: "event-unique-123",
+        userId: "user-uuid-1",
+        eventCode: SimulatorEventCode.STAGE_VIEWED,
+        stageCode: SimulatorStageCode.REGISTRATION,
+        scenarioCode: null,
+        stepNumber: 1,
+        contentVersion: "1.0.0",
+        clientTimestamp: new Date(),
+        createdAt: new Date(),
+      };
+      prismaMock.simulatorProgressEvent.create.mockResolvedValue(mockCreated);
+
+      const result = await service.recordEvent(
+        {
+          eventId: "event-unique-123",
+          eventCode: SimulatorEventCode.STAGE_VIEWED,
+          stageCode: SimulatorStageCode.REGISTRATION,
+          stepNumber: 1,
+          contentVersion: "1.0.0",
+        },
+        "user-uuid-1",
+      );
+
+      expect(result.idempotent).toBe(false);
+      expect(result.event.id).toBe("evt-uuid-1");
+      expect(prismaMock.simulatorProgressEvent.create).toHaveBeenCalled();
+    });
+
+    it("reintenta con el mismo eventId y retorna idempotent=true sin duplicar en BD", async () => {
+      const existing = {
+        id: "evt-uuid-1",
+        eventId: "event-duplicate-123",
+        userId: "user-uuid-1",
+        eventCode: SimulatorEventCode.STAGE_VIEWED,
+        stageCode: SimulatorStageCode.REGISTRATION,
+        createdAt: new Date(),
+      };
+      prismaMock.simulatorProgressEvent.findUnique.mockResolvedValue(existing);
+
+      const result = await service.recordEvent(
+        {
+          eventId: "event-duplicate-123",
+          eventCode: SimulatorEventCode.STAGE_VIEWED,
+          stageCode: SimulatorStageCode.REGISTRATION,
+        },
+        "user-uuid-1",
+      );
+
+      expect(result.idempotent).toBe(true);
+      expect(result.event.id).toBe("evt-uuid-1");
+      expect(prismaMock.simulatorProgressEvent.create).not.toHaveBeenCalled();
+    });
+
+    it("rechaza payloads con campos prohibidos o violaciones de minimización (RF-SIM-07/CA-01)", async () => {
+      await expect(
+        service.recordEvent({
+          eventId: "event-illegal-1",
+          eventCode: SimulatorEventCode.STAGE_VIEWED,
+          freeText: "Información sensible no autorizada",
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("admite eventos anónimos registrando userId=null cuando no hay sesión activa", async () => {
+      prismaMock.simulatorProgressEvent.findUnique.mockResolvedValue(null);
+      prismaMock.simulatorProgressEvent.create.mockResolvedValue({
+        id: "evt-anon-1",
+        eventId: "event-anon-123",
+        userId: null,
+        eventCode: SimulatorEventCode.JOURNEY_STARTED,
+        createdAt: new Date(),
+      });
+
+      const result = await service.recordEvent({
+        eventId: "event-anon-123",
+        eventCode: SimulatorEventCode.JOURNEY_STARTED,
+      });
+
+      expect(result.idempotent).toBe(false);
+      expect(prismaMock.simulatorProgressEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: null,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("getAggregatedMetrics() — Métricas agregadas anónimas (CM-SIM-004 / RF-SIM-07/CA-01)", () => {
+    it("agrega métricas de etapas y escenarios sin exponer datos personales ni identidades", async () => {
+      prismaMock.simulatorProgressEvent.count.mockResolvedValue(55);
+      prismaMock.simulatorProgressEvent.groupBy
+        .mockResolvedValueOnce([
+          { eventCode: SimulatorEventCode.STAGE_VIEWED, _count: { eventCode: 40 } },
+          { eventCode: SimulatorEventCode.SCENARIO_VIEWED, _count: { eventCode: 15 } },
+        ])
+        .mockResolvedValueOnce([
+          { stageCode: SimulatorStageCode.REGISTRATION, _count: { stageCode: 25 } },
+          { stageCode: SimulatorStageCode.NURSING_TRIAGE, _count: { stageCode: 15 } },
+        ])
+        .mockResolvedValueOnce([
+          { scenarioCode: SimulatorScenarioCode.DONT_KNOW_WHAT_TO_SAY, _count: { scenarioCode: 15 } },
+        ]);
+
+      const metrics = await service.getAggregatedMetrics();
+
+      expect(metrics.totalEvents).toBe(55);
+      expect(metrics.eventsByCode[SimulatorEventCode.STAGE_VIEWED]).toBe(40);
+      expect(metrics.stageViews[SimulatorStageCode.REGISTRATION]).toBe(25);
+      expect(metrics.scenarioViews[SimulatorScenarioCode.DONT_KNOW_WHAT_TO_SAY]).toBe(15);
+      expect(assertAggregatedMetricsDoNotExposePii(metrics)).toBe(true);
     });
   });
 });

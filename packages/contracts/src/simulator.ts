@@ -362,3 +362,169 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
     ],
   },
 ];
+
+/**
+ * ==============================================================================
+ * Eventos Técnicos de Avance y Métricas Minimizadas (CM-SIM-004 / S3 / RF-SIM-07)
+ * ==============================================================================
+ */
+
+/**
+ * Catálogo canónico de eventos permitidos para el seguimiento del simulador.
+ * RF-SIM-07, RNF-SEC-04: Catálogo estrictamente cerrado y acotado.
+ */
+export enum SimulatorEventCode {
+  STAGE_VIEWED = "STAGE_VIEWED",
+  SCENARIO_VIEWED = "SCENARIO_VIEWED",
+  JOURNEY_STARTED = "JOURNEY_STARTED",
+  JOURNEY_COMPLETED = "JOURNEY_COMPLETED",
+}
+
+export const SIMULATOR_ALLOWED_EVENT_CODES: readonly SimulatorEventCode[] = [
+  SimulatorEventCode.STAGE_VIEWED,
+  SimulatorEventCode.SCENARIO_VIEWED,
+  SimulatorEventCode.JOURNEY_STARTED,
+  SimulatorEventCode.JOURNEY_COMPLETED,
+] as const;
+
+/**
+ * Campos prohibidos para salvaguardar minimización absoluta de datos (RF-SIM-07/CA-01, RNF-SEC-04).
+ * Prohibición terminante de texto libre o respuestas clínicas personales.
+ */
+export const PROHIBITED_SIMULATOR_EVENT_FIELDS = [
+  "notes",
+  "healthData",
+  "freeText",
+  "text",
+  "answers",
+  "symptoms",
+  "comment",
+  "comments",
+  "personalData",
+  "clinicalNotes",
+  "diagnosis",
+  "phq9",
+  "gad7",
+] as const;
+
+export interface SimulatorProgressEventItem {
+  id: string;
+  eventId: string;
+  userId?: string | null;
+  eventCode: SimulatorEventCode | string;
+  stageCode?: string | null;
+  scenarioCode?: string | null;
+  stepNumber?: number | null;
+  contentVersion?: string | null;
+  clientTimestamp?: string | Date | null;
+  createdAt?: string | Date;
+}
+
+export interface RecordSimulatorEventInput {
+  eventId: string;
+  eventCode: SimulatorEventCode | string;
+  stageCode?: string | null;
+  scenarioCode?: string | null;
+  stepNumber?: number | null;
+  contentVersion?: string | null;
+  clientTimestamp?: string | Date | null;
+  [key: string]: unknown;
+}
+
+export interface SimulatorEventValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+export interface SimulatorAggregatedMetricsDto {
+  totalEvents: number;
+  eventsByCode: Record<string, number>;
+  stageViews: Record<string, number>;
+  scenarioViews: Record<string, number>;
+  generatedAt: string | Date;
+}
+
+/**
+ * Validador puro: verifica que el payload cumpla con el catálogo y minimización estricta.
+ */
+export function validateSimulatorEventPayload(
+  payload: RecordSimulatorEventInput,
+): SimulatorEventValidationResult {
+  const errors: string[] = [];
+
+  if (!payload.eventId || typeof payload.eventId !== "string" || payload.eventId.trim().length === 0) {
+    errors.push("El campo 'eventId' es obligatorio para garantizar idempotencia y unicidad.");
+  }
+
+  if (!payload.eventCode || !SIMULATOR_ALLOWED_EVENT_CODES.includes(payload.eventCode as SimulatorEventCode)) {
+    errors.push(
+      `El campo 'eventCode' '${payload.eventCode}' no pertenece al catálogo permitido: [${SIMULATOR_ALLOWED_EVENT_CODES.join(", ")}].`,
+    );
+  }
+
+  for (const field of PROHIBITED_SIMULATOR_EVENT_FIELDS) {
+    if (field in payload && payload[field] !== undefined && payload[field] !== null) {
+      errors.push(
+        `VIOLATION_DATA_MINIMIZATION: El campo '${field}' está estrictamente prohibido en eventos del simulador para proteger la privacidad del estudiante (RF-SIM-07/CA-01, RNF-SEC-04).`,
+      );
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
+/**
+ * Validador puro: asegura que el avance en el simulador no implique reserva ni visita real presencial.
+ * RF-SIM-01/CA-01, RF-SIM-07.
+ */
+export function assertAdvanceDoesNotImplyRealVisit(eventCode: string): boolean {
+  const forbiddenEvents = [
+    "REAL_APPOINTMENT_BOOKED",
+    "APPOINTMENT_SCHEDULED",
+    "QUEUE_TICKET_GENERATED",
+    "DIGITAL_BOOKING_CONFIRMED",
+  ];
+
+  if (forbiddenEvents.includes(eventCode)) {
+    throw new Error(
+      "VIOLATION_SIMULATOR_INTEGRITY: El avance o interacción con el simulador es puramente psicoeducativo y no debe implicar ni simular una cita médica real ni una agenda digital inexistente.",
+    );
+  }
+
+  return true;
+}
+
+/**
+ * Validador puro: verifica que las métricas agregadas jamás contengan PII o identificadores individuales.
+ * RF-SIM-07/CA-01.
+ */
+export function assertAggregatedMetricsDoNotExposePii(
+  metrics: SimulatorAggregatedMetricsDto | Record<string, unknown>,
+): boolean {
+  const piiFields = [
+    "userId",
+    "studentId",
+    "email",
+    "studentEmail",
+    "fullName",
+    "name",
+    "notes",
+    "freeText",
+    "text",
+    "dni",
+    "codigo",
+  ];
+
+  for (const field of piiFields) {
+    if (field in metrics && (metrics as any)[field] !== undefined) {
+      throw new Error(
+        `PII_EXPOSURE_VIOLATION: Las métricas agregadas contienen el campo identificador individual '${field}', violando el criterio de privacidad RF-SIM-07/CA-01.`,
+      );
+    }
+  }
+
+  return true;
+}

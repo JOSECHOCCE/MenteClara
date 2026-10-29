@@ -105,6 +105,7 @@ model User {
   validatedEmergencyContacts     EmergencyContact[]      @relation("EmergencyContactValidatedBy")
   crisisEvents                   CrisisEvent[]           @relation("UserCrisisEvents")
   assessments                    Assessment[]            @relation("UserAssessments")
+  simulatorProgressEvents        SimulatorProgressEvent[] @relation("UserSimulatorProgressEvents")
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -671,6 +672,29 @@ model SimulatorScenario {
   @@index([stageId, status], map: "idx_simulator_scenarios_stage_status")
   @@index([displayOrder], map: "idx_simulator_scenarios_order")
   @@map("simulator_scenarios")
+}
+
+// Dominio Simulator / Eventos y Métricas de Avance Minimizadas (CM-SIM-004 / RF-SIM-07 / RNF-SEC-04)
+// Registra avances técnicos sin texto libre, respuestas personales ni identificadores individuales en métricas
+model SimulatorProgressEvent {
+  id              String    @id @default(uuid()) @db.Uuid
+  eventId         String    @unique(map: "uq_simulator_progress_events_event_id") @map("event_id") @db.VarChar(100)
+  userId          String?   @map("user_id") @db.Uuid
+  eventCode       String    @map("event_code") @db.VarChar(50) // STAGE_VIEWED, SCENARIO_VIEWED, JOURNEY_STARTED, JOURNEY_COMPLETED
+  stageCode       String?   @map("stage_code") @db.VarChar(50)
+  scenarioCode    String?   @map("scenario_code") @db.VarChar(80)
+  stepNumber      Int?      @map("step_number") @db.SmallInt
+  contentVersion  String?   @map("content_version") @db.VarChar(30)
+  clientTimestamp DateTime? @map("client_timestamp") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation("UserSimulatorProgressEvents", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([eventCode], map: "idx_simulator_progress_events_code")
+  @@index([userId, eventCode], map: "idx_simulator_progress_events_user_code")
+  @@index([stageCode], map: "idx_simulator_progress_events_stage")
+  @@index([createdAt], map: "idx_simulator_progress_events_created")
+  @@map("simulator_progress_events")
 }
 
 

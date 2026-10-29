@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException } from "@nestjs/common";
+import { Injectable, Inject, NotFoundException, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
   SimulatorStatus,
@@ -6,6 +6,11 @@ import {
   type SimulatorStagesResponseDto,
   type SimulatorStageItem,
   type SimulatorScenarioItem,
+  type RecordSimulatorEventInput,
+  type SimulatorAggregatedMetricsDto,
+  validateSimulatorEventPayload,
+  assertAdvanceDoesNotImplyRealVisit,
+  assertAggregatedMetricsDoNotExposePii,
 } from "@campusmente/contracts";
 
 @Injectable()
@@ -62,6 +67,110 @@ export class SimulatorService {
     }
 
     return this.mapStage(stage);
+  }
+
+  /**
+   * Registra un evento de avance o consulta en el simulador de forma idempotente y minimizada.
+   * CM-SIM-004 / S3 / RF-SIM-07 / RNF-SEC-04.
+   * Prohibición absoluta de texto libre o datos personales de salud.
+   * Reintento con mismo eventId no duplica.
+   */
+  async recordEvent(
+    input: RecordSimulatorEventInput,
+    userId?: string,
+  ): Promise<{ idempotent: boolean; event: any }> {
+    const validation = validateSimulatorEventPayload(input);
+    if (!validation.valid) {
+      throw new BadRequestException(validation.errors.join("; "));
+    }
+
+    assertAdvanceDoesNotImplyRealVisit(input.eventCode);
+
+    // Idempotencia estricta por eventId
+    const existing = await this.prisma.simulatorProgressEvent.findUnique({
+      where: { eventId: input.eventId },
+    });
+
+    if (existing) {
+      return {
+        idempotent: true,
+        event: existing,
+      };
+    }
+
+    const event = await this.prisma.simulatorProgressEvent.create({
+      data: {
+        eventId: input.eventId,
+        userId: userId ?? null,
+        eventCode: input.eventCode,
+        stageCode: input.stageCode ?? null,
+        scenarioCode: input.scenarioCode ?? null,
+        stepNumber: input.stepNumber ?? null,
+        contentVersion: input.contentVersion ?? null,
+        clientTimestamp: input.clientTimestamp ? new Date(input.clientTimestamp) : null,
+      },
+    });
+
+    return {
+      idempotent: false,
+      event,
+    };
+  }
+
+  /**
+   * Consulta métricas agregadas anónimas del simulador (RF-SIM-07/CA-01).
+   * Garantiza que no se revele ninguna identidad individual ni texto personal.
+   */
+  async getAggregatedMetrics(): Promise<SimulatorAggregatedMetricsDto> {
+    const totalEvents = await this.prisma.simulatorProgressEvent.count();
+
+    const byEventCode = await this.prisma.simulatorProgressEvent.groupBy({
+      by: ["eventCode"],
+      _count: { eventCode: true },
+    });
+
+    const byStageCode = await this.prisma.simulatorProgressEvent.groupBy({
+      by: ["stageCode"],
+      where: { stageCode: { not: null } },
+      _count: { stageCode: true },
+    });
+
+    const byScenarioCode = await this.prisma.simulatorProgressEvent.groupBy({
+      by: ["scenarioCode"],
+      where: { scenarioCode: { not: null } },
+      _count: { scenarioCode: true },
+    });
+
+    const eventsByCode: Record<string, number> = {};
+    for (const item of byEventCode) {
+      eventsByCode[item.eventCode] = item._count.eventCode;
+    }
+
+    const stageViews: Record<string, number> = {};
+    for (const item of byStageCode) {
+      if (item.stageCode) {
+        stageViews[item.stageCode] = item._count.stageCode;
+      }
+    }
+
+    const scenarioViews: Record<string, number> = {};
+    for (const item of byScenarioCode) {
+      if (item.scenarioCode) {
+        scenarioViews[item.scenarioCode] = item._count.scenarioCode;
+      }
+    }
+
+    const metrics: SimulatorAggregatedMetricsDto = {
+      totalEvents,
+      eventsByCode,
+      stageViews,
+      scenarioViews,
+      generatedAt: new Date().toISOString(),
+    };
+
+    assertAggregatedMetricsDoNotExposePii(metrics);
+
+    return metrics;
   }
 
   /**
