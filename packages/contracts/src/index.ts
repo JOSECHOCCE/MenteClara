@@ -2409,3 +2409,6 @@ export * from "./crisis-policy";
 // Dominio Assessment / Evaluaciones e Instrumentos Clínicos (Bloque F3 / CM-EVA-001)
 export * from "./assessment";
 
+// Dominio Simulator / Primera Visita y Checklist (Bloque F4 / CM-SIM-001)
+export * from "./simulator";
+

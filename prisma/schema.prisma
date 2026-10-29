@@ -625,4 +625,53 @@ model AssessmentResult {
   @@map("assessment_results")
 }
 
+// ------------------------------------------------------------------------------
+// Dominio Simulator / Primera Visita — Etapas y Escenarios (DOC-09 §8 / CM-SIM-001)
+// ------------------------------------------------------------------------------
+model SimulatorStage {
+  id                               String   @id @default(uuid()) @db.Uuid
+  code                             String   @unique(map: "uq_simulator_stages_code") @db.VarChar(50) // REGISTRATION, NURSING_TRIAGE, WAITING_ROOM, PSYCHOLOGY_CONSULTATION
+  title                            String   @db.VarChar(200)
+  descriptionMarkdown              String   @map("description_markdown") @db.Text
+  displayOrder                     Int      @map("display_order") @db.SmallInt
+  status                           String   @default("PUBLISHED") @db.VarChar(30) // DRAFT, IN_REVIEW, APPROVED, PUBLISHED, ARCHIVED
+  contentVersion                   String   @default("1.0.0") @map("content_version") @db.VarChar(30)
+  sourceReference                  String?  @map("source_reference") @db.Text
+  isInstitutionalValidationPending Boolean  @default(false) @map("is_institutional_validation_pending")
+  requiresInPersonRegistration     Boolean  @default(true) @map("requires_in_person_registration")
+  hasDigitalBooking                Boolean  @default(false) @map("has_digital_booking")
+  createdAt                        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  scenarios SimulatorScenario[]
+
+  @@index([status], map: "idx_simulator_stages_status")
+  @@index([displayOrder], map: "idx_simulator_stages_order")
+  @@map("simulator_stages")
+}
+
+model SimulatorScenario {
+  id                                 String   @id @default(uuid()) @db.Uuid
+  stageId                            String   @map("stage_id") @db.Uuid
+  code                               String   @unique(map: "uq_simulator_scenarios_code") @db.VarChar(80)
+  title                              String   @db.VarChar(200)
+  promptMarkdown                     String   @map("prompt_markdown") @db.Text
+  guidanceMarkdown                   String   @map("guidance_markdown") @db.Text
+  suggestedPhrase                    String?  @map("suggested_phrase") @db.Text
+  isSuggestedPhraseOptional          Boolean  @default(true) @map("is_suggested_phrase_optional")
+  displayOrder                       Int      @map("display_order") @db.SmallInt
+  status                             String   @default("PUBLISHED") @db.VarChar(30) // DRAFT, IN_REVIEW, APPROVED, PUBLISHED, ARCHIVED
+  isInstitutionalValidationPending   Boolean  @default(false) @map("is_institutional_validation_pending")
+  hasConfidentialityLimitsDisclaimer Boolean  @default(true) @map("has_confidentiality_limits_disclaimer")
+  createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  stage SimulatorStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+
+  @@index([stageId, status], map: "idx_simulator_scenarios_stage_status")
+  @@index([displayOrder], map: "idx_simulator_scenarios_order")
+  @@map("simulator_scenarios")
+}
+
+
 
