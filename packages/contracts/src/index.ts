@@ -2406,3 +2406,6 @@ export * from "./preparation-sheet";
 // Dominio QR / Modelado de Pase QR y Previsualizaciones (Bloque F5 / CM-QRP-001)
 export * from "./qr-pass";
 
+// Dominio QR / Criptografía Simétrica y Token Opaco (Bloque F5 / CM-QRP-003)
+export * from "./qr-crypto";
+
