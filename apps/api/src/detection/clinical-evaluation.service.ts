@@ -5,13 +5,19 @@ import {
   CANONICAL_GAD7_THRESHOLDS,
   calculatePHQ9Score,
   calculateGAD7Score,
+  generateOrientationExplanation,
   type PHQ9EvaluationResult,
   type GAD7EvaluationResult,
+  type OrientationExplanationResult,
   type ThresholdRange,
 } from "@campusmente/contracts";
 import { RuleConfigurationService } from "./rule-configuration.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
-import { PHQ9EvaluationDto, GAD7EvaluationDto } from "./dto/evaluation.dto.js";
+import {
+  PHQ9EvaluationDto,
+  GAD7EvaluationDto,
+  ExplainEvaluationDto,
+} from "./dto/evaluation.dto.js";
 
 /**
  * Servicio de evaluación clínica local y determinista.
@@ -112,5 +118,24 @@ export class ClinicalEvaluationService {
     // 2. Cómputo local determinista puro
     return calculateGAD7Score(dto, thresholds, ruleVersionNumber);
   }
+
+  /**
+   * Genera la explicación orientativa estructurada a partir de plantillas versionadas.
+   * RF-RULE-03, RF-RULE-04, HU-EVAL-05.
+   */
+  generateExplanation(
+    _userId: string,
+    dto: ExplainEvaluationDto,
+    _requestId?: string,
+  ): OrientationExplanationResult {
+    return generateOrientationExplanation({
+      instrumentCode: dto.instrumentCode,
+      totalScore: dto.totalScore,
+      severityLevel: dto.severityLevel,
+      criticalSignalDetected: dto.criticalSignalDetected,
+      criticalItemScore: dto.criticalItemScore,
+    });
+  }
 }
+
 

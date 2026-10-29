@@ -18,11 +18,13 @@ import {
   type PHQ9EvaluationDto,
   gad7EvaluationDtoSchema,
   type GAD7EvaluationDto,
+  explainEvaluationDtoSchema,
+  type ExplainEvaluationDto,
 } from "./dto/evaluation.dto.js";
 
 /**
  * Controlador para evaluaciones psicométricas deterministas locales.
- * RF-RULE-01, RF-RULE-02, RNF-REL-01, HU-EVAL-05.
+ * RF-RULE-01, RF-RULE-02, RF-RULE-03, RF-RULE-04, RNF-REL-01, HU-EVAL-05.
  */
 @Controller("evaluations")
 export class ClinicalEvaluationController {
@@ -60,5 +62,22 @@ export class ClinicalEvaluationController {
   ) {
     return this.evaluationService.evaluateGAD7(user.id, body, requestId);
   }
+
+  /**
+   * Genera la explicación orientativa estructurada a partir de plantillas versionadas.
+   * POST /evaluations/explain
+   * RF-RULE-03, RF-RULE-04, HU-EVAL-05.
+   */
+  @Post("explain")
+  @UseGuards(CsrfGuard)
+  async explainEvaluation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(explainEvaluationDtoSchema))
+    body: ExplainEvaluationDto,
+    @Headers("x-request-id") requestId?: string,
+  ) {
+    return this.evaluationService.generateExplanation(user.id, body, requestId);
+  }
 }
+
 

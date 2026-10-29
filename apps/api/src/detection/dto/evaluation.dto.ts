@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { PHQ9_ITEM_CODES, GAD7_ITEM_CODES } from "@campusmente/contracts";
+import {
+  PHQ9_ITEM_CODES,
+  GAD7_ITEM_CODES,
+  OrientationLevel,
+} from "@campusmente/contracts";
 
 /**
  * Esquema Zod para la evaluación y cómputo de PHQ-9.
@@ -66,4 +70,26 @@ export const gad7EvaluationDtoSchema = z.object({
 });
 
 export type GAD7EvaluationDto = z.infer<typeof gad7EvaluationDtoSchema>;
+
+/**
+ * Esquema Zod para la solicitud de explicación orientativa versionada.
+ * RF-RULE-03, RF-RULE-04.
+ */
+export const explainEvaluationDtoSchema = z.object({
+  instrumentCode: z.enum(["PHQ9", "GAD7"], {
+    errorMap: () => ({ message: "El código de instrumento debe ser 'PHQ9' o 'GAD7'" }),
+  }),
+  totalScore: z
+    .number({ required_error: "El puntaje total es obligatorio" })
+    .int("El puntaje total debe ser un número entero")
+    .min(0, "El puntaje total no puede ser negativo"),
+  severityLevel: z.nativeEnum(OrientationLevel, {
+    errorMap: () => ({ message: "Nivel de severidad orientativo inválido" }),
+  }),
+  criticalSignalDetected: z.boolean().optional(),
+  criticalItemScore: z.number().int().min(0).max(3).optional(),
+});
+
+export type ExplainEvaluationDto = z.infer<typeof explainEvaluationDtoSchema>;
+
 

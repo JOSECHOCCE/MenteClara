@@ -91,7 +91,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `apps/api/src/detection/`, `apps/api/test/`
   - _Criterios_: Cómputo local determinista de los 7 ítems del GAD-7 (suma directa 0..21, RF-RULE-02/CA-01); inclusión de respuestas complementarias asociadas sin alteración del puntaje psicométrico (RF-RULE-02/CA-02); umbrales canónicos estandarizados o vigentes en la configuración publicada (RF-RULE-02/CA-03); alto desempeño local < 50ms sin cajas negras (RNF-REL-01); descargo legal según Ley N° 30947; 17 pruebas nuevas (8 en contracts, 9 en API integración).
   - _Evidencia_: [`docs/evidencias/rul-004-gad7-local-calculation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-004-gad7-local-calculation.md)
-- [ ] **CM-RUL-005**: Clasificar y explicar con plantillas versionadas
+- [x] **CM-RUL-005**: Clasificar y explicar con plantillas versionadas
+  - _Dependencias_: CM-RUL-003, CM-RUL-004
+  - _Superficies_: `packages/contracts/`, `apps/api/src/detection/`, `apps/api/test/`
+  - _Criterios_: Explicabilidad orientativa sin tecnicismos ni afirmaciones patologizantes (RF-RULE-03); plantillas versionadas inmutables por instrumento y nivel de severidad (RF-RULE-04); derivación ética prioritaria ante señal crítica en ítem 9 (HU-EVAL-05); descargo legal formal de Ley N° 30947; endpoint seguro `POST /evaluations/explain`; 14 pruebas nuevas (5 en contracts, 9 en API integración).
+  - _Evidencia_: [`docs/evidencias/rul-005-orientation-explanation-templates.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-005-orientation-explanation-templates.md)
 - [ ] **CM-RUL-006**: Construir panel de instrumentos y reglas
 
 ### C. Protocolo de Crisis y Seguridad Inmediata

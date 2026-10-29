@@ -13,9 +13,13 @@ import {
   CLINICAL_EVALUATION_DISCLAIMER,
   PHQ9_ITEM_CODES,
   GAD7_ITEM_CODES,
+  CANONICAL_ORIENTATION_TEMPLATES,
+  generateOrientationExplanation,
   type ThresholdRange,
   type PHQ9EvaluationInput,
   type GAD7EvaluationInput,
+  type OrientationTemplate,
+  type OrientationExplanationResult,
 } from "./rules";
 
 describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)", () => {
@@ -531,6 +535,110 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
       }
       const durationMs = performance.now() - start;
       expect(durationMs).toBeLessThan(50);
+    });
+  });
+
+  describe("Clasificación y Explicación con Plantillas Versionadas (CM-RUL-005 / RF-RULE-03, RF-RULE-04, HU-EVAL-05)", () => {
+    it("genera explicación orientativa válida para PHQ-9 nivel MINIMAL sin tecnicismos ni diagnósticos (RF-RULE-03)", () => {
+      const explanation = generateOrientationExplanation({
+        instrumentCode: "PHQ9",
+        totalScore: 2,
+        severityLevel: OrientationLevel.MINIMAL,
+        criticalSignalDetected: false,
+      });
+
+      expect(explanation.instrumentCode).toBe("PHQ9");
+      expect(explanation.totalScore).toBe(2);
+      expect(explanation.severityLevel).toBe(OrientationLevel.MINIMAL);
+      expect(explanation.title).toBe("Sintomatología depresiva mínima");
+      expect(explanation.summaryCopy).toBeDefined();
+      expect(explanation.detailedExplanation).toBeDefined();
+      expect(explanation.actionRecommendations.length).toBeGreaterThan(0);
+      expect(explanation.crisisGuidance).toBeUndefined();
+      expect(explanation.templateVersion).toBe(1);
+      expect(explanation.disclaimer).toBe(CLINICAL_EVALUATION_DISCLAIMER);
+    });
+
+    it("garantiza que ninguna plantilla canónica contiene afirmaciones patologizantes prohibidas (RF-RULE-03)", () => {
+      const forbiddenPhrases = [
+        "usted padece",
+        "usted sufre de",
+        "diagnóstico definitivo",
+        "enfermo mental",
+        "patología psiquiátrica",
+        "trastorno depresivo mayor",
+      ];
+
+      for (const [key, tpl] of Object.entries(CANONICAL_ORIENTATION_TEMPLATES)) {
+        const fullText = `${tpl.summaryTitle} ${tpl.summaryCopy} ${tpl.detailedExplanation} ${tpl.actionRecommendations.join(" ")}`.toLowerCase();
+        for (const forbidden of forbiddenPhrases) {
+          expect(fullText.includes(forbidden)).toBe(false);
+        }
+      }
+    });
+
+    it("incorpora sección prioritaria de crisisGuidance cuando criticalSignalDetected es true (RF-RULE-01/CA-03, HU-EVAL-05)", () => {
+      const explanation = generateOrientationExplanation({
+        instrumentCode: "PHQ9",
+        totalScore: 1, // Puntaje bajo pero con ideación
+        severityLevel: OrientationLevel.MINIMAL,
+        criticalSignalDetected: true,
+        criticalItemScore: 1,
+      });
+
+      expect(explanation.criticalSignalDetected).toBe(true);
+      expect(explanation.criticalItemScore).toBe(1);
+      expect(explanation.crisisGuidance).toBeDefined();
+      expect(explanation.crisisGuidance).toContain("Línea 113 (opción 5)");
+      expect(explanation.crisisGuidance).toContain("Bienestar Universitario UNSCH");
+    });
+
+    it("genera explicaciones orientativas para GAD-7 en niveles MODERATE y CRITICAL con recomendaciones estructuradas (RF-RULE-04)", () => {
+      const modExp = generateOrientationExplanation({
+        instrumentCode: "GAD7",
+        totalScore: 12,
+        severityLevel: OrientationLevel.MODERATE,
+      });
+
+      expect(modExp.instrumentCode).toBe("GAD7");
+      expect(modExp.severityLevel).toBe(OrientationLevel.MODERATE);
+      expect(modExp.title).toBe("Nivel de ansiedad moderado");
+      expect(modExp.actionRecommendations.length).toBeGreaterThan(1);
+
+      const critExp = generateOrientationExplanation({
+        instrumentCode: "GAD7",
+        totalScore: 19,
+        severityLevel: OrientationLevel.CRITICAL,
+      });
+
+      expect(critExp.severityLevel).toBe(OrientationLevel.CRITICAL);
+      expect(critExp.title).toBe("Nivel de ansiedad severo");
+      expect(critExp.actionRecommendations.some((r) => r.includes("Línea 113"))).toBe(true);
+    });
+
+    it("permite usar una plantilla personalizada versionada respetando el contrato (RF-RULE-04)", () => {
+      const customTpl: OrientationTemplate = {
+        id: "tpl-custom-123",
+        instrumentCode: "PHQ9",
+        level: OrientationLevel.MILD,
+        versionNumber: 2,
+        summaryTitle: "Orientación Personalizada Versión 2",
+        summaryCopy: "Resumen personalizado adaptado a semestre académico.",
+        detailedExplanation: "Detalle con lenguaje empático para época de exámenes.",
+        actionRecommendations: ["Pausas activas cada 45 minutos."],
+        disclaimer: CLINICAL_EVALUATION_DISCLAIMER,
+      };
+
+      const result = generateOrientationExplanation({
+        instrumentCode: "PHQ9",
+        totalScore: 6,
+        severityLevel: OrientationLevel.MILD,
+        customTemplate: customTpl,
+      });
+
+      expect(result.templateVersion).toBe(2);
+      expect(result.title).toBe("Orientación Personalizada Versión 2");
+      expect(result.actionRecommendations).toEqual(["Pausas activas cada 45 minutos."]);
     });
   });
 });
