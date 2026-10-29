@@ -1,0 +1,12 @@
+import { Module } from "@nestjs/common";
+import { PrismaModule } from "../infrastructure/prisma/prisma.module.js";
+import { PreparationSheetService } from "./preparation-sheet.service.js";
+import { PreparationSheetController } from "./preparation-sheet.controller.js";
+
+@Module({
+  imports: [PrismaModule],
+  controllers: [PreparationSheetController],
+  providers: [PreparationSheetService],
+  exports: [PreparationSheetService],
+})
+export class QrModule {}

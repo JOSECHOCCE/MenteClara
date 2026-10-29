@@ -107,6 +107,7 @@ model User {
   assessments                    Assessment[]            @relation("UserAssessments")
   simulatorProgressEvents        SimulatorProgressEvent[] @relation("UserSimulatorProgressEvents")
   simulatorChecklists            SimulatorChecklist[]    @relation("UserSimulatorChecklists")
+  preparationSheets              PreparationSheet[]      @relation("UserPreparationSheets")
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -736,6 +737,26 @@ model SimulatorChecklistItem {
 
   @@index([checklistId, displayOrder], map: "idx_simulator_checklist_items_order")
   @@map("simulator_checklist_items")
+}
+
+// Dominio QR / Ficha de Preparación Presencial Privada (CM-FIC-001 / RF-QR-01, HU-QR-01, HU-QR-02)
+// Privada para el estudiante; no visible para profesionales sin pase QR activo (Anti-IDOR)
+model PreparationSheet {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  concerns         String?  @db.Text
+  questions        String?  @db.Text
+  goals            String?  @db.Text
+  selectedTopicIds String[] @default([]) @map("selected_topic_ids")
+  source           String   @default("MANUAL") @db.VarChar(30) // MANUAL, LLM_DRAFT, MIXED
+  revision         Int      @default(1) @db.Integer // Control de concurrencia optimista
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation("UserPreparationSheets", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_preparation_sheets_user")
+  @@map("preparation_sheets")
 }
 
 

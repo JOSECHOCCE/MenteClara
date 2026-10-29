@@ -2415,3 +2415,6 @@ export * from "./assessment";
 // Dominio Simulator / Primera Visita y Checklist (Bloque F4 / CM-SIM-001)
 export * from "./simulator";
 
+// Dominio QR / Ficha de Preparación Presencial Privada (Bloque F5 / CM-FIC-001)
+export * from "./preparation-sheet";
+

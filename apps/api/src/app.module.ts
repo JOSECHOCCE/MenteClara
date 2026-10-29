@@ -22,6 +22,7 @@ import { AssessmentModule } from "./assessment/index.js";
 import { DetectionModule } from "./detection/index.js";
 import { CrisisModule } from "./crisis/index.js";
 import { SimulatorModule } from "./simulator/index.js";
+import { QrModule } from "./qr/index.js";
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { SimulatorModule } from "./simulator/index.js";
     DetectionModule,
     CrisisModule,
     SimulatorModule,
+    QrModule,
   ],
   controllers: [CsrfController],
   providers: [
