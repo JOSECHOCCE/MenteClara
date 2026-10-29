@@ -20,6 +20,7 @@ import { IdentityModule, SessionAuthMiddleware } from "./identity/index.js";
 import { ContentModule } from "./content/index.js";
 import { AssessmentModule } from "./assessment/index.js";
 import { DetectionModule } from "./detection/index.js";
+import { CrisisModule } from "./crisis/index.js";
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { DetectionModule } from "./detection/index.js";
     ContentModule,
     AssessmentModule,
     DetectionModule,
+    CrisisModule,
   ],
   controllers: [CsrfController],
   providers: [
