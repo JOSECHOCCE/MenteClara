@@ -33,6 +33,11 @@ import {
   CANONICAL_PHQ9_THRESHOLDS,
   CANONICAL_GAD7_THRESHOLDS,
   OrientationLevel,
+  AssessmentHistoryItemDto,
+  AssessmentHistoryResponseDto,
+  AssessmentDetailResponseDto,
+  AuthenticatedUser,
+  UserRole,
 } from "@campusmente/contracts";
 import { SaveAssessmentDraftDto } from "./dto/assessment.dto.js";
 
@@ -841,6 +846,129 @@ export class AssessmentService {
       revision: updated.revision,
       fixedInstruments: fixedBindings,
       results: createdResults,
+      disclaimer: CANONICAL_ASSESSMENT_DISCLAIMER,
+    };
+  }
+
+  /**
+   * Consulta el historial de evaluaciones del estudiante autenticado (CM-EVA-008)
+   * Fuentes: RF-EVAL-09, HU-EVAL-06, S6
+   */
+  async getMyHistory(userId: string): Promise<AssessmentHistoryResponseDto> {
+    const assessments = await this.prisma.assessment.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      include: {
+        instruments: true,
+        results: true,
+      },
+    });
+
+    const items: AssessmentHistoryItemDto[] = assessments.map((a: any) => {
+      const instruments = (a.instruments || []).map((i: any) => ({
+        instrumentCode: i.instrumentCode,
+        instrumentVersionNumber: i.instrumentVersionNumber,
+        ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+      }));
+
+      // S6: "historial distingue CRISIS_ROUTED"
+      const isCrisisRouted = a.status === AssessmentStatus.CRISIS_ROUTED;
+
+      const resultsSummary =
+        a.status === AssessmentStatus.PROCESSED && Array.isArray(a.results)
+          ? a.results.map((r: any) => ({
+              instrumentCode: r.instrumentCode,
+              score: r.score ?? undefined,
+              orientationLevel: r.orientationLevel as OrientationLevel,
+            }))
+          : undefined;
+
+      return {
+        id: a.id,
+        userId: a.userId,
+        status: a.status as AssessmentStatus,
+        createdAt: a.createdAt,
+        submittedAt: a.submittedAt,
+        processedAt: a.processedAt,
+        instruments,
+        resultsSummary,
+        crisisRouted: isCrisisRouted,
+      };
+    });
+
+    return {
+      items,
+      total: items.length,
+    };
+  }
+
+  /**
+   * Consulta el detalle auditado de resultados con salvaguardas Anti-IDOR y Privacidad Clínica (CM-EVA-008)
+   * Fuentes: RF-EVAL-09, RNF-SEC-03, RNF-SEC-04, HU-EVAL-06, S6
+   */
+  async getAssessmentResults(
+    user: AuthenticatedUser,
+    assessmentId: string,
+  ): Promise<AssessmentDetailResponseDto> {
+    // 1. Salvaguarda de Privacidad Clínica RNF-SEC-03 / S6: "StudentB/admin no ve detalle"
+    // Los administradores de TI no tienen autorización para acceder al detalle de evaluaciones
+    if (user.roles?.includes(UserRole.ADMIN) || user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(
+        "CLINICAL_PRIVACY_VIOLATION: Los administradores de TI no tienen autorización para acceder al detalle clínico de evaluaciones (RNF-SEC-03, S6).",
+      );
+    }
+
+    const assessment = await this.prisma.assessment.findUnique({
+      where: { id: assessmentId },
+      include: {
+        instruments: true,
+        results: true,
+      },
+    });
+
+    if (!assessment) {
+      throw new NotFoundException(`Evaluación ${assessmentId} no encontrada.`);
+    }
+
+    // 2. Salvaguarda Anti-IDOR RNF-SEC-04 / S6: "StudentB/admin no ve detalle"
+    if (assessment.userId !== user.id) {
+      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación (RNF-SEC-04, S6).");
+    }
+
+    const fixedBindings: FixedInstrumentBinding[] = assessment.instruments.map((i: any) => ({
+      instrumentId: i.instrumentId,
+      instrumentCode: i.instrumentCode,
+      instrumentVersionId: i.instrumentVersionId,
+      instrumentVersionNumber: i.instrumentVersionNumber,
+      ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+      ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+    }));
+
+    // Inmutabilidad histórica S6: "cambio de reglas no altera resultado anterior"
+    // Se leen directamente los resultados y explicaciones almacenados en la base de datos sin recalcular con reglas nuevas
+    const storedResults: AssessmentResultItemDto[] = (assessment.results || []).map((r: any) => ({
+      instrumentCode: r.instrumentCode,
+      score: r.score ?? undefined,
+      orientationLevel: r.orientationLevel as OrientationLevel,
+      ruleVersionApplied: r.ruleVersionApplied,
+      explanationSnapshot: r.explanationSnapshot as any,
+      calculatedAt: r.calculatedAt,
+    }));
+
+    return {
+      id: assessment.id,
+      userId: assessment.userId,
+      status: assessment.status as AssessmentStatus,
+      createdAt: assessment.createdAt,
+      submittedAt: assessment.submittedAt,
+      processedAt: assessment.processedAt,
+      revision: assessment.revision,
+      fixedInstruments: fixedBindings,
+      results: storedResults,
+      crisisGuidance:
+        assessment.status === AssessmentStatus.CRISIS_ROUTED
+          ? STATIC_HARD_FALLBACK_CRISIS_GUIDANCE
+          : undefined,
       disclaimer: CANONICAL_ASSESSMENT_DISCLAIMER,
     };
   }

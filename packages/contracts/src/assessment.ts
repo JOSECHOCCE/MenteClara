@@ -396,5 +396,54 @@ export function validateAssessmentDraftIntegrity(
   };
 }
 
+/**
+ * Item de historial de evaluación para el estudiante (CM-EVA-008 / RF-EVAL-09, HU-EVAL-06, S6)
+ */
+export interface AssessmentHistoryItemDto {
+  id: string;
+  userId: string;
+  status: AssessmentStatus;
+  createdAt: Date | string;
+  submittedAt?: Date | string | null;
+  processedAt?: Date | string | null;
+  instruments: Array<{
+    instrumentCode: string;
+    instrumentVersionNumber: number;
+    ruleVersionNumber?: number;
+  }>;
+  resultsSummary?: Array<{
+    instrumentCode: string;
+    score?: number;
+    orientationLevel: OrientationLevel;
+  }>;
+  crisisRouted?: boolean;
+}
+
+/**
+ * Respuesta consolidada del historial de evaluaciones del estudiante (CM-EVA-008)
+ */
+export interface AssessmentHistoryResponseDto {
+  items: AssessmentHistoryItemDto[];
+  total: number;
+}
+
+/**
+ * Detalle auditado de una evaluación psicométrica con inmutabilidad de reglas (CM-EVA-008 / S6)
+ */
+export interface AssessmentDetailResponseDto {
+  id: string;
+  userId: string;
+  status: AssessmentStatus;
+  createdAt: Date | string;
+  submittedAt?: Date | string | null;
+  processedAt?: Date | string | null;
+  revision: number;
+  fixedInstruments: FixedInstrumentBinding[];
+  results: AssessmentResultItemDto[];
+  crisisGuidance?: ActiveCrisisGuidanceResponse;
+  disclaimer: string;
+}
+
+
 
 

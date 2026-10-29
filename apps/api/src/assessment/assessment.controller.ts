@@ -113,4 +113,27 @@ export class AssessmentController {
   ) {
     return this.assessmentService.submitDraft(user.id, id);
   }
+
+  /**
+   * Consulta el historial de evaluaciones del estudiante autenticado (CM-EVA-008)
+   * GET /assessments/my-history (RF-EVAL-09, HU-EVAL-06, S6)
+   */
+  @Get("my-history")
+  @HttpCode(HttpStatus.OK)
+  async getMyHistory(@CurrentUser() user: AuthenticatedUser) {
+    return this.assessmentService.getMyHistory(user.id);
+  }
+
+  /**
+   * Consulta el detalle auditado de resultados de una evaluación (CM-EVA-008)
+   * GET /assessments/:id/results (RF-EVAL-09, RNF-SEC-03, RNF-SEC-04, HU-EVAL-06, S6)
+   */
+  @Get(":id/results")
+  @HttpCode(HttpStatus.OK)
+  async getAssessmentResults(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.assessmentService.getAssessmentResults(user, id);
+  }
 }

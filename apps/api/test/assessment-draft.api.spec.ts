@@ -30,6 +30,13 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
   const studentBId = "student-eva-b-3333";
   const studentBToken = "token-student-eva-b-32bytes-len";
 
+  const adminId = "admin-eva-9999";
+  const adminToken = "token-admin-eva-32bytes-len";
+
+  let submittableDraftId: string;
+  let criticalDraftId: string;
+  let mockPrismaService: any;
+
   const consentVersionId = "consent-privacy-v1";
 
   const inMemoryUsers = new Map<string, any>();
@@ -107,6 +114,28 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       user: inMemoryUsers.get(studentBId),
     });
 
+    inMemoryUsers.set(adminId, {
+      id: adminId,
+      email: "admin.ti@unsch.edu.pe",
+      fullName: "Administrador TI",
+      passwordHash: pwHash,
+      status: AccountStatus.ACTIVE,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      userRoles: [{ role: { code: UserRole.ADMIN, name: "Administrador" } }],
+    });
+
+    inMemorySessions.set(hashSessionToken(adminToken), {
+      id: "session-admin",
+      userId: adminId,
+      tokenHash: hashSessionToken(adminToken),
+      isValid: true,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      createdAt: new Date(),
+      lastActivityAt: new Date(),
+      user: inMemoryUsers.get(adminId),
+    });
+
     // Registrar consentimiento aceptado para Student A
     inMemoryConsents.set(`${studentAId}_${consentVersionId}`, {
       id: "consent-user-a",
@@ -116,7 +145,7 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       acceptedAt: new Date(),
     });
 
-    const mockPrismaService: any = {
+    mockPrismaService = {
       $transaction: async (arg: any) => {
         if (Array.isArray(arg)) {
           return Promise.all(arg);
@@ -244,6 +273,16 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
         },
         findUnique: async ({ where }: any) => {
           return inMemoryAssessments.get(where.id) || null;
+        },
+        findMany: async ({ where, orderBy }: any) => {
+          let list = Array.from(inMemoryAssessments.values());
+          if (where?.userId) {
+            list = list.filter((a: any) => a.userId === where.userId);
+          }
+          if (orderBy?.createdAt === "desc") {
+            list.sort((a, b) => (b.createdAt?.getTime?.() ?? 0) - (a.createdAt?.getTime?.() ?? 0));
+          }
+          return list;
         },
         update: async ({ where, data }: any) => {
           const assessment = inMemoryAssessments.get(where.id);
@@ -845,8 +884,6 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
   });
 
   describe("Procesamiento de Envío Completo y Prioridad de Crisis (CM-EVA-006 / RF-EVAL-07, RF-RULE-04, RF-CRISIS-05, HU-EVAL-05, S5)", () => {
-    let submittableDraftId: string;
-    let criticalDraftId: string;
     let incompleteDraftId: string;
 
     const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
@@ -1017,6 +1054,135 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
       expect(res.body.error.code).toBe("CRISIS_ROUTED");
       expect(res.body.error.status).toBe(AssessmentStatus.CRISIS_ROUTED);
+    });
+  });
+
+  describe("Historial de Evaluaciones y Detalle Auditado con Inmutabilidad (CM-EVA-008 / RF-EVAL-09, RNF-SEC-03, RNF-SEC-04, HU-EVAL-06, S6)", () => {
+    it("40. Retorna 401 Unauthorized si se consulta historial sin sesión", async () => {
+      await request(app.getHttpServer())
+        .get("/assessments/my-history")
+        .expect(401);
+    });
+
+    it("41. Retorna lista de evaluaciones del estudiante distinguiendo CRISIS_ROUTED (S6 / RF-EVAL-09, HU-EVAL-06)", async () => {
+      const res = await request(app.getHttpServer())
+        .get("/assessments/my-history")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(res.body.items).toBeDefined();
+      expect(Array.isArray(res.body.items)).toBe(true);
+      expect(res.body.items.length).toBeGreaterThanOrEqual(2);
+
+      // Distingue evaluación procesada vs evaluación en crisis (S6)
+      const processedItem = res.body.items.find((i: any) => i.id === submittableDraftId);
+      expect(processedItem).toBeDefined();
+      expect(processedItem.status).toBe(AssessmentStatus.PROCESSED);
+      expect(processedItem.resultsSummary).toBeDefined();
+      expect(processedItem.resultsSummary.length).toBeGreaterThan(0);
+      expect(processedItem.crisisRouted).toBe(false);
+
+      const crisisItem = res.body.items.find((i: any) => i.id === criticalDraftId);
+      expect(crisisItem).toBeDefined();
+      expect(crisisItem.status).toBe(AssessmentStatus.CRISIS_ROUTED);
+      expect(crisisItem.crisisRouted).toBe(true);
+      // S6: No debe exponer resumen ordinario
+      expect(crisisItem.resultsSummary).toBeUndefined();
+    });
+
+    it("42. Retorna 401 si se consulta detalle de resultados sin sesión", async () => {
+      await request(app.getHttpServer())
+        .get(`/assessments/${submittableDraftId}/results`)
+        .expect(401);
+    });
+
+    it("43. Rechaza con 403 Anti-IDOR si StudentB intenta ver la evaluación de StudentA (RNF-SEC-04, S6)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/${submittableDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`])
+        .expect(403);
+
+      expect(res.body.error.message).toContain("OWNERSHIP_VIOLATION_IDOR");
+    });
+
+    it("44. Rechaza con 403 de Privacidad Clínica si admin intenta ver la evaluación de StudentA (RNF-SEC-03, S6)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/${submittableDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${adminToken}`])
+        .expect(403);
+
+      expect(res.body.error.message).toContain("CLINICAL_PRIVACY_VIOLATION");
+    });
+
+    it("45. Retorna 404 si la evaluación solicitada no existe", async () => {
+      await request(app.getHttpServer())
+        .get("/assessments/eval-inexistente-404/results")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(404);
+    });
+
+    it("46. StudentA consulta detalle auditado de su evaluación procesada con versiones fijadas (RF-EVAL-09, HU-EVAL-06)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/${submittableDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(res.body.id).toBe(submittableDraftId);
+      expect(res.body.status).toBe(AssessmentStatus.PROCESSED);
+      expect(res.body.fixedInstruments).toBeDefined();
+      expect(res.body.fixedInstruments.length).toBeGreaterThan(0);
+      expect(res.body.results).toBeDefined();
+      expect(res.body.results.length).toBe(2); // PHQ-9 y GAD-7
+      expect(res.body.disclaimer).toContain("30947");
+    });
+
+    it("47. Inmutabilidad de reglas históricas: cambio posterior de reglas en el sistema no altera resultado anterior (S6 / RF-RULE-07)", async () => {
+      // 1. Obtener resultado guardado
+      const initialRes = await request(app.getHttpServer())
+        .get(`/assessments/${submittableDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      const phq9Initial = initialRes.body.results.find((r: any) => r.instrumentCode === "PHQ9");
+      expect(phq9Initial).toBeDefined();
+      const initialScore = phq9Initial.score;
+      const initialLevel = phq9Initial.orientationLevel;
+      const initialRuleVersion = phq9Initial.ruleVersionApplied;
+      const initialExplanation = phq9Initial.explanationSnapshot;
+
+      // 2. Simular cambio en las reglas vigentes en el sistema (ej. actualización a regla v2)
+      const phq9Instrument = await mockPrismaService.clinicalInstrument.findUnique({ where: { code: "PHQ9" } });
+      phq9Instrument.ruleConfigurations.push({
+        id: "rule-phq9-v2-uuid",
+        versionNumber: 2,
+        status: "PUBLISHED",
+      });
+
+      // 3. Consultar nuevamente el resultado anterior
+      const afterRuleChangeRes = await request(app.getHttpServer())
+        .get(`/assessments/${submittableDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      const phq9After = afterRuleChangeRes.body.results.find((r: any) => r.instrumentCode === "PHQ9");
+      expect(phq9After.score).toBe(initialScore);
+      expect(phq9After.orientationLevel).toBe(initialLevel);
+      expect(phq9After.ruleVersionApplied).toBe(initialRuleVersion);
+      expect(phq9After.explanationSnapshot).toEqual(initialExplanation);
+    });
+
+    it("48. Consulta de evaluación derivada a crisis retorna guía de auxilio sin orientación ordinaria (S5, S6)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/${criticalDraftId}/results`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
+        .expect(200);
+
+      expect(res.body.id).toBe(criticalDraftId);
+      expect(res.body.status).toBe(AssessmentStatus.CRISIS_ROUTED);
+      expect(res.body.results).toHaveLength(0); // Sin orientación ordinaria
+      expect(res.body.crisisGuidance).toBeDefined();
+      expect(res.body.crisisGuidance.contacts.length).toBeGreaterThan(0);
+      expect(res.body.crisisGuidance.contacts.some((c: any) => c.phone.includes("113"))).toBe(true);
     });
   });
 });
