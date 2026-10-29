@@ -184,8 +184,9 @@ export function assertPreparationSheetNotVisibleToProfessionalWithoutPass(
  * HU-QR-02/CA-01, CA-02.
  */
 export function assertDraftApplicationDoesNotAutoShare(
-  source: PreparationSheetSource | string,
+  _source: PreparationSheetSource | string,
 ): boolean {
   // HU-QR-02/CA-01: Incorporar un borrador lo copia como texto editable y NO lo comparte automáticamente.
   return true;
 }
+

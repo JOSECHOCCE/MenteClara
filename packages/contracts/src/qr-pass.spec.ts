@@ -1,0 +1,263 @@
+import { describe, it, expect } from "vitest";
+import {
+  QR_PREVIEW_EXPIRY_MINUTES,
+  QR_PASS_DEFAULT_VALIDITY_DAYS,
+  QrShareableField,
+  QrPassStatus,
+  assertPreviewHasNoToken,
+  assertProjectionDoesNotContainRawScoresOrAnswers,
+  assertShareableFieldsSelection,
+  computeProjectionHash,
+  assertProjectionIntegrity,
+  assertValidQrPassTransition,
+  isQrPreviewExpired,
+  isQrPassExpired,
+  QrPassProjection,
+  QrPassPreviewDto,
+} from "./qr-pass";
+
+describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
+  describe("Constantes de vigencia y ciclo de vida (DOC-22)", () => {
+    it("fija la expiración de la previsualización en exactamente 10 minutos (DOC-22 §110, §137)", () => {
+      expect(QR_PREVIEW_EXPIRY_MINUTES).toBe(10);
+    });
+
+    it("fija la vigencia por defecto del pase QR en 7 días (DEC-P01, DOC-22 §123)", () => {
+      expect(QR_PASS_DEFAULT_VALIDITY_DAYS).toBe(7);
+    });
+  });
+
+  describe("Aislamiento de token en Previsualización (S2: preview no tiene token)", () => {
+    it("permite un objeto preview válido sin secretos ni credenciales", () => {
+      const validPreview: Partial<QrPassPreviewDto> = {
+        id: "prev-123",
+        userId: "user-456",
+        selectedFields: [QrShareableField.ORIENTATION_LEVEL, QrShareableField.GOALS],
+        projection: {
+          orientationLevel: "Sintomatología Leve",
+          goals: "Aprender técnicas de manejo del estrés",
+        },
+        projectionHash: "hash-abc",
+        expiresAt: new Date(Date.now() + 600000),
+      };
+
+      expect(() => assertPreviewHasNoToken(validPreview as any)).not.toThrow();
+    });
+
+    it("rechaza categóricamente un preview que contenga token en texto plano o campos de cifrado", () => {
+      const poisonedPreview = {
+        id: "prev-123",
+        userId: "user-456",
+        token: "opaque-secret-token",
+        tokenHash: "abc123hash",
+      };
+
+      expect(() => assertPreviewHasNoToken(poisonedPreview as any)).toThrow(
+        /PREVIEW_TOKEN_CONTAMINATION/,
+      );
+    });
+
+    it("rechaza si contiene ciphertext, nonce o keyId en el preview", () => {
+      const encryptedPreview = {
+        id: "prev-123",
+        ciphertext: "encrypted-data",
+        keyId: "k-1",
+      };
+
+      expect(() => assertPreviewHasNoToken(encryptedPreview as any)).toThrow(
+        /PREVIEW_TOKEN_CONTAMINATION/,
+      );
+    });
+  });
+
+  describe("Inmutabilidad y minimización de la proyección (S2 / RNF-SEC-03)", () => {
+    it("permite proyecciones legítimas con etiquetas orientativas y notas seleccionadas", () => {
+      const projection: QrPassProjection = {
+        orientationLevel: "Acompañamiento Orientativo Sugerido",
+        selectedTopics: ["ansiedad-academica", "manejo-del-tiempo"],
+        concerns: "Dificultad para concentrarme en exámenes",
+        questions: "¿Cómo son las sesiones?",
+        goals: "Mejorar mi rendimiento académico",
+      };
+
+      expect(() =>
+        assertProjectionDoesNotContainRawScoresOrAnswers(projection),
+      ).not.toThrow();
+    });
+
+    it("rechaza proyecciones contaminadas con puntajes crudos (phq9_total, gad7_total)", () => {
+      const poisoned = {
+        orientationLevel: "Moderado",
+        phq9_total: 14,
+        gad7_total: 9,
+      };
+
+      expect(() =>
+        assertProjectionDoesNotContainRawScoresOrAnswers(poisoned as any),
+      ).toThrow(/RAW_CLINICAL_SCORES_FORBIDDEN/);
+    });
+
+    it("rechaza proyecciones que intenten incluir respuestas crudas a ítems de evaluación", () => {
+      const poisoned = {
+        orientationLevel: "Leve",
+        rawAnswers: { phq9_1: 2, phq9_2: 1 },
+      };
+
+      expect(() =>
+        assertProjectionDoesNotContainRawScoresOrAnswers(poisoned as any),
+      ).toThrow(/RAW_CLINICAL_SCORES_FORBIDDEN/);
+    });
+
+    it("calcula hash determinista independiente del orden de las claves", () => {
+      const projA: QrPassProjection = {
+        orientationLevel: "Nivel 1",
+        goals: "Objetivo A",
+        concerns: "Preocupación B",
+      };
+      const projB: QrPassProjection = {
+        concerns: "Preocupación B",
+        orientationLevel: "Nivel 1",
+        goals: "Objetivo A",
+      };
+
+      const hashA = computeProjectionHash(projA);
+      const hashB = computeProjectionHash(projB);
+
+      expect(hashA).toBe(hashB);
+      expect(hashA).toMatch(/^[a-f0-9]{64}$/); // SHA-256 en hexadecimal
+    });
+
+    it("detecta manipulación o alteración de la proyección persistida congelada", () => {
+      const originalProj: QrPassProjection = {
+        orientationLevel: "Nivel 1",
+        goals: "Objetivo original",
+      };
+      const hash = computeProjectionHash(originalProj);
+
+      // Verificación exitosa con la proyección intacta
+      expect(() => assertProjectionIntegrity(originalProj, hash)).not.toThrow();
+
+      // Falla si la proyección fue alterada o reconstruida desde ficha actual
+      const alteredProj: QrPassProjection = {
+        orientationLevel: "Nivel 1",
+        goals: "Objetivo modificado posterior",
+      };
+      expect(() => assertProjectionIntegrity(alteredProj, hash)).toThrow(
+        /PROJECTION_INTEGRITY_COMPROMISED/,
+      );
+    });
+  });
+
+  describe("Selección de campos compartibles (RF-QR-02/CA-01, CA-02)", () => {
+    it("exige al menos un campo seleccionado para compartir", () => {
+      expect(() => assertShareableFieldsSelection([])).toThrow(
+        /AT_LEAST_ONE_FIELD_REQUIRED/,
+      );
+    });
+
+    it("rechaza campos no autorizados o ajenos a la lista cerrada", () => {
+      expect(() =>
+        assertShareableFieldsSelection([
+          QrShareableField.GOALS,
+          "RAW_DIAGNOSIS" as any,
+        ]),
+      ).toThrow(/UNAUTHORIZED_SHAREABLE_FIELD/);
+    });
+
+    it("acepta selecciones legítimas y deduplica campos repetidos", () => {
+      const validated = assertShareableFieldsSelection([
+        QrShareableField.ORIENTATION_LEVEL,
+        QrShareableField.GOALS,
+        QrShareableField.GOALS,
+      ]);
+      expect(validated).toEqual([
+        QrShareableField.ORIENTATION_LEVEL,
+        QrShareableField.GOALS,
+      ]);
+    });
+  });
+
+  describe("Máquina de estados del pase QR (S2, DOC-22 §117)", () => {
+    it("permite transiciones válidas desde ACTIVE", () => {
+      expect(() =>
+        assertValidQrPassTransition(QrPassStatus.ACTIVE, QrPassStatus.CONSULTED),
+      ).not.toThrow();
+      expect(() =>
+        assertValidQrPassTransition(QrPassStatus.ACTIVE, QrPassStatus.REVOKED),
+      ).not.toThrow();
+      expect(() =>
+        assertValidQrPassTransition(QrPassStatus.ACTIVE, QrPassStatus.EXPIRED),
+      ).not.toThrow();
+    });
+
+    it("permite transiciones válidas desde CONSULTED", () => {
+      expect(() =>
+        assertValidQrPassTransition(
+          QrPassStatus.CONSULTED,
+          QrPassStatus.REVOKED,
+        ),
+      ).not.toThrow();
+      expect(() =>
+        assertValidQrPassTransition(
+          QrPassStatus.CONSULTED,
+          QrPassStatus.EXPIRED,
+        ),
+      ).not.toThrow();
+    });
+
+    it("prohíbe regresar desde CONSULTED hacia ACTIVE", () => {
+      expect(() =>
+        assertValidQrPassTransition(
+          QrPassStatus.CONSULTED,
+          QrPassStatus.ACTIVE,
+        ),
+      ).toThrow(/INVALID_QR_PASS_TRANSITION/);
+    });
+
+    it("prohíbe que un pase REVOKED pase a ACTIVE, CONSULTED o EXPIRED (terminal, no borra revocación)", () => {
+      expect(() =>
+        assertValidQrPassTransition(
+          QrPassStatus.REVOKED,
+          QrPassStatus.ACTIVE,
+        ),
+      ).toThrow(/INVALID_QR_PASS_TRANSITION/);
+      expect(() =>
+        assertValidQrPassTransition(
+          QrPassStatus.REVOKED,
+          QrPassStatus.EXPIRED,
+        ),
+      ).toThrow(/INVALID_QR_PASS_TRANSITION/);
+    });
+
+    it("prohíbe transiciones desde un pase EXPIRED hacia estados activos o consultados", () => {
+      expect(() =>
+        assertValidQrPassTransition(
+          QrPassStatus.EXPIRED,
+          QrPassStatus.ACTIVE,
+        ),
+      ).toThrow(/INVALID_QR_PASS_TRANSITION/);
+    });
+  });
+
+  describe("Cálculo y comprobación de expiración", () => {
+    it("determina expiración de preview exactamente con el reloj", () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const future = new Date("2026-10-29T17:05:00Z");
+      const past = new Date("2026-10-29T16:59:59Z");
+
+      expect(isQrPreviewExpired(future, now)).toBe(false);
+      expect(isQrPreviewExpired(now, now)).toBe(true); // now igual a expiresAt deniega
+      expect(isQrPreviewExpired(past, now)).toBe(true);
+    });
+
+    it("determina expiración de pase QR exactamente con el reloj", () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const future = new Date("2026-11-05T17:00:00Z");
+      const past = new Date("2026-10-28T17:00:00Z");
+
+      expect(isQrPassExpired(future, now)).toBe(false);
+      expect(isQrPassExpired(now, now)).toBe(true);
+      expect(isQrPassExpired(past, now)).toBe(true);
+    });
+  });
+});

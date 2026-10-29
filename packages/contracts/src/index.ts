@@ -57,22 +57,7 @@ export enum ReviewDecision {
   REJECTED = "REJECTED",
 }
 
-// Estados del pase QR
-export enum QrPassStatus {
-  ACTIVE = "ACTIVE",
-  CONSULTED = "CONSULTED",
-  REVOKED = "REVOKED",
-  EXPIRED = "EXPIRED",
-}
-
-// Campos autorizados que el estudiante puede seleccionar voluntariamente para compartir en el QR
-export enum QrShareableField {
-  ORIENTATION_LEVEL = "ORIENTATION_LEVEL",
-  SELECTED_TOPICS = "SELECTED_TOPICS",
-  CONCERNS = "CONCERNS",
-  QUESTIONS = "QUESTIONS",
-  GOALS = "GOALS",
-}
+// Estados y campos del pase QR (Bloque F5 / CM-QRP-001: definidos en ./qr-pass y exportados al final)
 
 // Formato canónico de error de la API (DOC-22 sección 3)
 export interface ApiErrorPayload {
@@ -2417,4 +2402,7 @@ export * from "./simulator";
 
 // Dominio QR / Ficha de Preparación Presencial Privada (Bloque F5 / CM-FIC-001)
 export * from "./preparation-sheet";
+
+// Dominio QR / Modelado de Pase QR y Previsualizaciones (Bloque F5 / CM-QRP-001)
+export * from "./qr-pass";
 

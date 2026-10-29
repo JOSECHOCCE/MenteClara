@@ -749,7 +749,7 @@ export function validateChecklistInput(input: {
     }
     for (let i = 0; i < input.items.length; i++) {
       const it = input.items[i];
-      if (!it.text || it.text.trim().length === 0) {
+      if (!it || !it.text || it.text.trim().length === 0) {
         errors.push(`El ítem en la posición ${i + 1} no puede tener texto vacío.`);
       } else if (it.text.length > 500) {
         errors.push(`El ítem en la posición ${i + 1} no debe superar los 500 caracteres.`);

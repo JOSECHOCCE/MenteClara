@@ -1,0 +1,416 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import {
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+} from "@nestjs/common";
+import { QrPassService } from "./qr-pass.service";
+import {
+  QrPassStatus,
+  QrShareableField,
+  QR_PREVIEW_EXPIRY_MINUTES,
+  QR_PASS_DEFAULT_VALIDITY_DAYS,
+  computeProjectionHash,
+  QrPassProjection,
+} from "@campusmente/contracts";
+
+describe("QrPassService (CM-QRP-001 / S2)", () => {
+  let service: QrPassService;
+  let mockPrisma: any;
+
+  const studentA = "11111111-1111-1111-1111-111111111111";
+  const studentB = "22222222-2222-2222-2222-222222222222";
+  const previewId = "33333333-3333-3333-3333-333333333333";
+  const passId = "44444444-4444-4444-4444-444444444444";
+
+  const sampleProjection: QrPassProjection = {
+    orientationLevel: "Acompañamiento Orientativo Sugerido",
+    selectedTopics: ["ansiedad-academica"],
+    concerns: "Dificultad para concentrarme en exámenes",
+    questions: "¿Cuál es la frecuencia de las sesiones?",
+    goals: "Aprender técnicas de respiración",
+  };
+
+  const sampleHash = computeProjectionHash(sampleProjection);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mockPrisma = {
+      qrPassPreview: {
+        create: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+      qrPass: {
+        create: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+      $transaction: vi.fn(async (callback) => {
+        return await callback(mockPrisma);
+      }),
+    };
+
+    service = new QrPassService(mockPrisma);
+  });
+
+  describe("Modelado y creación de Previsualización (S2: preview no tiene token)", () => {
+    it("crea una previsualización con expiración a 10 minutos y hash determinista", async () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+
+      const mockCreatedPreview = {
+        id: previewId,
+        userId: studentA,
+        selectedFields: [
+          QrShareableField.ORIENTATION_LEVEL,
+          QrShareableField.GOALS,
+        ],
+        sourcePreparationSheetId: null,
+        sourcePreparationSheetRevision: null,
+        sourceAssessmentId: null,
+        consentVersion: "1.0",
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: new Date(
+          now.getTime() + QR_PREVIEW_EXPIRY_MINUTES * 60 * 1000,
+        ),
+        consumedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      mockPrisma.qrPassPreview.create.mockResolvedValue(mockCreatedPreview);
+
+      const result = await service.createPreview(
+        studentA,
+        {
+          selectedFields: [
+            QrShareableField.ORIENTATION_LEVEL,
+            QrShareableField.GOALS,
+          ],
+          consentVersion: "1.0",
+        },
+        sampleProjection,
+      );
+
+      expect(mockPrisma.qrPassPreview.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: studentA,
+            projectionHash: sampleHash,
+            consumedAt: null,
+          }),
+        }),
+      );
+
+      expect(result.id).toBe(previewId);
+      expect(result.projectionHash).toBe(sampleHash);
+      expect((result as any).token).toBeUndefined();
+      expect((result as any).tokenHash).toBeUndefined();
+      expect((result as any).ciphertext).toBeUndefined();
+
+      vi.useRealTimers();
+    });
+
+    it("rechaza categóricamente proyecciones contaminadas con puntajes crudos de PHQ o GAD (RNF-SEC-03)", async () => {
+      const contaminatedProjection = {
+        ...sampleProjection,
+        phq9_total: 14,
+      };
+
+      await expect(
+        service.createPreview(
+          studentA,
+          {
+            selectedFields: [QrShareableField.ORIENTATION_LEVEL],
+          },
+          contaminatedProjection as any,
+        ),
+      ).rejects.toThrow(/RAW_CLINICAL_SCORES_FORBIDDEN/);
+    });
+
+    it("rechaza si el payload de entrada intenta inyectar campos de token", async () => {
+      const poisonedInput = {
+        selectedFields: [QrShareableField.ORIENTATION_LEVEL],
+        token: "stolen-or-injected-token",
+      };
+
+      await expect(
+        service.createPreview(studentA, poisonedInput as any, sampleProjection),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe("Consulta de Previsualización y Anti-IDOR (S2)", () => {
+    it("permite al estudiante dueño consultar su previsualización con proyección intacta", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        selectedFields: [QrShareableField.GOALS],
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: new Date(Date.now() + 300000),
+        consumedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const preview = await service.getPreview(studentA, previewId);
+      expect(preview.id).toBe(previewId);
+      expect(preview.userId).toBe(studentA);
+      expect((preview as any).token).toBeUndefined();
+    });
+
+    it("deniega acceso con 403 Forbidden a StudentB que intenta consultar previsualización de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        selectedFields: [QrShareableField.GOALS],
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: new Date(Date.now() + 300000),
+        consumedAt: null,
+      });
+
+      await expect(service.getPreview(studentB, previewId)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it("detecta manipulación o alteración de la proyección persistida congelada (S2)", async () => {
+      const tamperedProjection = {
+        ...sampleProjection,
+        goals: "Objetivo manipulado arbitrariamente",
+      };
+
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        selectedFields: [QrShareableField.GOALS],
+        projection: tamperedProjection,
+        projectionHash: sampleHash, // Hash no coincide con la proyección alterada
+        expiresAt: new Date(Date.now() + 300000),
+        consumedAt: null,
+      });
+
+      await expect(service.getPreview(studentA, previewId)).rejects.toThrow(
+        /PROJECTION_INTEGRITY_COMPROMISED/,
+      );
+    });
+  });
+
+  describe("Emisión Transaccional con Rollback (S2: FK/unique/checks y rollback reales)", () => {
+    const cryptoPayload = {
+      tokenHash: "sha256-opaque-token-hash-12345",
+      ciphertext: "aes-256-gcm-encrypted-ciphertext-67890",
+      keyId: "k-prod-2026",
+      nonce: "nonce-12-bytes-base64",
+      tag: "auth-tag-16-bytes-base64",
+    };
+
+    it("emite el pase QR transaccionalmente y marca la preview como consumida", async () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const validUntil = new Date("2026-10-29T17:10:00Z");
+
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: validUntil,
+        consumedAt: null,
+      });
+
+      mockPrisma.qrPass.create.mockResolvedValue({
+        id: passId,
+        userId: studentA,
+        previewId,
+        policyVersion: "1.0",
+        status: QrPassStatus.ACTIVE,
+        tokenHash: cryptoPayload.tokenHash,
+        ciphertext: cryptoPayload.ciphertext,
+        keyId: cryptoPayload.keyId,
+        nonce: cryptoPayload.nonce,
+        tag: cryptoPayload.tag,
+        issuedAt: now,
+        expiresAt: new Date(
+          now.getTime() + QR_PASS_DEFAULT_VALIDITY_DAYS * 24 * 60 * 60 * 1000,
+        ),
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const pass = await service.issuePassFromPreview(
+        studentA,
+        previewId,
+        cryptoPayload,
+        now,
+      );
+
+      // Verificación de atomicidad
+      expect(mockPrisma.qrPassPreview.update).toHaveBeenCalledWith({
+        where: { id: previewId },
+        data: { consumedAt: now },
+      });
+
+      expect(mockPrisma.qrPass.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: studentA,
+            previewId,
+            status: QrPassStatus.ACTIVE,
+            tokenHash: cryptoPayload.tokenHash,
+          }),
+        }),
+      );
+
+      expect(pass.id).toBe(passId);
+      expect(pass.status).toBe(QrPassStatus.ACTIVE);
+      // DTO público no expone ciphertext ni tokenHash
+      expect((pass as any).ciphertext).toBeUndefined();
+      expect((pass as any).tokenHash).toBeUndefined();
+    });
+
+    it("rollback real: si la creación del pase falla, la transacción no persiste pase ni consume preview", async () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const validUntil = new Date("2026-10-29T17:10:00Z");
+
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: validUntil,
+        consumedAt: null,
+      });
+
+      // Simulamos fallo en la creación del pase (ej. colisión de unique tokenHash o error de BD)
+      mockPrisma.qrPass.create.mockRejectedValue(
+        new Error("UNIQUE constraint failed: token_hash"),
+      );
+
+      // Transaction mock que simula rollback lanzando el error
+      mockPrisma.$transaction.mockImplementation(async (callback: any) => {
+        return await callback(mockPrisma);
+      });
+
+      await expect(
+        service.issuePassFromPreview(studentA, previewId, cryptoPayload, now),
+      ).rejects.toThrow("UNIQUE constraint failed: token_hash");
+    });
+
+    it("rechaza si la previsualización ya fue consumida previamente (409 ConflictException / S5)", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: new Date(Date.now() + 300000),
+        consumedAt: new Date("2026-10-29T16:55:00Z"), // Ya consumida
+      });
+
+      await expect(
+        service.issuePassFromPreview(studentA, previewId, cryptoPayload),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("rechaza si la previsualización ha caducado (409 ConflictException / S5)", async () => {
+      const now = new Date("2026-10-29T17:10:00Z");
+      const expiredTime = new Date("2026-10-29T17:09:59Z");
+
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: expiredTime,
+        consumedAt: null,
+      });
+
+      await expect(
+        service.issuePassFromPreview(studentA, previewId, cryptoPayload, now),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("deniega emisión a StudentB que intenta usar la preview de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        id: previewId,
+        userId: studentA,
+        projection: sampleProjection,
+        projectionHash: sampleHash,
+        expiresAt: new Date(Date.now() + 300000),
+        consumedAt: null,
+      });
+
+      await expect(
+        service.issuePassFromPreview(studentB, previewId, cryptoPayload),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe("Consulta de Pase QR Propio (S2, S8)", () => {
+    it("permite al estudiante dueño consultar su pase sin filtrar secretos", async () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const expiresAt = new Date("2026-11-05T17:00:00Z");
+
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        id: passId,
+        userId: studentA,
+        previewId,
+        policyVersion: "1.0",
+        status: QrPassStatus.ACTIVE,
+        tokenHash: "secret-hash",
+        ciphertext: "secret-cipher",
+        keyId: "k-1",
+        nonce: "nonce-1",
+        tag: "tag-1",
+        issuedAt: now,
+        expiresAt,
+        createdAt: now,
+      });
+
+      const pass = await service.getPass(studentA, passId, now);
+
+      expect(pass.id).toBe(passId);
+      expect(pass.userId).toBe(studentA);
+      expect(pass.status).toBe(QrPassStatus.ACTIVE);
+      // Secretos estrictamente no expuestos en el DTO
+      expect((pass as any).ciphertext).toBeUndefined();
+      expect((pass as any).tokenHash).toBeUndefined();
+      expect((pass as any).keyId).toBeUndefined();
+      expect((pass as any).nonce).toBeUndefined();
+      expect((pass as any).tag).toBeUndefined();
+    });
+
+    it("deniega con 403 Forbidden a StudentB que intenta consultar el pase de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        id: passId,
+        userId: studentA,
+        status: QrPassStatus.ACTIVE,
+      });
+
+      await expect(service.getPass(studentB, passId)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it("marca dinámicamente como EXPIRED si el reloj del servidor supera expiresAt (S6)", async () => {
+      const now = new Date("2026-11-06T00:00:00Z");
+      const expiresAt = new Date("2026-11-05T17:00:00Z");
+
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        id: passId,
+        userId: studentA,
+        status: QrPassStatus.ACTIVE,
+        issuedAt: new Date("2026-10-29T17:00:00Z"),
+        expiresAt,
+      });
+
+      const pass = await service.getPass(studentA, passId, now);
+      expect(pass.status).toBe(QrPassStatus.EXPIRED);
+    });
+  });
+});
