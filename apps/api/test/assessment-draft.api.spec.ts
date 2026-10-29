@@ -254,6 +254,7 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
             assessment.revision = data.revision;
           }
           if (data.status) assessment.status = data.status;
+          if (data.discardedAt) assessment.discardedAt = data.discardedAt;
           assessment.updatedAt = new Date();
           return assessment;
         },
@@ -588,6 +589,130 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.processedAt).toBeUndefined();
       expect(res.body.score).toBeUndefined();
       expect(res.body.results).toBeUndefined();
+    });
+  });
+
+  describe("Descarte de Borrador y Control de Ciclo de Vida (CM-EVA-003 / RF-EVAL-08, HU-EVAL-04, S3)", () => {
+    let discardableDraftId: string;
+    let processedDraftId: string;
+
+    beforeAll(async () => {
+      // 1. Borrador que será descartado
+      const res1 = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9"] })
+        .expect(201);
+      discardableDraftId = res1.body.id;
+
+      // 2. Evaluación simulada en estado PROCESSED
+      const res2 = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["GAD7"] })
+        .expect(201);
+      processedDraftId = res2.body.id;
+      // Modificar directamente estado a PROCESSED en memoria para prueba de regla S3
+      const procRecord = inMemoryAssessments.get(processedDraftId);
+      procRecord.status = AssessmentStatus.PROCESSED;
+      procRecord.processedAt = new Date();
+    });
+
+    it("18. Retorna 401 Unauthorized si se intenta descartar un borrador sin sesión", async () => {
+      await request(app.getHttpServer())
+        .delete(`/assessments/drafts/${discardableDraftId}`)
+        .expect(401);
+    });
+
+    it("19. Retorna 404 Not Found si el borrador a descartar no existe", async () => {
+      await request(app.getHttpServer())
+        .delete("/assessments/drafts/draft-inexistente-404")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(404);
+    });
+
+    it("20. Impide que Student B descarte el borrador de Student A (Anti-IDOR / 403 Forbidden / HU-EVAL-04)", async () => {
+      const res = await request(app.getHttpServer())
+        .delete(`/assessments/drafts/${discardableDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(403);
+
+      expect(res.body.error.message).toContain("OWNERSHIP_VIOLATION_IDOR");
+    });
+
+    it("21. Falla al intentar descartar una evaluación ya procesada (PROCESSED) (409 Conflict / S3)", async () => {
+      const res = await request(app.getHttpServer())
+        .delete(`/assessments/drafts/${processedDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(409);
+
+      expect(res.body.error.code).toBe("INVALID_ASSESSMENT_STATUS");
+      expect(res.body.error.message).toContain("No se puede descartar una evaluación en estado 'PROCESSED'");
+    });
+
+    it("22. El estudiante propietario descarta exitosamente su borrador en progreso (RF-EVAL-08, HU-EVAL-04, S3)", async () => {
+      const res = await request(app.getHttpServer())
+        .delete(`/assessments/drafts/${discardableDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(200);
+
+      expect(res.body.id).toBe(discardableDraftId);
+      expect(res.body.status).toBe(AssessmentStatus.DISCARDED);
+      expect(res.body.discardedAt).toBeDefined();
+      expect(res.body.message).toContain("Borrador de evaluación descartado exitosamente");
+
+      // Verifica evento de auditoría
+      const auditEvents = Array.from(inMemoryAudit.values());
+      const discardAudit = auditEvents.find((e) => e.action === "ASSESSMENT_DRAFT_DISCARDED");
+      expect(discardAudit).toBeDefined();
+      expect(discardAudit.actorId).toBe(studentAId);
+      expect(discardAudit.entityId).toBe(discardableDraftId);
+    });
+
+    it("23. Falla con 409 Conflict si se intenta descartar un borrador que ya fue descartado previamente", async () => {
+      const res = await request(app.getHttpServer())
+        .delete(`/assessments/drafts/${discardableDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(409);
+
+      expect(res.body.error.code).toBe("INVALID_ASSESSMENT_STATUS");
+      expect(res.body.error.message).toContain("ya ha sido descartado previamente");
+    });
+
+    it("24. Impide guardar respuestas (PATCH) en una evaluación descartada (409 Conflict)", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${discardableDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 }],
+        })
+        .expect(409);
+
+      expect(res.body.error.code).toBe("INVALID_ASSESSMENT_STATUS");
+      expect(res.body.error.message).toContain("Solo se pueden guardar respuestas en evaluaciones con estado DRAFT");
+    });
+
+    it("25. La consulta del borrador descartado refleja status DISCARDED y discardedAt sin aplicar nuevos umbrales ni scores (S3)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${discardableDraftId}`)
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentAToken}`)
+        .expect(200);
+
+      expect(res.body.status).toBe(AssessmentStatus.DISCARDED);
+      expect(res.body.discardedAt).toBeDefined();
+      expect(res.body.score).toBeUndefined();
+      expect(res.body.submittedAt).toBeUndefined();
+      expect(res.body.processedAt).toBeUndefined();
+      expect(res.body.fixedInstruments).toHaveLength(1);
     });
   });
 });

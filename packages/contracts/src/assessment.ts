@@ -65,10 +65,21 @@ export interface AssessmentDraftDto {
   startedAt: Date | string;
   submittedAt?: Date | string;
   processedAt?: Date | string;
+  discardedAt?: Date | string;
   fixedInstruments: FixedInstrumentBinding[];
   answers: Record<string, AssessmentAnswerItem>;
   disclaimer: string;
   criticalSignalDetected?: boolean;
+}
+
+/**
+ * DTO de confirmación para descarte de borrador de evaluación (CM-EVA-003 / RF-EVAL-08, HU-EVAL-04)
+ */
+export interface DiscardAssessmentResponseDto {
+  id: string;
+  status: AssessmentStatus.DISCARDED;
+  discardedAt: Date | string;
+  message: string;
 }
 
 /**
@@ -202,4 +213,30 @@ export function validateOptimisticRevision(
     match: true,
   };
 }
+
+/**
+ * Validador puro para verificar si una evaluación puede ser descartada (CM-EVA-003 / RF-EVAL-08, S3)
+ * Solo se permite descartar borradores en progreso (status === DRAFT).
+ */
+export function canDiscardAssessment(currentStatus: AssessmentStatus | string): {
+  allowed: boolean;
+  reason?: string;
+} {
+  if (currentStatus === AssessmentStatus.DRAFT) {
+    return { allowed: true };
+  }
+
+  if (currentStatus === AssessmentStatus.DISCARDED) {
+    return {
+      allowed: false,
+      reason: "El borrador de evaluación ya ha sido descartado previamente (RF-EVAL-08).",
+    };
+  }
+
+  return {
+    allowed: false,
+    reason: `No se puede descartar una evaluación en estado '${currentStatus}'. Solo los borradores en progreso pueden ser descartados (RF-EVAL-08, S3).`,
+  };
+}
+
 

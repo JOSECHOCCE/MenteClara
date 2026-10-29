@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Param,
   Body,
   HttpStatus,
@@ -72,5 +73,18 @@ export class AssessmentController {
     dto: SaveAssessmentDraftDto,
   ) {
     return this.assessmentService.saveDraft(user.id, id, dto);
+  }
+
+  /**
+   * Descarta un borrador de evaluación en progreso (CM-EVA-003)
+   * DELETE /assessments/drafts/:id (RF-EVAL-08, HU-EVAL-04, S3)
+   */
+  @Delete("drafts/:id")
+  @HttpCode(HttpStatus.OK)
+  async discardDraft(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.assessmentService.discardDraft(user.id, id);
   }
 }

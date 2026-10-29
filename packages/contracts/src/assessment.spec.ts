@@ -7,6 +7,7 @@ import {
   validateAssessmentAnswerValue,
   validateAssessmentCompleteness,
   validateOptimisticRevision,
+  canDiscardAssessment,
 } from "./assessment.js";
 
 describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVAL-01, RF-EVAL-06, RF-RULE-07, HU-EVAL-01)", () => {
@@ -155,6 +156,36 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
       expect(resultMismatch.error).toContain("Conflicto de concurrencia optimista");
       expect(resultMismatch.error).toContain("la revisión enviada (1) no coincide con la versión actual en servidor (2)");
       expect(resultMismatch.error).toContain("RF-EVAL-05/CA-02");
+    });
+  });
+
+  describe("Descarte de Borrador y Control de Ciclo de Vida (canDiscardAssessment / RF-EVAL-08, HU-EVAL-04, S3)", () => {
+    it("permite descartar evaluaciones en estado DRAFT", () => {
+      const result = canDiscardAssessment(AssessmentStatus.DRAFT);
+      expect(result.allowed).toBe(true);
+      expect(result.reason).toBeUndefined();
+    });
+
+    it("rechaza si la evaluación ya fue descartada previamente", () => {
+      const result = canDiscardAssessment(AssessmentStatus.DISCARDED);
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("ya ha sido descartado previamente");
+      expect(result.reason).toContain("RF-EVAL-08");
+    });
+
+    it("falla si la evaluación ya fue procesada (PROCESSED) o enviada (SUBMITTED) (S3)", () => {
+      const resProcessed = canDiscardAssessment(AssessmentStatus.PROCESSED);
+      expect(resProcessed.allowed).toBe(false);
+      expect(resProcessed.reason).toContain("No se puede descartar una evaluación en estado 'PROCESSED'");
+      expect(resProcessed.reason).toContain("S3");
+
+      const resSubmitted = canDiscardAssessment(AssessmentStatus.SUBMITTED);
+      expect(resSubmitted.allowed).toBe(false);
+      expect(resSubmitted.reason).toContain("No se puede descartar una evaluación en estado 'SUBMITTED'");
+
+      const resCrisis = canDiscardAssessment(AssessmentStatus.CRISIS_ROUTED);
+      expect(resCrisis.allowed).toBe(false);
+      expect(resCrisis.reason).toContain("No se puede descartar una evaluación en estado 'CRISIS_ROUTED'");
     });
   });
 });

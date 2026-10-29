@@ -16,6 +16,8 @@ import {
   ApiErrorCode,
   validateOptimisticRevision,
   detectStructuredCriticalSignal,
+  canDiscardAssessment,
+  DiscardAssessmentResponseDto,
 } from "@campusmente/contracts";
 import { SaveAssessmentDraftDto } from "./dto/assessment.dto.js";
 
@@ -213,6 +215,7 @@ export class AssessmentService {
       startedAt: assessment.startedAt,
       submittedAt: assessment.submittedAt ?? undefined,
       processedAt: assessment.processedAt ?? undefined,
+      discardedAt: assessment.discardedAt ?? undefined,
       fixedInstruments: fixedBindings,
       answers: answersRecord,
       disclaimer: CANONICAL_ASSESSMENT_DISCLAIMER,
@@ -376,10 +379,72 @@ export class AssessmentService {
       startedAt: updated.startedAt,
       submittedAt: updated.submittedAt ?? undefined,
       processedAt: updated.processedAt ?? undefined,
+      discardedAt: updated.discardedAt ?? undefined,
       fixedInstruments: fixedBindings,
       answers: answersRecord,
       disclaimer: CANONICAL_ASSESSMENT_DISCLAIMER,
       criticalSignalDetected: criticalSignal.detected,
+    };
+  }
+
+  /**
+   * Descarta un borrador de evaluación en progreso (CM-EVA-003)
+   * Fuentes: RF-EVAL-08, HU-EVAL-04, S3
+   */
+  async discardDraft(userId: string, draftId: string): Promise<DiscardAssessmentResponseDto> {
+    const assessment = await this.prisma.assessment.findUnique({
+      where: { id: draftId },
+    });
+
+    if (!assessment) {
+      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+    }
+
+    // Anti-IDOR (RNF-SEC-04, HU-EVAL-04)
+    if (assessment.userId !== userId) {
+      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene autorización para descartar esta evaluación.");
+    }
+
+    // Validación de estado de ciclo de vida (RF-EVAL-08, S3)
+    const discardCheck = canDiscardAssessment(assessment.status);
+    if (!discardCheck.allowed) {
+      throw new ConflictException({
+        code: "INVALID_ASSESSMENT_STATUS",
+        message: discardCheck.reason,
+        currentStatus: assessment.status,
+      });
+    }
+
+    const now = new Date();
+    const updated = await this.prisma.assessment.update({
+      where: { id: draftId },
+      data: {
+        status: AssessmentStatus.DISCARDED,
+        discardedAt: now,
+      },
+    });
+
+    try {
+      await this.auditService.record({
+        action: "ASSESSMENT_DRAFT_DISCARDED",
+        entityType: "Assessment",
+        entityId: draftId,
+        actorId: userId,
+        metadata: {
+          discardedAt: now.toISOString(),
+          previousStatus: assessment.status,
+          revision: assessment.revision,
+        },
+      });
+    } catch {
+      // Auditoría no bloqueante
+    }
+
+    return {
+      id: updated.id,
+      status: AssessmentStatus.DISCARDED,
+      discardedAt: updated.discardedAt || now,
+      message: "Borrador de evaluación descartado exitosamente (RF-EVAL-08, HU-EVAL-04).",
     };
   }
 }
