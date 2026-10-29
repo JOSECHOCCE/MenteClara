@@ -18,6 +18,7 @@ import {
 } from "./common/index.js";
 import { IdentityModule, SessionAuthMiddleware } from "./identity/index.js";
 import { ContentModule } from "./content/index.js";
+import { AssessmentModule } from "./assessment/index.js";
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ContentModule } from "./content/index.js";
     RateLimitModule,
     IdentityModule,
     ContentModule,
+    AssessmentModule,
   ],
   controllers: [CsrfController],
   providers: [

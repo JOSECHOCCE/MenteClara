@@ -93,9 +93,11 @@ model User {
   deletionRequests        DeletionRequest[]
   externalIdentities      ExternalIdentity[]
   googlePendingLinks      GooglePendingLink[]
-  createdContentVersions  ContentVersion[]     @relation("ContentVersionCreatedBy")
-  approvedContentVersions ContentVersion[]     @relation("ContentVersionApprovedBy")
-  contentReviews          ContentReview[]      @relation("ContentReviewBy")
+  createdContentVersions     ContentVersion[]     @relation("ContentVersionCreatedBy")
+  approvedContentVersions    ContentVersion[]     @relation("ContentVersionApprovedBy")
+  contentReviews             ContentReview[]      @relation("ContentReviewBy")
+  createdInstrumentVersions  InstrumentVersion[]  @relation("InstrumentVersionCreatedBy")
+  approvedInstrumentVersions InstrumentVersion[]  @relation("InstrumentVersionApprovedBy")
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -345,3 +347,55 @@ model ContentReview {
   @@index([reviewerUserId], map: "idx_content_reviews_reviewer")
   @@map("content_reviews")
 }
+
+// ------------------------------------------------------------------------------
+// Dominio Assessment / Instrumentos Clínicos — Catálogo y Versiones (CM-RUL-001 / RF-EVAL-02 / RF-EVAL-03 / RF-EVAL-04)
+// ------------------------------------------------------------------------------
+model ClinicalInstrument {
+  id               String   @id @default(uuid()) @db.Uuid
+  code             String   @unique(map: "uq_clinical_instruments_code") @db.VarChar(50) // PHQ9, GAD7, COMPLEMENTARY
+  name             String   @db.VarChar(150)
+  description      String?  @db.Text
+  category         String   @db.VarChar(50) // DEPRESSION, ANXIETY, COMPLEMENTARY
+  currentVersionId String?  @map("current_version_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  versions InstrumentVersion[]
+
+  @@index([category], map: "idx_clinical_instruments_category")
+  @@map("clinical_instruments")
+}
+
+model InstrumentVersion {
+  id               String    @id @default(uuid()) @db.Uuid
+  instrumentId     String    @map("instrument_id") @db.Uuid
+  versionNumber    Int       @map("version_number")
+  title            String    @db.VarChar(200)
+  description      String?   @db.Text
+  instructions     String    @db.Text
+  referencePeriod  String    @map("reference_period") @db.VarChar(100)
+  language         String    @default("es") @db.VarChar(10)
+  sourceReference  String    @map("source_reference") @db.Text // RF-CONT-06 / Cita bibliográfica verificable
+  isDemo           Boolean   @default(false) @map("is_demo") // RF: texto sin fuente real queda marcado demo
+  status           String    @default("DRAFT") @db.VarChar(30) // DRAFT, IN_REVIEW, APPROVED, PUBLISHED, ARCHIVED
+  validFrom        DateTime? @map("valid_from") @db.Timestamptz(6)
+  validTo          DateTime? @map("valid_to") @db.Timestamptz(6)
+  items            Json      @db.JsonB
+  scaleOptions     Json      @map("scale_options") @db.JsonB
+  createdByUserId  String?   @map("created_by_user_id") @db.Uuid
+  approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  instrument     ClinicalInstrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  createdByUser  User?              @relation("InstrumentVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  approvedByUser User?              @relation("InstrumentVersionApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([instrumentId, versionNumber], map: "uq_instrument_versions_instrument_version")
+  @@index([instrumentId, status], map: "idx_instrument_versions_instrument_status")
+  @@index([status], map: "idx_instrument_versions_status")
+  @@map("instrument_versions")
+}
+

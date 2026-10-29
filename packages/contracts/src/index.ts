@@ -22,10 +22,11 @@ export enum AccountStatus {
   DEACTIVATED = "DEACTIVATED",
 }
 
-// Instrumentos psicométricos estructurados autorizados
+// Instrumentos psicométricos estructurados autorizados y preguntas complementarias
 export enum InstrumentCode {
   PHQ9 = "PHQ9",
   GAD7 = "GAD7",
+  COMPLEMENTARY = "COMPLEMENTARY",
 }
 
 // Clasificación de señales orientativas (NO diagnósticos)
@@ -2401,3 +2402,6 @@ export interface DeletionRequestResponseDto {
 
 // Dominio Content / Psicoeducación (CM-CNT-001 / DOC-09 §10)
 export * from "./content";
+
+// Dominio Assessment / Instrumentos Clínicos (CM-RUL-001 / RF-EVAL-02, RF-EVAL-03, RF-EVAL-04)
+export * from "./instruments";

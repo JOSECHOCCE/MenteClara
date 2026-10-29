@@ -71,7 +71,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
 
 ### B. Motor de Reglas Clínicas e Instrumentos
 
-- [ ] **CM-RUL-001**: Fijar catálogo/versiones de instrumentos (PHQ-9, GAD-7)
+- [x] **CM-RUL-001**: Fijar catálogo/versiones de instrumentos (PHQ-9, GAD-7)
+  - _Dependencias_: CM-CNT-001, CM-IDN-005
+  - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/src/assessment/`, `apps/api/test/`
+  - _Criterios_: Catálogo canónico PHQ-9 (9 ítems ordenados, opciones 0..3, señal crítica en ítem 9 `phq9_9` para derivación a crisis, sin afirmaciones diagnósticas, RF-EVAL-02); GAD-7 (7 ítems ordenados, opciones 0..3, RF-EVAL-03); preguntas complementarias identificadas con opción "Prefiero no responder" que no alteran diagnóstico (RF-EVAL-04); modelos `ClinicalInstrument` e `InstrumentVersion` en Prisma; contrato público `GET /instruments/active` y `GET /instruments/:code`; 32 pruebas nuevas (16 en contracts, 8 en DMMF/DTOs, 8 en API integración).
+  - _Evidencia_: [`docs/evidencias/rul-001-instrument-catalog-versions.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-001-instrument-catalog-versions.md)
 - [ ] **CM-RUL-002**: Gestionar configuraciones por instrumento
 - [ ] **CM-RUL-003**: Calcular PHQ-9 localmente
 - [ ] **CM-RUL-004**: Calcular GAD-7 localmente
