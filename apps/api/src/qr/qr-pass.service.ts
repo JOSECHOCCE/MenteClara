@@ -8,6 +8,7 @@ import {
   BadRequestException,
   GoneException,
 } from "@nestjs/common";
+import QRCode from "qrcode";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
 import {
@@ -32,6 +33,7 @@ import {
   getQrPreviewPolicyNotice,
   isQrPreviewExpired,
   resolveQrPassStatus,
+  assertPassUsable,
   assertCanRevokeQrPass,
   assertPassHasNoSecretMaterial,
   RevokeQrPassResponseDto,
@@ -792,6 +794,57 @@ export class QrPassService {
       previousStatus,
       message: "Pase QR revocado exitosamente.",
     };
+  }
+
+  /**
+   * Recupera y renderiza el código QR en formato PNG para el pase del estudiante (CM-QRP-009 / S9).
+   * S9: Nuevo login recupera PNG con mismo token; revocado/expirado/ajeno falla.
+   * DOC-22 §69: "GET /qr-passes/:id/image; dueño+consentimiento -> 200 PNG opaco no-store solo ACTIVE/CONSULTED vigentes; 410 revocado/vencido; 404 ajeno; ausencia clave: 503 seguro"
+   */
+  async getPassQrImage(
+    userId: string,
+    passId: string,
+    now: Date = new Date(),
+  ): Promise<Buffer> {
+    const pass = await this.prisma.qrPass.findUnique({
+      where: { id: passId },
+    });
+
+    if (!pass) {
+      throw new NotFoundException("Pase QR no encontrado.");
+    }
+
+    if (pass.userId !== userId) {
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tienes permiso para acceder a este pase QR.",
+      );
+    }
+
+    // Validar usabilidad y estado de ciclo de vida (S6 / S9)
+    try {
+      assertPassUsable(pass, now);
+    } catch (error: any) {
+      throw new GoneException(
+        error?.message || "Este pase ya no está disponible.",
+      );
+    }
+
+    // Descifrar el token opaco original (DOC-22 §125, CM-QRP-003)
+    // Ausencia de clave o fallo criptográfico arroja ServiceUnavailableException
+    const token = this.qrCryptoService.decryptToken({
+      ciphertext: pass.ciphertext,
+      keyId: pass.keyId,
+      nonce: pass.nonce,
+      tag: pass.tag,
+    });
+
+    // Renderizar imagen PNG del código QR que contiene ÚNICAMENTE el token opaco
+    return QRCode.toBuffer(token, {
+      type: "png",
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 300,
+    });
   }
 
   // ----------------------------------------------------------------------------

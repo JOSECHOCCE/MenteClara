@@ -63,6 +63,15 @@ export const PREVIEW_FORBIDDEN_TOKEN_FIELDS = [
 export const PASS_FORBIDDEN_SECRET_FIELDS = PREVIEW_FORBIDDEN_TOKEN_FIELDS;
 
 /**
+ * Cabeceras HTTP estándar de no almacenamiento para endpoints de alta confidencialidad (RNF-SEC-07, DOC-22 §3, §4.1).
+ */
+export const NO_STORE_CACHE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  "Pragma": "no-cache",
+  "Expires": "0",
+} as const;
+
+/**
  * Campos clínicos crudos estrictamente prohibidos en proyecciones compartibles (RNF-SEC-03, RF-QR-04/CA-01).
  */
 export const PROHIBITED_RAW_CLINICAL_PROJECTION_FIELDS = [
@@ -246,6 +255,45 @@ export function assertPassHasNoSecretMaterial(pass: Record<string, unknown>): vo
   };
 
   checkObject(pass);
+}
+
+/**
+ * Validador de cabeceras de no almacenamiento para endpoints de alta confidencialidad (RNF-SEC-07 / S9).
+ * Comprueba de forma insensible a mayúsculas/minúsculas la presencia de directivas estrictas.
+ */
+export function assertNoStoreHeaders(
+  headers: Record<string, string | string[] | number | undefined>,
+): void {
+  const getHeader = (name: string): string => {
+    const target = name.toLowerCase();
+    for (const [k, v] of Object.entries(headers)) {
+      if (k.toLowerCase() === target) {
+        return Array.isArray(v) ? v.join(", ") : String(v ?? "");
+      }
+    }
+    return "";
+  };
+
+  const cacheControl = getHeader("Cache-Control");
+  if (!cacheControl || !cacheControl.includes("no-store")) {
+    throw new Error(
+      "CACHE_CONTROL_NO_STORE_REQUIRED: Missing or invalid 'no-store' in Cache-Control header (RNF-SEC-07)",
+    );
+  }
+
+  const pragma = getHeader("Pragma");
+  if (!pragma || !pragma.includes("no-cache")) {
+    throw new Error(
+      "PRAGMA_NO_CACHE_REQUIRED: Missing or invalid 'no-cache' in Pragma header (RNF-SEC-07)",
+    );
+  }
+
+  const expires = getHeader("Expires");
+  if (expires !== "0") {
+    throw new Error(
+      "EXPIRES_ZERO_REQUIRED: Missing or invalid 'Expires: 0' header (RNF-SEC-07)",
+    );
+  }
 }
 
 /**

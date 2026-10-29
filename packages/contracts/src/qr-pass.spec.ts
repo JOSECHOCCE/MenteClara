@@ -18,6 +18,8 @@ import {
   assertPassUsable,
   assertCanRevokeQrPass,
   assertPassHasNoSecretMaterial,
+  NO_STORE_CACHE_HEADERS,
+  assertNoStoreHeaders,
   buildProjectionFromSources,
   getQrPreviewPolicyNotice,
   QrPassProjection,
@@ -670,6 +672,71 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
       expect(() => assertPassHasNoSecretMaterial(nestedPoisoned)).toThrow(
         /PASS_SECRET_CONTAMINATION/,
       );
+    });
+  });
+
+  describe("Cabeceras de no almacenamiento para imagen del pase QR (CM-QRP-009 / S9 / RNF-SEC-07)", () => {
+    it("NO_STORE_CACHE_HEADERS contiene directivas estrictas de seguridad (Cache-Control, Pragma, Expires)", () => {
+      expect(NO_STORE_CACHE_HEADERS["Cache-Control"]).toBe(
+        "no-store, no-cache, must-revalidate, private",
+      );
+      expect(NO_STORE_CACHE_HEADERS["Pragma"]).toBe("no-cache");
+      expect(NO_STORE_CACHE_HEADERS["Expires"]).toBe("0");
+    });
+
+    it("assertNoStoreHeaders valida exitosamente cabeceras conformes", () => {
+      expect(() =>
+        assertNoStoreHeaders({
+          "Cache-Control": "no-store, no-cache, must-revalidate, private",
+          Pragma: "no-cache",
+          Expires: "0",
+        }),
+      ).not.toThrow();
+
+      // Comprobación insensible a mayúsculas/minúsculas
+      expect(() =>
+        assertNoStoreHeaders({
+          "cache-control": "no-store",
+          pragma: "no-cache",
+          expires: "0",
+        }),
+      ).not.toThrow();
+    });
+
+    it("assertNoStoreHeaders rechaza si falta o es inválido Cache-Control", () => {
+      expect(() =>
+        assertNoStoreHeaders({
+          "Cache-Control": "public, max-age=3600",
+          Pragma: "no-cache",
+          Expires: "0",
+        }),
+      ).toThrow(/CACHE_CONTROL_NO_STORE_REQUIRED/);
+
+      expect(() =>
+        assertNoStoreHeaders({
+          Pragma: "no-cache",
+          Expires: "0",
+        }),
+      ).toThrow(/CACHE_CONTROL_NO_STORE_REQUIRED/);
+    });
+
+    it("assertNoStoreHeaders rechaza si falta o es inválido Pragma no-cache", () => {
+      expect(() =>
+        assertNoStoreHeaders({
+          "Cache-Control": "no-store",
+          Expires: "0",
+        }),
+      ).toThrow(/PRAGMA_NO_CACHE_REQUIRED/);
+    });
+
+    it("assertNoStoreHeaders rechaza si falta o es inválido Expires 0", () => {
+      expect(() =>
+        assertNoStoreHeaders({
+          "Cache-Control": "no-store",
+          Pragma: "no-cache",
+          Expires: "3600",
+        }),
+      ).toThrow(/EXPIRES_ZERO_REQUIRED/);
     });
   });
 });

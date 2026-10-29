@@ -7,9 +7,16 @@ import {
   Query,
   HttpStatus,
   HttpCode,
+  Res,
+  StreamableFile,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { Roles, CurrentUser, ZodValidationPipe } from "../common/index.js";
-import { UserRole, type AuthenticatedUser } from "@campusmente/contracts";
+import {
+  UserRole,
+  type AuthenticatedUser,
+  NO_STORE_CACHE_HEADERS,
+} from "@campusmente/contracts";
 import { QrPassService } from "./qr-pass.service.js";
 import {
   createQrPassPreviewDtoSchema,
@@ -81,6 +88,31 @@ export class QrPassController {
     query: ListQrPassesQueryDto,
   ) {
     return this.qrPassService.listPasses(user.id, query);
+  }
+
+  /**
+   * Sirve la imagen PNG del pase QR con cabeceras estrictas de no almacenamiento (CM-QRP-009 / S9).
+   * GET /qr-passes/:id/image
+   * RNF-SEC-07: Cache-Control: no-store, no-cache, must-revalidate, private; Pragma: no-cache; Expires: 0.
+   */
+  @Get(":id/image")
+  async getPassImage(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const imageBuffer = await this.qrPassService.getPassQrImage(user.id, id);
+
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader(
+      "Cache-Control",
+      NO_STORE_CACHE_HEADERS["Cache-Control"],
+    );
+    res.setHeader("Pragma", NO_STORE_CACHE_HEADERS["Pragma"]);
+    res.setHeader("Expires", NO_STORE_CACHE_HEADERS["Expires"]);
+    res.setHeader("Content-Length", imageBuffer.length.toString());
+
+    return new StreamableFile(imageBuffer);
   }
 
   /**

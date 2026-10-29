@@ -5,6 +5,7 @@ import {
   ConflictException,
   BadRequestException,
   GoneException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { QrPassService } from "./qr-pass.service";
 import {
@@ -1208,6 +1209,132 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
           ForbiddenException,
         );
       });
+    });
+  });
+
+  describe("Servir imagen PNG del pase QR (CM-QRP-009 / S9)", () => {
+    const expiresAt = new Date("2026-11-05T17:00:00.000Z");
+    const issuedAt = new Date("2026-10-29T17:00:00.000Z");
+    const now = new Date("2026-10-30T10:00:00.000Z");
+
+    const activePassRecord = {
+      id: passId,
+      userId: studentA,
+      previewId,
+      policyVersion: "1.0",
+      status: QrPassStatus.ACTIVE,
+      tokenHash: "deterministic-hash-123",
+      ciphertext: "encrypted-ciphertext-bytes",
+      keyId: "k-test-2026",
+      nonce: "nonce-12bytes",
+      tag: "tag-16bytes",
+      issuedAt,
+      expiresAt,
+      revokedAt: null,
+      consultedAt: null,
+      attendedAt: null,
+    };
+
+    it("nuevo login recupera PNG con mismo token sin renovar expiración ni cambiar TTL (S9)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(activePassRecord);
+      const originalOpaqueToken = "opaque-token-32bytes-entropy-abc123";
+      mockQrCrypto.decryptToken.mockReturnValue(originalOpaqueToken);
+
+      // Primer inicio de sesión
+      const imageBuffer1 = await service.getPassQrImage(studentA, passId, now);
+
+      expect(mockPrisma.qrPass.findUnique).toHaveBeenCalledWith({
+        where: { id: passId },
+      });
+      expect(mockQrCrypto.decryptToken).toHaveBeenCalledWith({
+        ciphertext: activePassRecord.ciphertext,
+        keyId: activePassRecord.keyId,
+        nonce: activePassRecord.nonce,
+        tag: activePassRecord.tag,
+      });
+      expect(Buffer.isBuffer(imageBuffer1)).toBe(true);
+      // Cabecera mágica de PNG: 89 50 4E 47 0D 0A 1A 0A
+      expect(imageBuffer1.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+
+      // Segundo inicio de sesión posterior (nuevo login días después dentro de vigencia)
+      const laterSessionNow = new Date("2026-11-02T15:00:00.000Z");
+      const imageBuffer2 = await service.getPassQrImage(
+        studentA,
+        passId,
+        laterSessionNow,
+      );
+
+      // Mismo PNG determinista generado con el mismo token descifrado
+      expect(imageBuffer2.equals(imageBuffer1)).toBe(true);
+      // No debe actualizar base de datos ni renovar TTL / expiresAt
+      expect(mockPrisma.qrPass.update).not.toHaveBeenCalled();
+    });
+
+    it("permite recuperar la imagen de un pase CONSULTED mientras permanezca vigente (DOC-22 §69)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        ...activePassRecord,
+        status: QrPassStatus.CONSULTED,
+        consultedAt: new Date("2026-10-30T09:00:00.000Z"),
+      });
+      mockQrCrypto.decryptToken.mockReturnValue("opaque-token-consulted");
+
+      const buffer = await service.getPassQrImage(studentA, passId, now);
+      expect(Buffer.isBuffer(buffer)).toBe(true);
+      expect(buffer.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    });
+
+    it("deniega con 404 NotFound si el pase no existe", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.getPassQrImage(
+          studentA,
+          "99999999-9999-9999-9999-999999999999",
+          now,
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("deniega con 403 Forbidden a StudentB que intenta recuperar la imagen de StudentA (Anti-IDOR estricto / S9)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(activePassRecord);
+
+      await expect(
+        service.getPassQrImage(studentB, passId, now),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("deniega con 410 Gone si el pase está REVOKED (S9 / DOC-22 §69, §117)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        ...activePassRecord,
+        status: QrPassStatus.REVOKED,
+        revokedAt: new Date("2026-10-30T08:00:00.000Z"),
+      });
+
+      await expect(
+        service.getPassQrImage(studentA, passId, now),
+      ).rejects.toThrow(GoneException);
+    });
+
+    it("deniega con 410 Gone si el pase está EXPIRED por reloj (now >= expiresAt) (S9 / DOC-22 §69)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(activePassRecord);
+      const expiredNow = new Date("2026-11-05T17:00:00.000Z");
+
+      await expect(
+        service.getPassQrImage(studentA, passId, expiredNow),
+      ).rejects.toThrow(GoneException);
+    });
+
+    it("propaga 503 ServiceUnavailable si falla el motor criptográfico o falta la clave (DOC-22 §69)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(activePassRecord);
+      mockQrCrypto.decryptToken.mockImplementation(() => {
+        throw new ServiceUnavailableException(
+          "El servicio de cifrado no está disponible.",
+        );
+      });
+
+      await expect(
+        service.getPassQrImage(studentA, passId, now),
+      ).rejects.toThrow(ServiceUnavailableException);
     });
   });
 });

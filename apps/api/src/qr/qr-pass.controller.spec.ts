@@ -4,6 +4,7 @@ import {
   QrShareableField,
   QrPassStatus,
   AuthenticatedUser,
+  assertNoStoreHeaders,
 } from "@campusmente/contracts";
 
 describe("QrPassController (CM-QRP-002 / S3)", () => {
@@ -149,5 +150,35 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
       pageSize: 20,
     });
     expect(result).toEqual(mockListResponse);
+  });
+
+  it("GET /qr-passes/:id/image delega en getPassQrImage y fija cabeceras de no almacenamiento (CM-QRP-009 / S9)", async () => {
+    const passId = "pass-789";
+    const fakePngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    mockService.getPassQrImage = vi.fn().mockResolvedValue(fakePngBuffer);
+
+    const capturedHeaders: Record<string, string> = {};
+    const mockRes: any = {
+      setHeader: vi.fn((key: string, value: string) => {
+        capturedHeaders[key] = value;
+      }),
+    };
+
+    const result = await controller.getPassImage(mockUser, passId, mockRes);
+
+    expect(mockService.getPassQrImage).toHaveBeenCalledWith(mockUser.id, passId);
+    expect(mockRes.setHeader).toHaveBeenCalledWith("Content-Type", "image/png");
+    expect(mockRes.setHeader).toHaveBeenCalledWith(
+      "Cache-Control",
+      "no-store, no-cache, must-revalidate, private",
+    );
+    expect(mockRes.setHeader).toHaveBeenCalledWith("Pragma", "no-cache");
+    expect(mockRes.setHeader).toHaveBeenCalledWith("Expires", "0");
+
+    // S9: Cache-Control no-store comprobado con validador formal de contratos
+    expect(() => assertNoStoreHeaders(capturedHeaders)).not.toThrow();
+
+    expect(result).toBeDefined();
   });
 });
