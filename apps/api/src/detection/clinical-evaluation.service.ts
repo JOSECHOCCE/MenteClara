@@ -2,13 +2,16 @@ import { Injectable, Inject, Logger } from "@nestjs/common";
 import {
   InstrumentCode,
   CANONICAL_PHQ9_THRESHOLDS,
+  CANONICAL_GAD7_THRESHOLDS,
   calculatePHQ9Score,
+  calculateGAD7Score,
   type PHQ9EvaluationResult,
+  type GAD7EvaluationResult,
   type ThresholdRange,
 } from "@campusmente/contracts";
 import { RuleConfigurationService } from "./rule-configuration.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
-import { PHQ9EvaluationDto } from "./dto/evaluation.dto.js";
+import { PHQ9EvaluationDto, GAD7EvaluationDto } from "./dto/evaluation.dto.js";
 
 /**
  * Servicio de evaluación clínica local y determinista.
@@ -79,4 +82,35 @@ export class ClinicalEvaluationService {
 
     return result;
   }
+
+  /**
+   * Ejecuta el cálculo local, determinista y auditable del GAD-7.
+   * RF-RULE-02, RNF-REL-01, HU-EVAL-05.
+   */
+  async evaluateGAD7(
+    _userId: string,
+    dto: GAD7EvaluationDto,
+    _requestId?: string,
+  ): Promise<GAD7EvaluationResult> {
+    // 1. Obtener la configuración de reglas vigente si existe
+    let thresholds: ThresholdRange[] = CANONICAL_GAD7_THRESHOLDS;
+    let ruleVersionNumber: number | undefined;
+
+    try {
+      const activeConfig = await this.ruleConfigService.getActiveByInstrument(
+        InstrumentCode.GAD7,
+      );
+      if (activeConfig && activeConfig.thresholds && Array.isArray(activeConfig.thresholds)) {
+        thresholds = activeConfig.thresholds as unknown as ThresholdRange[];
+        ruleVersionNumber = activeConfig.versionNumber;
+      }
+    } catch {
+      // Fallback seguro de alta disponibilidad a los umbrales canónicos estandarizados
+      thresholds = CANONICAL_GAD7_THRESHOLDS;
+    }
+
+    // 2. Cómputo local determinista puro
+    return calculateGAD7Score(dto, thresholds, ruleVersionNumber);
+  }
 }
+

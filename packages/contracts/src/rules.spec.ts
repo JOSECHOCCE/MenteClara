@@ -9,10 +9,13 @@ import {
   evaluateScoreThreshold,
   canTransitionRuleStatus,
   calculatePHQ9Score,
+  calculateGAD7Score,
   CLINICAL_EVALUATION_DISCLAIMER,
   PHQ9_ITEM_CODES,
+  GAD7_ITEM_CODES,
   type ThresholdRange,
   type PHQ9EvaluationInput,
+  type GAD7EvaluationInput,
 } from "./rules";
 
 describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)", () => {
@@ -375,6 +378,156 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
       const start = performance.now();
       for (let i = 0; i < 100; i++) {
         calculatePHQ9Score({ responses: validMinimalResponses });
+      }
+      const durationMs = performance.now() - start;
+      expect(durationMs).toBeLessThan(50);
+    });
+  });
+
+  describe("Cálculo Determinista Local de GAD-7 (CM-RUL-004 / RF-RULE-02, RNF-REL-01, HU-EVAL-05)", () => {
+    const validMinimalGad7Responses = {
+      gad7_1: 0,
+      gad7_2: 0,
+      gad7_3: 0,
+      gad7_4: 0,
+      gad7_5: 0,
+      gad7_6: 0,
+      gad7_7: 0,
+    };
+
+    it("calcula puntaje mínimo 0 y clasifica como MINIMAL (RF-RULE-02/CA-01)", () => {
+      const result = calculateGAD7Score({ responses: validMinimalGad7Responses });
+
+      expect(result.instrumentCode).toBe("GAD7");
+      expect(result.totalScore).toBe(0);
+      expect(result.maxScore).toBe(21);
+      expect(result.severityLevel).toBe(OrientationLevel.MINIMAL);
+      expect(result.disclaimer).toBe(CLINICAL_EVALUATION_DISCLAIMER);
+      expect(result.itemBreakdown).toHaveLength(7);
+      expect(result.hasComplementaryAnswers).toBe(false);
+    });
+
+    it("calcula puntaje máximo 21 y clasifica como CRITICAL (RF-RULE-02/CA-01, CA-03)", () => {
+      const allThrees = {
+        gad7_1: 3,
+        gad7_2: 3,
+        gad7_3: 3,
+        gad7_4: 3,
+        gad7_5: 3,
+        gad7_6: 3,
+        gad7_7: 3,
+      };
+
+      const result = calculateGAD7Score({ responses: allThrees });
+
+      expect(result.totalScore).toBe(21);
+      expect(result.severityLevel).toBe(OrientationLevel.CRITICAL);
+      expect(result.suggestedActions.length).toBeGreaterThan(0);
+    });
+
+    it("clasifica deterministamente niveles intermedios de ansiedad (MINIMAL, MILD, MODERATE, CRITICAL)", () => {
+      // 3 -> MINIMAL (0..4)
+      const minRes = calculateGAD7Score({
+        responses: { ...validMinimalGad7Responses, gad7_1: 1, gad7_2: 2 },
+      });
+      expect(minRes.totalScore).toBe(3);
+      expect(minRes.severityLevel).toBe(OrientationLevel.MINIMAL);
+
+      // 7 -> MILD (5..9)
+      const mildRes = calculateGAD7Score({
+        responses: { ...validMinimalGad7Responses, gad7_1: 2, gad7_2: 2, gad7_3: 3 },
+      });
+      expect(mildRes.totalScore).toBe(7);
+      expect(mildRes.severityLevel).toBe(OrientationLevel.MILD);
+
+      // 12 -> MODERATE (10..14)
+      const modRes = calculateGAD7Score({
+        responses: { ...validMinimalGad7Responses, gad7_1: 3, gad7_2: 3, gad7_3: 3, gad7_4: 3 },
+      });
+      expect(modRes.totalScore).toBe(12);
+      expect(modRes.severityLevel).toBe(OrientationLevel.MODERATE);
+
+      // 16 -> CRITICAL (15..21)
+      const critRes = calculateGAD7Score({
+        responses: {
+          gad7_1: 3,
+          gad7_2: 3,
+          gad7_3: 3,
+          gad7_4: 3,
+          gad7_5: 2,
+          gad7_6: 1,
+          gad7_7: 1,
+        },
+      });
+      expect(critRes.totalScore).toBe(16);
+      expect(critRes.severityLevel).toBe(OrientationLevel.CRITICAL);
+    });
+
+    it("las respuestas complementarias no alteran el puntaje psicométrico ni el umbral (RF-RULE-02/CA-02)", () => {
+      const withComp: GAD7EvaluationInput = {
+        responses: { ...validMinimalGad7Responses, gad7_1: 2, gad7_2: 2 }, // 4 -> MINIMAL
+        complementaryResponses: {
+          academic_stress: "ALTO",
+          sleep_quality: "REGULAR",
+        },
+      };
+
+      const result = calculateGAD7Score(withComp);
+
+      expect(result.totalScore).toBe(4);
+      expect(result.severityLevel).toBe(OrientationLevel.MINIMAL);
+      expect(result.hasComplementaryAnswers).toBe(true);
+      expect(result.complementaryResponses?.["academic_stress"]).toBe("ALTO");
+    });
+
+    it("rechaza si falta algún ítem de los 7 obligatorios (RF-RULE-02/CA-01)", () => {
+      const incomplete = { ...validMinimalGad7Responses };
+      delete (incomplete as any).gad7_3;
+
+      expect(() => calculateGAD7Score({ responses: incomplete })).toThrowError(
+        /faltan respuestas para los ítems: gad7_3/,
+      );
+    });
+
+    it("rechaza si algún valor está fuera de rango permitido (0 a 3)", () => {
+      const negativeVal = { ...validMinimalGad7Responses, gad7_1: -1 };
+      expect(() => calculateGAD7Score({ responses: negativeVal })).toThrowError(
+        /Valores de respuesta fuera de rango permitido/,
+      );
+
+      const highVal = { ...validMinimalGad7Responses, gad7_2: 4 };
+      expect(() => calculateGAD7Score({ responses: highVal })).toThrowError(
+        /Valores de respuesta fuera de rango permitido/,
+      );
+
+      const nonInt = { ...validMinimalGad7Responses, gad7_3: 2.2 };
+      expect(() => calculateGAD7Score({ responses: nonInt })).toThrowError(
+        /Valores de respuesta fuera de rango permitido/,
+      );
+    });
+
+    it("aplica umbrales personalizados y número de versión cuando se proporcionan", () => {
+      const customThresholds: ThresholdRange[] = [
+        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 6, title: "Custom Ansiedad Leve" },
+        { level: OrientationLevel.CRITICAL, minScore: 7, maxScore: 21, title: "Custom Ansiedad Severa" },
+      ];
+
+      const result = calculateGAD7Score(
+        { responses: { ...validMinimalGad7Responses, gad7_1: 3, gad7_2: 2 } }, // 5 puntos
+        customThresholds,
+        4,
+      );
+
+      expect(result.totalScore).toBe(5);
+      expect(result.severityLevel).toBe(OrientationLevel.MINIMAL);
+      expect(result.severityTitle).toBe("Custom Ansiedad Leve");
+      expect(result.ruleVersionNumber).toBe(4);
+    });
+
+    it("cumple RNF-REL-01: cálculo local determinista de alto desempeño (menos de 50ms para 100 evaluaciones)", () => {
+      const start = performance.now();
+      for (let i = 0; i < 100; i++) {
+        calculateGAD7Score({ responses: validMinimalGad7Responses });
       }
       const durationMs = performance.now() - start;
       expect(durationMs).toBeLessThan(50);

@@ -464,3 +464,150 @@ export function calculatePHQ9Score(
   };
 }
 
+/**
+ * ==============================================================================
+ * Cálculo Determinista Local de GAD-7 (CM-RUL-004)
+ * Fuentes: RF-RULE-02, RNF-REL-01, HU-EVAL-05, Spitzer et al. (2006)
+ * ==============================================================================
+ */
+
+/**
+ * Códigos únicos canónicos de los 7 ítems del GAD-7.
+ * RF-RULE-02/CA-01: Los 7 ítems son obligatorios para el cálculo determinista.
+ */
+export const GAD7_ITEM_CODES = [
+  "gad7_1",
+  "gad7_2",
+  "gad7_3",
+  "gad7_4",
+  "gad7_5",
+  "gad7_6",
+  "gad7_7",
+] as const;
+
+export type GAD7ItemCode = (typeof GAD7_ITEM_CODES)[number];
+
+/**
+ * Entrada de respuestas para el cálculo del GAD-7.
+ * RF-RULE-02/CA-01, CA-02.
+ */
+export interface GAD7EvaluationInput {
+  responses: Record<string, number>;
+  complementaryResponses?: Record<string, string | number>;
+}
+
+/**
+ * Desglose individual de cada ítem del GAD-7.
+ */
+export interface GAD7ItemBreakdown {
+  itemCode: string;
+  value: number;
+}
+
+/**
+ * Resultado estructurado del cómputo local determinista del GAD-7.
+ * RF-RULE-02, RNF-REL-01, HU-EVAL-05.
+ */
+export interface GAD7EvaluationResult {
+  instrumentCode: "GAD7";
+  totalScore: number; // 0..21
+  maxScore: number; // 21
+  severityLevel: OrientationLevel;
+  severityTitle: string;
+  severityDescription: string;
+  suggestedActions: string[];
+  thresholdApplied: ThresholdRange;
+  itemBreakdown: GAD7ItemBreakdown[];
+  hasComplementaryAnswers: boolean;
+  complementaryResponses?: Record<string, string | number>;
+  disclaimer: string;
+  ruleVersionNumber?: number;
+  computedAt: string;
+}
+
+/**
+ * Calcula de forma local, determinista y auditable el puntaje y clasificación del GAD-7.
+ *
+ * - RF-RULE-02/CA-01: Suma exacta directa de los 7 ítems de escala 0..3 (rango 0 a 21).
+ * - RF-RULE-02/CA-02: Las respuestas complementarias no alteran el puntaje psicométrico.
+ * - RF-RULE-02/CA-03: Umbrales estándar o vigentes en la configuración publicada.
+ * - RNF-REL-01: Cómputo reproducible sin dependencias externas ni cajas negras.
+ */
+export function calculateGAD7Score(
+  input: GAD7EvaluationInput,
+  thresholds: ThresholdRange[] = CANONICAL_GAD7_THRESHOLDS,
+  ruleVersionNumber?: number,
+): GAD7EvaluationResult {
+  if (!input || !input.responses || typeof input.responses !== "object") {
+    throw new Error("Las respuestas del instrumento son requeridas.");
+  }
+
+  // 1. Validar presencia y rango de cada uno de los 7 ítems
+  const missingItems: string[] = [];
+  const invalidValues: string[] = [];
+
+  for (const itemCode of GAD7_ITEM_CODES) {
+    const val = input.responses[itemCode];
+    if (val === undefined || val === null) {
+      missingItems.push(itemCode);
+    } else if (typeof val !== "number" || !Number.isInteger(val) || val < 0 || val > 3) {
+      invalidValues.push(`${itemCode} (${val})`);
+    }
+  }
+
+  if (missingItems.length > 0) {
+    throw new Error(
+      `Evaluación incompleta: faltan respuestas para los ítems: ${missingItems.join(", ")}. Se requieren los 7 ítems del GAD-7.`,
+    );
+  }
+
+  if (invalidValues.length > 0) {
+    throw new Error(
+      `Valores de respuesta fuera de rango permitido (0 a 3): ${invalidValues.join(", ")}.`,
+    );
+  }
+
+  // 2. Suma directa y determinista (0..21)
+  let totalScore = 0;
+  const itemBreakdown: GAD7ItemBreakdown[] = [];
+
+  for (const itemCode of GAD7_ITEM_CODES) {
+    const value = input.responses[itemCode] as number;
+    totalScore += value;
+    itemBreakdown.push({
+      itemCode,
+      value,
+    });
+  }
+
+  // 3. Evaluación de umbral orientativo
+  const thresholdApplied = evaluateScoreThreshold(totalScore, thresholds);
+  if (!thresholdApplied) {
+    throw new Error(
+      `No se encontró un umbral configurado para el puntaje calculado: ${totalScore}. Verifique la configuración de reglas.`,
+    );
+  }
+
+  const hasComplementaryAnswers = Boolean(
+    input.complementaryResponses && Object.keys(input.complementaryResponses).length > 0,
+  );
+
+  return {
+    instrumentCode: "GAD7",
+    totalScore,
+    maxScore: 21,
+    severityLevel: thresholdApplied.level,
+    severityTitle: thresholdApplied.title,
+    severityDescription: thresholdApplied.description || "",
+    suggestedActions: thresholdApplied.suggestedActions || [],
+    thresholdApplied,
+    itemBreakdown,
+    hasComplementaryAnswers,
+    ...(hasComplementaryAnswers ? { complementaryResponses: input.complementaryResponses } : {}),
+    disclaimer: CLINICAL_EVALUATION_DISCLAIMER,
+    ...(ruleVersionNumber !== undefined ? { ruleVersionNumber } : {}),
+    computedAt: new Date().toISOString(),
+  };
+}
+
+

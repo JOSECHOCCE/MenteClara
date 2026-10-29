@@ -86,7 +86,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `apps/api/src/detection/`, `apps/api/test/`
   - _Criterios_: Cómputo local determinista de los 9 ítems del PHQ-9 (suma directa 0..27, RF-RULE-01/CA-01); inclusión de respuestas complementarias asociadas sin alteración del puntaje psicométrico (RF-RULE-01/CA-02); detección incondicional de señal crítica en ítem 9 > 0 para protocolo de crisis (RF-RULE-01/CA-03, RF-EVAL-02/CA-03) con registro en `AuditService`; alto desempeño local < 50ms sin cajas negras (RNF-REL-01); descargo legal según Ley N° 30947; 18 pruebas nuevas (9 en contracts, 9 en API integración).
   - _Evidencia_: [`docs/evidencias/rul-003-phq9-local-calculation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-003-phq9-local-calculation.md)
-- [ ] **CM-RUL-004**: Calcular GAD-7 localmente
+- [x] **CM-RUL-004**: Calcular GAD-7 localmente
+  - _Dependencias_: CM-RUL-001, CM-RUL-002, CM-SEC-004
+  - _Superficies_: `packages/contracts/`, `apps/api/src/detection/`, `apps/api/test/`
+  - _Criterios_: Cómputo local determinista de los 7 ítems del GAD-7 (suma directa 0..21, RF-RULE-02/CA-01); inclusión de respuestas complementarias asociadas sin alteración del puntaje psicométrico (RF-RULE-02/CA-02); umbrales canónicos estandarizados o vigentes en la configuración publicada (RF-RULE-02/CA-03); alto desempeño local < 50ms sin cajas negras (RNF-REL-01); descargo legal según Ley N° 30947; 17 pruebas nuevas (8 en contracts, 9 en API integración).
+  - _Evidencia_: [`docs/evidencias/rul-004-gad7-local-calculation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-004-gad7-local-calculation.md)
 - [ ] **CM-RUL-005**: Clasificar y explicar con plantillas versionadas
 - [ ] **CM-RUL-006**: Construir panel de instrumentos y reglas
 
