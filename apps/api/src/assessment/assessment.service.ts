@@ -18,6 +18,12 @@ import {
   detectStructuredCriticalSignal,
   canDiscardAssessment,
   DiscardAssessmentResponseDto,
+  AssessmentAnswerItem,
+  AssessmentIntegrityValidationResultDto,
+  validateAssessmentDraftIntegrity,
+  CANONICAL_PHQ9_INSTRUMENT,
+  CANONICAL_GAD7_INSTRUMENT,
+  CANONICAL_COMPLEMENTARY_INSTRUMENT,
 } from "@campusmente/contracts";
 import { SaveAssessmentDraftDto } from "./dto/assessment.dto.js";
 
@@ -446,5 +452,71 @@ export class AssessmentService {
       discardedAt: updated.discardedAt || now,
       message: "Borrador de evaluación descartado exitosamente (RF-EVAL-08, HU-EVAL-04).",
     };
+  }
+
+  /**
+   * Valida la integridad y completitud de un borrador de evaluación (CM-EVA-005)
+   * Fuentes: RF-EVAL-06/CA-01..03, HU-EVAL-02, S4
+   */
+  async validateDraftIntegrity(
+    userId: string,
+    draftId: string,
+  ): Promise<AssessmentIntegrityValidationResultDto> {
+    const assessment = await this.prisma.assessment.findUnique({
+      where: { id: draftId },
+      include: {
+        instruments: true,
+        answers: true,
+      },
+    });
+
+    if (!assessment) {
+      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+    }
+
+    // Anti-IDOR (RNF-SEC-04)
+    if (assessment.userId !== userId) {
+      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.");
+    }
+
+    const answersRecord: Record<string, Partial<AssessmentAnswerItem>> = {};
+    for (const a of assessment.answers) {
+      answersRecord[a.itemCode] = {
+        itemCode: a.itemCode,
+        numericValue: a.numericValue ?? undefined,
+        textValue: a.textValue ?? undefined,
+        isPreferNotToAnswer: a.isPreferNotToAnswer,
+      };
+    }
+
+    const instrumentsConfig = assessment.instruments.map((i) => {
+      if (i.instrumentCode === "PHQ9") {
+        return {
+          instrumentCode: "PHQ9",
+          requiredItemCodes: CANONICAL_PHQ9_INSTRUMENT.items.map((it) => it.itemCode),
+          isComplementary: false,
+          minRange: 0,
+          maxRange: 3,
+        };
+      }
+      if (i.instrumentCode === "GAD7") {
+        return {
+          instrumentCode: "GAD7",
+          requiredItemCodes: CANONICAL_GAD7_INSTRUMENT.items.map((it) => it.itemCode),
+          isComplementary: false,
+          minRange: 0,
+          maxRange: 3,
+        };
+      }
+      return {
+        instrumentCode: i.instrumentCode,
+        requiredItemCodes: CANONICAL_COMPLEMENTARY_INSTRUMENT.items.map((it) => it.itemCode),
+        isComplementary: true,
+        minRange: 0,
+        maxRange: 3,
+      };
+    });
+
+    return validateAssessmentDraftIntegrity(draftId, instrumentsConfig, answersRecord);
   }
 }

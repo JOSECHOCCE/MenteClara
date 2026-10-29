@@ -715,4 +715,116 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.fixedInstruments).toHaveLength(1);
     });
   });
+
+  describe("Validación de Integridad y Completitud en Backend (CM-EVA-005 / RF-EVAL-06, HU-EVAL-02, S4)", () => {
+    let validatingDraftId: string;
+
+    beforeAll(async () => {
+      const res = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9", "GAD7", "COMPLEMENTARY"] })
+        .expect(201);
+      validatingDraftId = res.body.id;
+    });
+
+    it("26. Retorna 401 si no hay sesión activa al consultar validación de integridad", async () => {
+      await request(app.getHttpServer())
+        .get(`/assessments/drafts/${validatingDraftId}/validation`)
+        .expect(401);
+    });
+
+    it("27. Retorna 404 si el borrador a validar no existe", async () => {
+      await request(app.getHttpServer())
+        .get("/assessments/drafts/draft-inexistente-404/validation")
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentAToken}`)
+        .expect(404);
+    });
+
+    it("28. Impide que Student B consulte validación del borrador de Student A (Anti-IDOR / 403 Forbidden)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${validatingDraftId}/validation`)
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentBToken}`)
+        .expect(403);
+
+      expect(res.body.error.message).toContain("OWNERSHIP_VIOLATION_IDOR");
+    });
+
+    it("29. Informa borrador incompleto con desglose por instrumento e impide envío (RF-EVAL-06/CA-01)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${validatingDraftId}/validation`)
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentAToken}`)
+        .expect(200);
+
+      expect(res.body.isComplete).toBe(false);
+      expect(res.body.canSubmit).toBe(false);
+      expect(res.body.missingRequiredItems).toContain("phq9_1");
+      expect(res.body.missingRequiredItems).toContain("gad7_7");
+      expect(res.body.instruments).toHaveLength(3);
+
+      const phq9Status = res.body.instruments.find((i: any) => i.instrumentCode === "PHQ9");
+      expect(phq9Status.isComplete).toBe(false);
+      expect(phq9Status.totalRequired).toBe(9);
+      expect(phq9Status.answeredCount).toBe(0);
+    });
+
+    it("30. Valida completitud exitosa cuando se completan todos los ítems obligatorios (RF-EVAL-06/CA-02, S4)", async () => {
+      const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
+      const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+
+      const answersToSave = [
+        ...phq9Items.map((itemCode) => ({ instrumentCode: "PHQ9", itemCode, numericValue: 1 })),
+        ...gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 2 })),
+      ];
+
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${validatingDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: answersToSave,
+        })
+        .expect(200);
+
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${validatingDraftId}/validation`)
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentAToken}`)
+        .expect(200);
+
+      expect(res.body.isComplete).toBe(true);
+      expect(res.body.canSubmit).toBe(true);
+      expect(res.body.missingRequiredItems).toHaveLength(0);
+      expect(res.body.invalidItems).toHaveLength(0);
+    });
+
+    it("31. Preguntas complementarias con prefer-not-to-answer NO bloquean completitud de la evaluación (S4, HU-EVAL-02)", async () => {
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${validatingDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 2,
+          answers: [
+            {
+              instrumentCode: "COMPLEMENTARY",
+              itemCode: "comp_academic_stress",
+              isPreferNotToAnswer: true,
+            },
+          ],
+        })
+        .expect(200);
+
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${validatingDraftId}/validation`)
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentAToken}`)
+        .expect(200);
+
+      expect(res.body.isComplete).toBe(true);
+      expect(res.body.canSubmit).toBe(true);
+      expect(res.body.hasComplementaryOptOut).toBe(true);
+      expect(res.body.missingRequiredItems).toHaveLength(0);
+    });
+  });
 });

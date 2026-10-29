@@ -8,6 +8,7 @@ import {
   validateAssessmentCompleteness,
   validateOptimisticRevision,
   canDiscardAssessment,
+  validateAssessmentDraftIntegrity,
 } from "./assessment.js";
 
 describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVAL-01, RF-EVAL-06, RF-RULE-07, HU-EVAL-01)", () => {
@@ -186,6 +187,77 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
       const resCrisis = canDiscardAssessment(AssessmentStatus.CRISIS_ROUTED);
       expect(resCrisis.allowed).toBe(false);
       expect(resCrisis.reason).toContain("No se puede descartar una evaluación en estado 'CRISIS_ROUTED'");
+    });
+  });
+
+  describe("Validación Multi-Instrumento de Integridad y Completitud (validateAssessmentDraftIntegrity / CM-EVA-005, S4, HU-EVAL-02)", () => {
+    const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
+    const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+    const compItems = ["comp_academic_stress", "comp_sleep_quality"];
+
+    const baseConfig = [
+      { instrumentCode: "PHQ9", requiredItemCodes: phq9Items, isComplementary: false, minRange: 0, maxRange: 3 },
+      { instrumentCode: "GAD7", requiredItemCodes: gad7Items, isComplementary: false, minRange: 0, maxRange: 3 },
+      { instrumentCode: "COMPLEMENTARY", requiredItemCodes: compItems, isComplementary: true, minRange: 0, maxRange: 3 },
+    ];
+
+    it("valida exitosamente cuando todos los instrumentos obligatorios están completos con valores válidos", () => {
+      const answers: Record<string, any> = {};
+      for (const item of phq9Items) answers[item] = { numericValue: 1 };
+      for (const item of gad7Items) answers[item] = { numericValue: 2 };
+      for (const item of compItems) answers[item] = { numericValue: 0 };
+
+      const result = validateAssessmentDraftIntegrity("draft-1", baseConfig, answers);
+      expect(result.isComplete).toBe(true);
+      expect(result.canSubmit).toBe(true);
+      expect(result.missingRequiredItems).toHaveLength(0);
+      expect(result.invalidItems).toHaveLength(0);
+      expect(result.message).toContain("completa y lista");
+    });
+
+    it("detecta ítems faltantes e impide el envío (canSubmit: false) (RF-EVAL-06/CA-01)", () => {
+      const partialAnswers: Record<string, any> = {
+        phq9_1: { numericValue: 1 },
+      };
+
+      const result = validateAssessmentDraftIntegrity("draft-2", baseConfig, partialAnswers);
+      expect(result.isComplete).toBe(false);
+      expect(result.canSubmit).toBe(false);
+      expect(result.missingRequiredItems.length).toBeGreaterThan(0);
+      expect(result.missingRequiredItems).toContain("phq9_9");
+      expect(result.missingRequiredItems).toContain("gad7_1");
+      expect(result.message).toContain("Faltan respuestas obligatorias");
+    });
+
+    it("detecta valores fuera de rango o decimales e invalida canSubmit (RF-EVAL-06/CA-03)", () => {
+      const answersWithOutOfRange: Record<string, any> = {};
+      for (const item of phq9Items) answersWithOutOfRange[item] = { numericValue: 1 };
+      for (const item of gad7Items) answersWithOutOfRange[item] = { numericValue: 2 };
+      // Valor fuera de rango [0..3]
+      answersWithOutOfRange["phq9_1"] = { numericValue: 5 };
+
+      const result = validateAssessmentDraftIntegrity("draft-3", baseConfig, answersWithOutOfRange);
+      expect(result.isComplete).toBe(true); // Todos respondidos
+      expect(result.canSubmit).toBe(false); // Pero inválido por rango
+      expect(result.invalidItems).toHaveLength(1);
+      expect(result.invalidItems[0]?.itemCode).toBe("phq9_1");
+      expect(result.invalidItems[0]?.error).toContain("está fuera del rango permitido");
+      expect(result.message).toContain("respuestas fuera de rango o inválidas");
+    });
+
+    it("asegura que prefer-not-to-answer en preguntas complementarias NO bloquea la completitud de instrumentos completos (S4, HU-EVAL-02)", () => {
+      const answers: Record<string, any> = {};
+      for (const item of phq9Items) answers[item] = { numericValue: 1 };
+      for (const item of gad7Items) answers[item] = { numericValue: 2 };
+      // Complementario con opción voluntaria de no responder
+      answers["comp_academic_stress"] = { isPreferNotToAnswer: true };
+      // comp_sleep_quality ni siquiera respondido (opcional)
+
+      const result = validateAssessmentDraftIntegrity("draft-4", baseConfig, answers);
+      expect(result.isComplete).toBe(true);
+      expect(result.canSubmit).toBe(true);
+      expect(result.hasComplementaryOptOut).toBe(true);
+      expect(result.missingRequiredItems).toHaveLength(0);
     });
   });
 });

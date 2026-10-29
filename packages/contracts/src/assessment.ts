@@ -239,4 +239,135 @@ export function canDiscardAssessment(currentStatus: AssessmentStatus | string): 
   };
 }
 
+/**
+ * Estado de completitud por instrumento individual (CM-EVA-005)
+ */
+export interface InstrumentCompletenessStatusDto {
+  instrumentCode: string;
+  totalRequired: number;
+  answeredCount: number;
+  missingItemCodes: string[];
+  isComplete: boolean;
+  optOutCount: number;
+}
+
+/**
+ * Resultado estructurado de validación de integridad y completitud (CM-EVA-005 / RF-EVAL-06, S4, HU-EVAL-02)
+ */
+export interface AssessmentIntegrityValidationResultDto {
+  assessmentId: string;
+  isComplete: boolean;
+  canSubmit: boolean;
+  instruments: InstrumentCompletenessStatusDto[];
+  missingRequiredItems: string[];
+  invalidItems: Array<{ itemCode: string; error: string }>;
+  hasComplementaryOptOut: boolean;
+  message: string;
+}
+
+/**
+ * Validador puro multi-instrumento de integridad y completitud de evaluación (CM-EVA-005 / RF-EVAL-06, S4, HU-EVAL-02)
+ * Verifica que todos los instrumentos obligatorios estén completos,
+ * que los valores Likert no se encuentren fuera de rango,
+ * y que opciones de "Prefiero no responder" en preguntas complementarias o estándar no bloqueen la evaluación.
+ */
+export function validateAssessmentDraftIntegrity(
+  assessmentId: string,
+  instrumentsConfig: Array<{
+    instrumentCode: string;
+    requiredItemCodes: string[];
+    isComplementary?: boolean;
+    minRange?: number;
+    maxRange?: number;
+  }>,
+  answers: Record<string, Partial<AssessmentAnswerItem>>,
+): AssessmentIntegrityValidationResultDto {
+  const instrumentsStatus: InstrumentCompletenessStatusDto[] = [];
+  const allMissingItems: string[] = [];
+  const invalidItems: Array<{ itemCode: string; error: string }> = [];
+  let hasComplementaryOptOut = false;
+
+  for (const config of instrumentsConfig) {
+    const missing: string[] = [];
+    let answered = 0;
+    let optOut = 0;
+
+    for (const itemCode of config.requiredItemCodes) {
+      const ans = answers[itemCode];
+      if (!ans) {
+        missing.push(itemCode);
+        continue;
+      }
+
+      const hasNumeric = ans.numericValue !== undefined && ans.numericValue !== null;
+      const hasText = Boolean(ans.textValue && ans.textValue.trim().length > 0);
+      const hasOptOut = Boolean(ans.isPreferNotToAnswer);
+
+      if (!hasNumeric && !hasText && !hasOptOut) {
+        missing.push(itemCode);
+      } else {
+        answered++;
+        if (hasOptOut) {
+          optOut++;
+          if (config.isComplementary) {
+            hasComplementaryOptOut = true;
+          }
+        }
+      }
+
+      // Validar integridad de rango numérico si tiene valor numérico
+      if (hasNumeric && !hasOptOut) {
+        const valCheck = validateAssessmentAnswerValue(
+          itemCode,
+          ans,
+          config.minRange ?? 0,
+          config.maxRange ?? 3,
+        );
+        if (!valCheck.valid) {
+          invalidItems.push({
+            itemCode,
+            error: valCheck.errors.join("; "),
+          });
+        }
+      }
+    }
+
+    // Para instrumentos complementarios (no obligatorios para diagnosticar), no se consideran faltantes bloqueantes
+    if (!config.isComplementary) {
+      allMissingItems.push(...missing);
+    }
+
+    instrumentsStatus.push({
+      instrumentCode: config.instrumentCode,
+      totalRequired: config.requiredItemCodes.length,
+      answeredCount: answered,
+      missingItemCodes: missing,
+      isComplete: missing.length === 0,
+      optOutCount: optOut,
+    });
+  }
+
+  const isComplete = allMissingItems.length === 0;
+  const canSubmit = isComplete && invalidItems.length === 0;
+
+  let message = "La evaluación está completa y lista para procesamiento final.";
+  if (invalidItems.length > 0) {
+    message = `Se detectaron respuestas fuera de rango o inválidas: ${invalidItems.map((i) => `${i.itemCode}: ${i.error}`).join(", ")} (RF-EVAL-06/CA-03).`;
+  } else if (!isComplete) {
+    message = `Faltan respuestas obligatorias para completar la evaluación: ${allMissingItems.join(", ")} (RF-EVAL-06/CA-01).`;
+  }
+
+  return {
+    assessmentId,
+    isComplete,
+    canSubmit,
+    instruments: instrumentsStatus,
+    missingRequiredItems: allMissingItems,
+    invalidItems,
+    hasComplementaryOptOut,
+    message,
+  };
+}
+
+
 

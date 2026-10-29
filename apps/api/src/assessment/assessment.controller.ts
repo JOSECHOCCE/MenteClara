@@ -87,4 +87,17 @@ export class AssessmentController {
   ) {
     return this.assessmentService.discardDraft(user.id, id);
   }
+
+  /**
+   * Consulta la validación de integridad y completitud de un borrador (CM-EVA-005)
+   * GET /assessments/drafts/:id/validation (RF-EVAL-06, HU-EVAL-02, S4)
+   */
+  @Get("drafts/:id/validation")
+  @HttpCode(HttpStatus.OK)
+  async validateDraftIntegrity(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.assessmentService.validateDraftIntegrity(user.id, id);
+  }
 }
