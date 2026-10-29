@@ -21,6 +21,7 @@ import { ContentModule } from "./content/index.js";
 import { AssessmentModule } from "./assessment/index.js";
 import { DetectionModule } from "./detection/index.js";
 import { CrisisModule } from "./crisis/index.js";
+import { SimulatorModule } from "./simulator/index.js";
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { CrisisModule } from "./crisis/index.js";
     AssessmentModule,
     DetectionModule,
     CrisisModule,
+    SimulatorModule,
   ],
   controllers: [CsrfController],
   providers: [
