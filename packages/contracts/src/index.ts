@@ -2402,5 +2402,6 @@ export * from "./instruments";
 // Dominio Detection / Reglas Clínicas e Instrumentos (CM-RUL-002 / RF-RULE-06, RNF-MOD-03)
 export * from "./rules";
 
-// Dominio Crisis / Seguridad Inmediata (CM-CRI-001 / RF-CRISIS-04, RF-CRISIS-07, DOC-22 §6)
+// Dominio Crisis / Seguridad Inmediata (CM-CRI-001, CM-CRI-002 / RF-CRISIS-01, RF-CRISIS-02, DEC-P02)
 export * from "./crisis";
+export * from "./crisis-policy";
