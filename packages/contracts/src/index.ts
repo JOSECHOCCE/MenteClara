@@ -29,14 +29,7 @@ export enum InstrumentCode {
   COMPLEMENTARY = "COMPLEMENTARY",
 }
 
-// Clasificación de señales orientativas (NO diagnósticos)
-export enum OrientationLevel {
-  MINIMAL = "MINIMAL",
-  MILD = "MILD",
-  MODERATE = "MODERATE",
-  HIGH = "HIGH",
-  CRITICAL = "CRITICAL",
-}
+// Clasificación de señales orientativas (NO diagnósticos) exportada desde ./rules
 
 // Los seis únicos códigos autorizados para el copiloto LLM (DOC-10, 11, 14, 22)
 export enum CopilotTaskCode {
@@ -2405,3 +2398,6 @@ export * from "./content";
 
 // Dominio Assessment / Instrumentos Clínicos (CM-RUL-001 / RF-EVAL-02, RF-EVAL-03, RF-EVAL-04)
 export * from "./instruments";
+
+// Dominio Detection / Reglas Clínicas e Instrumentos (CM-RUL-002 / RF-RULE-06, RNF-MOD-03)
+export * from "./rules";

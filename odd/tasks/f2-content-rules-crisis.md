@@ -76,7 +76,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/src/assessment/`, `apps/api/test/`
   - _Criterios_: Catálogo canónico PHQ-9 (9 ítems ordenados, opciones 0..3, señal crítica en ítem 9 `phq9_9` para derivación a crisis, sin afirmaciones diagnósticas, RF-EVAL-02); GAD-7 (7 ítems ordenados, opciones 0..3, RF-EVAL-03); preguntas complementarias identificadas con opción "Prefiero no responder" que no alteran diagnóstico (RF-EVAL-04); modelos `ClinicalInstrument` e `InstrumentVersion` en Prisma; contrato público `GET /instruments/active` y `GET /instruments/:code`; 32 pruebas nuevas (16 en contracts, 8 en DMMF/DTOs, 8 en API integración).
   - _Evidencia_: [`docs/evidencias/rul-001-instrument-catalog-versions.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-001-instrument-catalog-versions.md)
-- [ ] **CM-RUL-002**: Gestionar configuraciones por instrumento
+- [x] **CM-RUL-002**: Gestionar configuraciones por instrumento
+  - _Dependencias_: CM-RUL-001, CM-SEC-002, CM-SEC-003
+  - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/src/detection/`, `apps/api/test/`
+  - _Criterios_: Validación matemática pura de rangos continuos sin solapamientos ni brechas (0..27 para PHQ-9, 0..21 para GAD-7, RF-RULE-06/CA-01, CA-02); modelo `RuleConfiguration` en Prisma; matriz de estados y roles (`PSYCHOLOGIST`, `CLINICAL_REVIEWER`, `ADMIN`, RF-RULE-06/CA-03); inmutabilidad y archivado atómico en publicación de nuevas reglas (RNF-MOD-03, RNF-MOD-05); 25 pruebas nuevas (11 en contracts, 5 en DMMF/DTOs, 9 en API integración).
+  - _Evidencia_: [`docs/evidencias/rul-002-rule-configurations-management.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-002-rule-configurations-management.md)
 - [ ] **CM-RUL-003**: Calcular PHQ-9 localmente
 - [ ] **CM-RUL-004**: Calcular GAD-7 localmente
 - [ ] **CM-RUL-005**: Clasificar y explicar con plantillas versionadas
