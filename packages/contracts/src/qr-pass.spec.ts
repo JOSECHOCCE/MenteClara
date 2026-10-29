@@ -14,6 +14,8 @@ import {
   assertPreviewNotStale,
   isQrPreviewExpired,
   isQrPassExpired,
+  resolveQrPassStatus,
+  assertPassUsable,
   buildProjectionFromSources,
   getQrPreviewPolicyNotice,
   QrPassProjection,
@@ -382,6 +384,159 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
       expect(() => assertPreviewNotStale(preview, 3, now)).toThrow(
         /PREVIEW_STALE/,
       );
+    });
+  });
+
+  describe("Control de ciclo de vida y expiración estricta del pase QR (CM-QRP-006 / S6)", () => {
+    const expiresAtUtc = "2026-11-05T17:00:00.000Z";
+    const expiresAt = new Date(expiresAtUtc);
+
+    describe("resolveQrPassStatus (S6)", () => {
+      it("retorna ACTIVE si el pase está activo y now es estrictamente previo a expiresAt", () => {
+        const now = new Date("2026-11-05T16:59:59.999Z");
+        const status = resolveQrPassStatus(
+          { status: QrPassStatus.ACTIVE, expiresAt },
+          now,
+        );
+        expect(status).toBe(QrPassStatus.ACTIVE);
+      });
+
+      it("now igual expiresAt deniega: retorna EXPIRED en el límite exacto (S6)", () => {
+        const now = new Date(expiresAtUtc);
+        const status = resolveQrPassStatus(
+          { status: QrPassStatus.ACTIVE, expiresAt },
+          now,
+        );
+        expect(status).toBe(QrPassStatus.EXPIRED);
+      });
+
+      it("retorna EXPIRED si now supera expiresAt", () => {
+        const now = new Date("2026-11-05T17:00:00.001Z");
+        const status = resolveQrPassStatus(
+          { status: QrPassStatus.ACTIVE, expiresAt },
+          now,
+        );
+        expect(status).toBe(QrPassStatus.EXPIRED);
+      });
+
+      it("retorna CONSULTED si el pase fue consultado y sigue vigente", () => {
+        const now = new Date("2026-11-05T16:00:00.000Z");
+        const status = resolveQrPassStatus(
+          { status: QrPassStatus.CONSULTED, expiresAt },
+          now,
+        );
+        expect(status).toBe(QrPassStatus.CONSULTED);
+      });
+
+      it("retorna EXPIRED si el pase fue consultado pero now alcanzó o superó expiresAt", () => {
+        const now = new Date(expiresAtUtc);
+        const status = resolveQrPassStatus(
+          { status: QrPassStatus.CONSULTED, expiresAt },
+          now,
+        );
+        expect(status).toBe(QrPassStatus.EXPIRED);
+      });
+
+      it("revocado nunca vuelve ACTIVE ni deriva a EXPIRED para borrar revocación (S6)", () => {
+        const past = new Date("2026-11-01T10:00:00.000Z");
+        const exactlyExpired = new Date(expiresAtUtc);
+        const farFuture = new Date("2026-11-10T10:00:00.000Z");
+
+        // Caso 1: revocado antes de expirar
+        expect(
+          resolveQrPassStatus(
+            { status: QrPassStatus.REVOKED, expiresAt, revokedAt: past },
+            past,
+          ),
+        ).toBe(QrPassStatus.REVOKED);
+
+        // Caso 2: revocado en el instante de expiración -> NO deriva a EXPIRED
+        expect(
+          resolveQrPassStatus(
+            { status: QrPassStatus.REVOKED, expiresAt, revokedAt: past },
+            exactlyExpired,
+          ),
+        ).toBe(QrPassStatus.REVOKED);
+
+        // Caso 3: revocado tras pasar la fecha de vencimiento -> NO borra la revocación
+        expect(
+          resolveQrPassStatus(
+            { status: QrPassStatus.REVOKED, expiresAt, revokedAt: past },
+            farFuture,
+          ),
+        ).toBe(QrPassStatus.REVOKED);
+      });
+    });
+
+    describe("isQrPassExpired con zonas horarias (RNF-COMP-06 / S6)", () => {
+      it("timezone no extiende: diferentes representaciones de zona horaria evalúan el mismo instante UTC (S6)", () => {
+        // expiresAt es 17:00:00Z
+        // En zona Ayacucho/Perú (UTC-5), las 12:00:00-05:00 corresponden exactamente a 17:00:00Z
+        const nowAyacucho = new Date("2026-11-05T12:00:00.000-05:00");
+        expect(isQrPassExpired(expiresAt, nowAyacucho)).toBe(true);
+
+        // En zona Tokio (UTC+9), las 02:00:00+09:00 del día siguiente corresponden a 17:00:00Z
+        const nowTokyo = new Date("2026-11-06T02:00:00.000+09:00");
+        expect(isQrPassExpired(expiresAt, nowTokyo)).toBe(true);
+
+        // Un milisegundo antes en zona local sigue vigente
+        const oneMsBefore = new Date("2026-11-05T11:59:59.999-05:00");
+        expect(isQrPassExpired(expiresAt, oneMsBefore)).toBe(false);
+      });
+    });
+
+    describe("assertPassUsable (S6 / RF-QR-05 / HU-QR-07)", () => {
+      it("permite la operación si el pase está ACTIVE y dentro de vigencia", () => {
+        const now = new Date("2026-11-05T16:00:00.000Z");
+        expect(() =>
+          assertPassUsable({ status: QrPassStatus.ACTIVE, expiresAt }, now),
+        ).not.toThrow();
+      });
+
+      it("permite reapertura si el pase está CONSULTED y dentro de vigencia", () => {
+        const now = new Date("2026-11-05T16:00:00.000Z");
+        expect(() =>
+          assertPassUsable({ status: QrPassStatus.CONSULTED, expiresAt }, now),
+        ).not.toThrow();
+      });
+
+      it("deniega con QR_PASS_EXPIRED si now es igual a expiresAt (S6)", () => {
+        const now = new Date(expiresAtUtc);
+        expect(() =>
+          assertPassUsable({ status: QrPassStatus.ACTIVE, expiresAt }, now),
+        ).toThrow(/QR_PASS_EXPIRED/);
+      });
+
+      it("deniega con QR_PASS_EXPIRED si now superó expiresAt (RF-QR-05/CA-01)", () => {
+        const now = new Date("2026-11-05T17:00:01.000Z");
+        expect(() =>
+          assertPassUsable({ status: QrPassStatus.ACTIVE, expiresAt }, now),
+        ).toThrow(/QR_PASS_EXPIRED/);
+      });
+
+      it("deniega con QR_PASS_REVOKED si el pase fue revocado", () => {
+        const now = new Date("2026-11-01T10:00:00.000Z");
+        expect(() =>
+          assertPassUsable(
+            { status: QrPassStatus.REVOKED, expiresAt, revokedAt: now },
+            now,
+          ),
+        ).toThrow(/QR_PASS_REVOKED/);
+      });
+
+      it("deniega con QR_PASS_REVOKED y no enmascara como expirado aun tras pasar la fecha de vencimiento (S6)", () => {
+        const future = new Date("2026-11-10T10:00:00.000Z");
+        expect(() =>
+          assertPassUsable(
+            {
+              status: QrPassStatus.REVOKED,
+              expiresAt,
+              revokedAt: new Date("2026-11-01T10:00:00.000Z"),
+            },
+            future,
+          ),
+        ).toThrow(/QR_PASS_REVOKED/);
+      });
     });
   });
 });

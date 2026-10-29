@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   ConflictException,
   BadRequestException,
+  GoneException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
@@ -25,7 +26,7 @@ import {
   buildProjectionFromSources,
   getQrPreviewPolicyNotice,
   isQrPreviewExpired,
-  isQrPassExpired,
+  resolveQrPassStatus,
 } from "@campusmente/contracts";
 import {
   CreateQrPassPreviewDto,
@@ -528,17 +529,64 @@ export class QrPassService {
       });
     }
 
-    // Comprobar expiración dinámica si está activo o consultado
-    let currentStatus = pass.status as QrPassStatus;
-    if (
-      (currentStatus === QrPassStatus.ACTIVE ||
-        currentStatus === QrPassStatus.CONSULTED) &&
-      isQrPassExpired(pass.expiresAt, now)
-    ) {
-      currentStatus = QrPassStatus.EXPIRED;
+    // Comprobar estado dinámico mediante la máquina de estados y reloj del servidor (S6)
+    const effectiveStatus = resolveQrPassStatus(
+      {
+        status: pass.status as QrPassStatus,
+        expiresAt: pass.expiresAt,
+        revokedAt: pass.revokedAt,
+      },
+      now,
+    );
+
+    return this.mapToPassDto({ ...pass, status: effectiveStatus });
+  }
+
+  /**
+   * Valida la usabilidad y vigencia de un pase QR ante consulta o reapertura profesional (CM-QRP-006 / S6).
+   * Lanza 410 GoneException (QR_PASS_REVOKED) si el pase fue revocado.
+   * Lanza 410 GoneException (QR_PASS_EXPIRED) si now >= expiresAt (now igual expiresAt deniega).
+   * HU-QR-07/CA-01, RF-QR-05, DOC-22 §117.
+   */
+  async validatePassUsability(
+    passId: string,
+    now: Date = new Date(),
+  ): Promise<QrPassDto> {
+    const pass = await this.prisma.qrPass.findUnique({
+      where: { id: passId },
+    });
+
+    if (!pass) {
+      throw new NotFoundException({
+        code: "QR_PASS_NOT_FOUND",
+        message: `El pase QR con ID ${passId} no existe.`,
+      });
     }
 
-    return this.mapToPassDto({ ...pass, status: currentStatus });
+    const effectiveStatus = resolveQrPassStatus(
+      {
+        status: pass.status as QrPassStatus,
+        expiresAt: pass.expiresAt,
+        revokedAt: pass.revokedAt,
+      },
+      now,
+    );
+
+    if (effectiveStatus === QrPassStatus.REVOKED) {
+      throw new GoneException({
+        code: "QR_PASS_REVOKED",
+        message: "Este pase ya no está disponible.",
+      });
+    }
+
+    if (effectiveStatus === QrPassStatus.EXPIRED) {
+      throw new GoneException({
+        code: "QR_PASS_EXPIRED",
+        message: "Este pase ya no está vigente.",
+      });
+    }
+
+    return this.mapToPassDto({ ...pass, status: effectiveStatus });
   }
 
   // ----------------------------------------------------------------------------

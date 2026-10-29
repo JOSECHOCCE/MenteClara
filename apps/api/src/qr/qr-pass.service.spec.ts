@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   ConflictException,
   BadRequestException,
+  GoneException,
 } from "@nestjs/common";
 import { QrPassService } from "./qr-pass.service";
 import {
@@ -707,6 +708,171 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       await expect(
         service.confirmPass(studentB, { previewId, confirmed: true }, now),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe("Control de ciclo de vida y expiración estricta del pase QR (CM-QRP-006 / S6)", () => {
+    const expiresAtUtc = "2026-11-05T17:00:00.000Z";
+    const expiresAt = new Date(expiresAtUtc);
+    const issuedAt = new Date("2026-10-29T17:00:00.000Z");
+
+    const basePassRecord = {
+      id: passId,
+      userId: studentA,
+      previewId,
+      policyVersion: "1.0",
+      status: QrPassStatus.ACTIVE,
+      ciphertext: "mock-encrypted-ciphertext",
+      keyId: "k-test-2026",
+      nonce: "mock-nonce-12bytes",
+      tag: "mock-tag-16bytes",
+      issuedAt,
+      expiresAt,
+      revokedAt: null,
+      consultedAt: null,
+      attendedAt: null,
+    };
+
+    describe("getPass con resolución dinámica de estado (RF-QR-05 / S6)", () => {
+      it("retorna estado ACTIVE si la fecha actual es previa al vencimiento", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        const now = new Date("2026-11-05T16:59:59.000Z");
+        const result = await service.getPass(studentA, passId, now);
+
+        expect(result.status).toBe(QrPassStatus.ACTIVE);
+        expect(result.expiresAt).toEqual(expiresAt);
+      });
+
+      it("now igual expiresAt deniega: retorna estado EXPIRED en el instante exacto de caducidad (S6)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        const now = new Date(expiresAtUtc);
+        const result = await service.getPass(studentA, passId, now);
+
+        expect(result.status).toBe(QrPassStatus.EXPIRED);
+      });
+
+      it("retorna estado EXPIRED cuando now supera expiresAt", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        const now = new Date("2026-11-05T17:00:01.000Z");
+        const result = await service.getPass(studentA, passId, now);
+
+        expect(result.status).toBe(QrPassStatus.EXPIRED);
+      });
+
+      it("revocado nunca deriva a EXPIRED para borrar revocación aun tras pasar expiresAt (S6)", async () => {
+        const revokedAt = new Date("2026-11-01T12:00:00.000Z");
+        mockPrisma.qrPass.findUnique.mockResolvedValue({
+          ...basePassRecord,
+          status: QrPassStatus.REVOKED,
+          revokedAt,
+        });
+
+        const futureAfterExpiry = new Date("2026-11-10T12:00:00.000Z");
+        const result = await service.getPass(studentA, passId, futureAfterExpiry);
+
+        expect(result.status).toBe(QrPassStatus.REVOKED);
+        expect(result.revokedAt).toEqual(revokedAt);
+      });
+
+      it("rechaza con 403 Forbidden a StudentB ante intento de consulta IDOR del pase de StudentA", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        await expect(service.getPass(studentB, passId)).rejects.toThrow(
+          ForbiddenException,
+        );
+      });
+
+      it("rechaza con 404 NotFound si el pase solicitado no existe", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(null);
+
+        await expect(service.getPass(studentA, "99999999-9999-9999-9999-999999999999")).rejects.toThrow(
+          NotFoundException,
+        );
+      });
+    });
+
+    describe("validatePassUsability (HU-QR-07 / RF-QR-05 / S6)", () => {
+      it("permite acceso cuando el pase está ACTIVE y vigente", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        const now = new Date("2026-11-05T16:00:00.000Z");
+        const result = await service.validatePassUsability(passId, now);
+
+        expect(result.id).toBe(passId);
+        expect(result.status).toBe(QrPassStatus.ACTIVE);
+      });
+
+      it("permite reapertura si el pase está CONSULTED y vigente (DOC-22 §117)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue({
+          ...basePassRecord,
+          status: QrPassStatus.CONSULTED,
+          consultedAt: new Date("2026-11-01T10:00:00.000Z"),
+        });
+
+        const now = new Date("2026-11-05T16:00:00.000Z");
+        const result = await service.validatePassUsability(passId, now);
+
+        expect(result.status).toBe(QrPassStatus.CONSULTED);
+      });
+
+      it("deniega con 410 GoneException (QR_PASS_EXPIRED) si now es igual a expiresAt (S6)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        const now = new Date(expiresAtUtc);
+        await expect(service.validatePassUsability(passId, now)).rejects.toThrow(
+          GoneException,
+        );
+      });
+
+      it("deniega con 410 GoneException (QR_PASS_EXPIRED) si now superó expiresAt (HU-QR-07/CA-01)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+        const now = new Date("2026-11-05T17:00:01.000Z");
+        await expect(service.validatePassUsability(passId, now)).rejects.toThrow(
+          GoneException,
+        );
+      });
+
+      it("deniega con 410 GoneException (QR_PASS_REVOKED) si el pase fue revocado", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue({
+          ...basePassRecord,
+          status: QrPassStatus.REVOKED,
+          revokedAt: new Date("2026-11-01T10:00:00.000Z"),
+        });
+
+        const now = new Date("2026-11-02T10:00:00.000Z");
+        await expect(service.validatePassUsability(passId, now)).rejects.toThrow(
+          GoneException,
+        );
+      });
+
+      it("deniega con 410 QR_PASS_REVOKED y no borra la revocación aun si se evalúa tras su vencimiento (S6)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue({
+          ...basePassRecord,
+          status: QrPassStatus.REVOKED,
+          revokedAt: new Date("2026-11-01T10:00:00.000Z"),
+        });
+
+        const futureAfterExpiry = new Date("2026-11-10T10:00:00.000Z");
+        try {
+          await service.validatePassUsability(passId, futureAfterExpiry);
+          expect.fail("Debería haber lanzado GoneException");
+        } catch (err: any) {
+          expect(err).toBeInstanceOf(GoneException);
+          expect(err.getResponse().code).toBe("QR_PASS_REVOKED");
+        }
+      });
+
+      it("arroja 404 NotFound si el pase no existe al validar usabilidad", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(null);
+
+        await expect(
+          service.validatePassUsability("99999999-9999-9999-9999-999999999999"),
+        ).rejects.toThrow(NotFoundException);
+      });
     });
   });
 });

@@ -328,12 +328,73 @@ export function assertPreviewNotStale(
 
 /**
  * Verifica si un pase QR ha expirado contra el reloj del servidor (DOC-22 §123).
+ * S6: now igual expiresAt deniega; timezone no extiende (evaluación en tiempo absoluto).
  */
 export function isQrPassExpired(
   expiresAt: Date | string,
   now: Date | string = new Date(),
 ): boolean {
   return new Date(now).getTime() >= new Date(expiresAt).getTime();
+}
+
+/**
+ * Resuelve dinámicamente el estado efectivo del pase QR evaluando expiración y terminalidad (CM-QRP-006 / S6).
+ * S6: now igual expiresAt deniega; timezone no extiende; revocado nunca vuelve ACTIVE ni deriva a EXPIRED para borrar revocación.
+ */
+export function resolveQrPassStatus(
+  pass: {
+    status: QrPassStatus | string;
+    expiresAt: Date | string;
+    revokedAt?: Date | string | null;
+  },
+  now: Date | string = new Date(),
+): QrPassStatus {
+  // S6: revocado nunca vuelve ACTIVE ni deriva a EXPIRED para borrar revocación
+  if (pass.status === QrPassStatus.REVOKED) {
+    return QrPassStatus.REVOKED;
+  }
+
+  // Si ya fue almacenado como EXPIRED terminalmente
+  if (pass.status === QrPassStatus.EXPIRED) {
+    return QrPassStatus.EXPIRED;
+  }
+
+  // S6: now igual expiresAt deniega; timezone no extiende
+  if (isQrPassExpired(pass.expiresAt, now)) {
+    return QrPassStatus.EXPIRED;
+  }
+
+  // Si fue consultado previamente y sigue vigente
+  if (pass.status === QrPassStatus.CONSULTED) {
+    return QrPassStatus.CONSULTED;
+  }
+
+  return QrPassStatus.ACTIVE;
+}
+
+/**
+ * Valida si un pase QR se encuentra disponible para ser consultado/utilizado (CM-QRP-006 / S6).
+ * Arroja error específico si está revocado (410 QR_PASS_REVOKED) o expirado (410 QR_PASS_EXPIRED).
+ */
+export function assertPassUsable(
+  pass: {
+    status: QrPassStatus | string;
+    expiresAt: Date | string;
+    revokedAt?: Date | string | null;
+  },
+  now: Date | string = new Date(),
+): void {
+  const effectiveStatus = resolveQrPassStatus(pass, now);
+  if (effectiveStatus === QrPassStatus.REVOKED) {
+    throw new Error(
+      "QR_PASS_REVOKED: Este pase ya no está disponible.",
+    );
+  }
+  if (effectiveStatus === QrPassStatus.EXPIRED) {
+    throw new Error(
+      "QR_PASS_EXPIRED: Este pase ya no está vigente.",
+    );
+  }
 }
 
 /**
