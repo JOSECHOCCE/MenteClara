@@ -15,6 +15,8 @@ import {
   CreateQrPassPreviewDto,
   confirmQrPassDtoSchema,
   ConfirmQrPassDto,
+  revokeQrPassDtoSchema,
+  RevokeQrPassDto,
 } from "./dto/qr-pass.dto.js";
 
 /**
@@ -74,5 +76,20 @@ export class QrPassController {
     @Param("id") id: string,
   ) {
     return this.qrPassService.getPass(user.id, id);
+  }
+
+  /**
+   * Revoca un pase QR propio en estado ACTIVE o CONSULTED para impedir accesos futuros (CM-QRP-007 / S7).
+   * POST /qr-passes/:id/revoke
+   */
+  @Post(":id/revoke")
+  @HttpCode(HttpStatus.OK)
+  async revokePass(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(revokeQrPassDtoSchema))
+    body?: RevokeQrPassDto,
+  ) {
+    return this.qrPassService.revokePass(user.id, id, body);
   }
 }

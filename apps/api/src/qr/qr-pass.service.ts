@@ -1,6 +1,7 @@
 import {
   Injectable,
   Inject,
+  Optional,
   NotFoundException,
   ForbiddenException,
   ConflictException,
@@ -8,6 +9,7 @@ import {
   GoneException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
+import { AuditService } from "../common/audit/audit.service.js";
 import {
   QrPassStatus,
   QrShareableField,
@@ -27,12 +29,19 @@ import {
   getQrPreviewPolicyNotice,
   isQrPreviewExpired,
   resolveQrPassStatus,
+  assertCanRevokeQrPass,
+  RevokeQrPassResponseDto,
+  AuditAction,
+  AuditOutcome,
+  UserRole,
 } from "@campusmente/contracts";
 import {
   CreateQrPassPreviewDto,
   createQrPassPreviewDtoSchema,
   ConfirmQrPassDto,
   confirmQrPassDtoSchema,
+  RevokeQrPassDto,
+  revokeQrPassDtoSchema,
 } from "./dto/qr-pass.dto.js";
 import { QrCryptoService } from "./qr-crypto.service.js";
 
@@ -53,6 +62,7 @@ export class QrPassService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(QrCryptoService) private readonly qrCryptoService: QrCryptoService,
+    @Optional() @Inject(AuditService) private readonly auditService?: AuditService,
   ) {}
 
   /**
@@ -587,6 +597,106 @@ export class QrPassService {
     }
 
     return this.mapToPassDto({ ...pass, status: effectiveStatus });
+  }
+
+  /**
+   * Revoca un pase QR en estado ACTIVE o CONSULTED (CM-QRP-007 / S7).
+   * RF-QR-06, HU-QR-05, DOC-22 §117.
+   * Transición terminal: revocado nunca vuelve a ACTIVE ni deriva a EXPIRED.
+   * Idempotencia: si ya está revocado, responde 200 preservando revokedAt original (S7: repetir respuesta no reabre).
+   * Anti-IDOR: solo el estudiante dueño puede revocar.
+   */
+  async revokePass(
+    userId: string,
+    passId: string,
+    input?: RevokeQrPassDto,
+    now: Date = new Date(),
+  ): Promise<RevokeQrPassResponseDto> {
+    if (input) {
+      revokeQrPassDtoSchema.parse(input);
+    }
+
+    const pass = await this.prisma.qrPass.findUnique({
+      where: { id: passId },
+    });
+
+    if (!pass) {
+      throw new NotFoundException({
+        code: "QR_PASS_NOT_FOUND",
+        message: `El pase QR con ID ${passId} no existe.`,
+      });
+    }
+
+    if (pass.userId !== userId) {
+      throw new ForbiddenException({
+        code: "OWNERSHIP_VIOLATION_IDOR",
+        message: "No tiene autorización para revocar este pase QR.",
+      });
+    }
+
+    // Idempotencia: si ya fue revocado previamente (S7: repetir respuesta no reabre)
+    if (pass.status === QrPassStatus.REVOKED) {
+      return {
+        id: pass.id,
+        status: QrPassStatus.REVOKED,
+        revokedAt: pass.revokedAt ?? now,
+        previousStatus: QrPassStatus.REVOKED,
+        message: "El pase QR ya se encuentra revocado.",
+      };
+    }
+
+    // Validar si el pase puede ser revocado o si ya expiró (S7 / DOC-22 §117)
+    try {
+      assertCanRevokeQrPass(
+        {
+          status: pass.status as QrPassStatus,
+          expiresAt: pass.expiresAt,
+        },
+        now,
+      );
+    } catch (err: any) {
+      throw new ConflictException({
+        code: "QR_PASS_ALREADY_EXPIRED",
+        message:
+          err?.message || "No se puede revocar un pase QR que ya ha expirado.",
+      });
+    }
+
+    const previousStatus = pass.status as QrPassStatus;
+
+    // Actualizar el estado a REVOKED en base de datos
+    const updated = await this.prisma.qrPass.update({
+      where: { id: passId },
+      data: {
+        status: QrPassStatus.REVOKED,
+        revokedAt: now,
+      },
+    });
+
+    // Registrar auditoría append-only (RF-QR-06/CA-03, RNF-AUD-01)
+    if (this.auditService) {
+      await this.auditService.record({
+        action: AuditAction.QR_PASS_REVOKED,
+        entityType: "qr_pass",
+        entityId: passId,
+        actorId: userId,
+        actorRole: UserRole.STUDENT,
+        outcome: AuditOutcome.SUCCESS,
+        metadata: {
+          reason: input?.reason ?? "Revocación solicitada por el estudiante",
+          previousStatus,
+          revokedAt: now.toISOString(),
+        },
+      });
+    }
+
+    return {
+      id: updated.id,
+      status: QrPassStatus.REVOKED,
+      revokedAt: updated.revokedAt ?? now,
+      previousStatus,
+      message: "Pase QR revocado exitosamente.",
+    };
   }
 
   // ----------------------------------------------------------------------------

@@ -35,6 +35,19 @@ export const confirmQrPassDtoSchema = z
 
 export type ConfirmQrPassDto = z.infer<typeof confirmQrPassDtoSchema>;
 
+export const revokeQrPassDtoSchema = z
+  .object({
+    confirmed: z.literal(true, {
+      errorMap: () => ({
+        message: "Debe confirmar explícitamente la revocación del pase QR",
+      }),
+    }),
+    reason: z.string().max(500).optional(),
+  })
+  .strict();
+
+export type RevokeQrPassDto = z.infer<typeof revokeQrPassDtoSchema>;
+
 export {
   QrShareableField,
   QrPassStatus,

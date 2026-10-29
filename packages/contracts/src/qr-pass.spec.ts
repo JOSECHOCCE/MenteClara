@@ -16,10 +16,12 @@ import {
   isQrPassExpired,
   resolveQrPassStatus,
   assertPassUsable,
+  assertCanRevokeQrPass,
   buildProjectionFromSources,
   getQrPreviewPolicyNotice,
   QrPassProjection,
   QrPassPreviewDto,
+  RevokeQrPassResponseDto,
 } from "./qr-pass";
 
 describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
@@ -536,6 +538,67 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
             future,
           ),
         ).toThrow(/QR_PASS_REVOKED/);
+      });
+    });
+  });
+
+  describe("Revocación de Pase QR y salvaguarda de replay (CM-QRP-007 / S7)", () => {
+    const expiresAt = new Date("2026-11-05T17:00:00.000Z");
+
+    describe("assertCanRevokeQrPass (RF-QR-06 / S7)", () => {
+      it("permite revocar un pase en estado ACTIVE", () => {
+        expect(() =>
+          assertCanRevokeQrPass({ status: QrPassStatus.ACTIVE, expiresAt }),
+        ).not.toThrow();
+      });
+
+      it("permite revocar tras consulta: un pase CONSULTED puede ser revocado en cualquier momento (DOC-22 §117 / S7)", () => {
+        expect(() =>
+          assertCanRevokeQrPass({ status: QrPassStatus.CONSULTED, expiresAt }),
+        ).not.toThrow();
+      });
+
+      it("permite la ruta idempotente si el pase ya se encuentra REVOKED", () => {
+        expect(() =>
+          assertCanRevokeQrPass({ status: QrPassStatus.REVOKED, expiresAt }),
+        ).not.toThrow();
+      });
+
+      it("prohíbe revocar un pase que ya está EXPIRED", () => {
+        expect(() =>
+          assertCanRevokeQrPass({ status: QrPassStatus.EXPIRED, expiresAt }),
+        ).toThrow(/CANNOT_REVOKE_EXPIRED_PASS/);
+      });
+    });
+
+    describe("Salvaguardas de Reopen y Replay tras revocación (S7)", () => {
+      it("revocación tras consulta deniega reopen: una vez revocado, assertPassUsable deniega inmediatamente con QR_PASS_REVOKED (S7)", () => {
+        const pass = {
+          status: QrPassStatus.REVOKED,
+          expiresAt,
+          revokedAt: new Date("2026-11-01T12:00:00.000Z"),
+        };
+        const attemptReopenTime = new Date("2026-11-01T12:05:00.000Z");
+
+        expect(() => assertPassUsable(pass, attemptReopenTime)).toThrow(
+          /QR_PASS_REVOKED/,
+        );
+      });
+
+      it("repetir respuesta no reabre: la máquina de estados prohíbe terminantemente transicionar desde REVOKED hacia ACTIVE o CONSULTED (S7)", () => {
+        expect(() =>
+          assertValidQrPassTransition(
+            QrPassStatus.REVOKED,
+            QrPassStatus.ACTIVE,
+          ),
+        ).toThrow(/INVALID_QR_PASS_TRANSITION/);
+
+        expect(() =>
+          assertValidQrPassTransition(
+            QrPassStatus.REVOKED,
+            QrPassStatus.CONSULTED,
+          ),
+        ).toThrow(/INVALID_QR_PASS_TRANSITION/);
       });
     });
   });

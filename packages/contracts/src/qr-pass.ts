@@ -128,6 +128,14 @@ export interface QrPassDto {
   createdAt: Date | string;
 }
 
+export interface RevokeQrPassResponseDto {
+  id: string;
+  status: QrPassStatus;
+  revokedAt: Date | string;
+  previousStatus: QrPassStatus;
+  message: string;
+}
+
 export interface BuildProjectionInput {
   selectedFields: QrShareableField[];
   preparationSheet?: {
@@ -395,6 +403,35 @@ export function assertPassUsable(
       "QR_PASS_EXPIRED: Este pase ya no está vigente.",
     );
   }
+}
+
+/**
+ * Valida si un pase QR puede ser revocado por su propietario (CM-QRP-007 / S7).
+ * RF-QR-06: Permite revocar ACTIVE y CONSULTED en cualquier momento.
+ * DOC-22 §117: Un pase ya revocado es admitido bajo manejo idempotente.
+ * Un pase que ya expiró no puede ser revocado (CANNOT_REVOKE_EXPIRED_PASS).
+ */
+export function assertCanRevokeQrPass(
+  pass: {
+    status: QrPassStatus | string;
+    expiresAt: Date | string;
+  },
+  now: Date | string = new Date(),
+): void {
+  // Manejo idempotente si ya está revocado
+  if (pass.status === QrPassStatus.REVOKED) {
+    return;
+  }
+
+  // Si ya expiró en BD o por reloj
+  if (pass.status === QrPassStatus.EXPIRED || isQrPassExpired(pass.expiresAt, now)) {
+    throw new Error(
+      "CANNOT_REVOKE_EXPIRED_PASS: No se puede revocar un pase QR que ya ha expirado.",
+    );
+  }
+
+  // Validar si la transición desde el estado actual hacia REVOKED es legal
+  assertValidQrPassTransition(pass.status as QrPassStatus, QrPassStatus.REVOKED);
 }
 
 /**

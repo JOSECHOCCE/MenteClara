@@ -14,12 +14,15 @@ import {
   QR_PASS_DEFAULT_VALIDITY_DAYS,
   computeProjectionHash,
   QrPassProjection,
+  AuditAction,
+  AuditOutcome,
 } from "@campusmente/contracts";
 
 describe("QrPassService (CM-QRP-001 / S2)", () => {
   let service: QrPassService;
   let mockPrisma: any;
   let mockQrCrypto: any;
+  let mockAudit: any;
 
   const studentA = "11111111-1111-1111-1111-111111111111";
   const studentB = "22222222-2222-2222-2222-222222222222";
@@ -78,7 +81,15 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       sanitizeLog: vi.fn((msg) => msg),
     };
 
-    service = new QrPassService(mockPrisma, mockQrCrypto as any);
+    mockAudit = {
+      record: vi.fn().mockResolvedValue({ id: "audit-123" }),
+    };
+
+    service = new QrPassService(
+      mockPrisma,
+      mockQrCrypto as any,
+      mockAudit as any,
+    );
   });
 
   describe("Modelado y creación de Previsualización (S2: preview no tiene token)", () => {
@@ -873,6 +884,166 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
           service.validatePassUsability("99999999-9999-9999-9999-999999999999"),
         ).rejects.toThrow(NotFoundException);
       });
+    });
+  });
+
+  describe("Revocación de pase QR y salvaguarda de replay (CM-QRP-007 / S7)", () => {
+    const expiresAt = new Date("2026-11-05T17:00:00.000Z");
+    const issuedAt = new Date("2026-10-29T17:00:00.000Z");
+    const now = new Date("2026-10-30T10:00:00.000Z");
+
+    const basePassRecord = {
+      id: passId,
+      userId: studentA,
+      previewId,
+      policyVersion: "1.0",
+      status: QrPassStatus.ACTIVE,
+      ciphertext: "mock-encrypted-ciphertext",
+      keyId: "k-test-2026",
+      nonce: "mock-nonce-12bytes",
+      tag: "mock-tag-16bytes",
+      issuedAt,
+      expiresAt,
+      revokedAt: null,
+      consultedAt: null,
+      attendedAt: null,
+    };
+
+    it("estudiante revoca exitosamente un pase ACTIVE: cambia a REVOKED, fija revokedAt y emite auditoría QR_PASS_REVOKED (RF-QR-06 / HU-QR-05)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+      mockPrisma.qrPass.update.mockResolvedValue({
+        ...basePassRecord,
+        status: QrPassStatus.REVOKED,
+        revokedAt: now,
+      });
+
+      const result = await service.revokePass(
+        studentA,
+        passId,
+        { confirmed: true, reason: "Ya no requiero la sesión" },
+        now,
+      );
+
+      expect(mockPrisma.qrPass.update).toHaveBeenCalledWith({
+        where: { id: passId },
+        data: {
+          status: QrPassStatus.REVOKED,
+          revokedAt: now,
+        },
+      });
+
+      expect(result.id).toBe(passId);
+      expect(result.status).toBe(QrPassStatus.REVOKED);
+      expect(result.revokedAt).toEqual(now);
+      expect(result.previousStatus).toBe(QrPassStatus.ACTIVE);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_REVOKED,
+          entityId: passId,
+          actorId: studentA,
+          outcome: AuditOutcome.SUCCESS,
+        }),
+      );
+    });
+
+    it("revocación tras consulta: revoca exitosamente un pase CONSULTED cambiando su estado a REVOKED (DOC-22 §117 / S7)", async () => {
+      const consultedPass = {
+        ...basePassRecord,
+        status: QrPassStatus.CONSULTED,
+        consultedAt: new Date("2026-10-30T09:00:00.000Z"),
+      };
+      mockPrisma.qrPass.findUnique.mockResolvedValue(consultedPass);
+      mockPrisma.qrPass.update.mockResolvedValue({
+        ...consultedPass,
+        status: QrPassStatus.REVOKED,
+        revokedAt: now,
+      });
+
+      const result = await service.revokePass(
+        studentA,
+        passId,
+        { confirmed: true },
+        now,
+      );
+
+      expect(result.status).toBe(QrPassStatus.REVOKED);
+      expect(result.previousStatus).toBe(QrPassStatus.CONSULTED);
+      expect(result.revokedAt).toEqual(now);
+    });
+
+    it("salvaguarda de reopen: tras revocar un pase CONSULTED, validatePassUsability deniega con 410 QR_PASS_REVOKED (S7)", async () => {
+      // El pase ahora está en base de datos como REVOKED
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        ...basePassRecord,
+        status: QrPassStatus.REVOKED,
+        revokedAt: now,
+        consultedAt: new Date("2026-10-30T09:00:00.000Z"),
+      });
+
+      const attemptReopenNow = new Date("2026-10-30T10:05:00.000Z");
+      await expect(
+        service.validatePassUsability(passId, attemptReopenNow),
+      ).rejects.toThrow(GoneException);
+    });
+
+    it("idempotencia: revocar un pase ya REVOKED responde exitosamente con la fecha original y no muta BD ni emite doble auditoría (S7)", async () => {
+      const originalRevokedAt = new Date("2026-10-30T08:00:00.000Z");
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        ...basePassRecord,
+        status: QrPassStatus.REVOKED,
+        revokedAt: originalRevokedAt,
+      });
+
+      const repeatNow = new Date("2026-10-30T11:00:00.000Z");
+      const result = await service.revokePass(
+        studentA,
+        passId,
+        { confirmed: true },
+        repeatNow,
+      );
+
+      // No debe actualizar la base de datos
+      expect(mockPrisma.qrPass.update).not.toHaveBeenCalled();
+      // No debe emitir un nuevo registro de auditoría
+      expect(mockAudit.record).not.toHaveBeenCalled();
+
+      expect(result.status).toBe(QrPassStatus.REVOKED);
+      // Preserva la fecha original de revocación
+      expect(result.revokedAt).toEqual(originalRevokedAt);
+      expect(result.message).toContain("ya se encuentra revocado");
+    });
+
+    it("deniega con 403 Forbidden a StudentB que intenta revocar el pase de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
+
+      await expect(
+        service.revokePass(studentB, passId, { confirmed: true }, now),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("deniega con 409 Conflict si el pase ya se encuentra EXPIRED (no se puede revocar un pase expirado)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        ...basePassRecord,
+        status: QrPassStatus.EXPIRED,
+      });
+
+      await expect(
+        service.revokePass(studentA, passId, { confirmed: true }, now),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("deniega con 404 NotFound si el pase solicitado no existe", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.revokePass(
+          studentA,
+          "99999999-9999-9999-9999-999999999999",
+          { confirmed: true },
+          now,
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

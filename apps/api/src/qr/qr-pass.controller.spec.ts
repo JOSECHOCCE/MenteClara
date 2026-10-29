@@ -103,4 +103,27 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
     expect(mockService.confirmPass).toHaveBeenCalledWith(mockUser.id, input);
     expect(result).toEqual(mockResponse);
   });
+
+  it("POST /qr-passes/:id/revoke delega en revokePass con id, body de confirmación y usuario autenticado (CM-QRP-007 / S7)", async () => {
+    const passId = "pass-456";
+    const input = { confirmed: true as const, reason: "Ya no es necesario" };
+    const mockRevokeResponse = {
+      id: passId,
+      status: QrPassStatus.REVOKED,
+      revokedAt: new Date(),
+      previousStatus: QrPassStatus.ACTIVE,
+      message: "Pase QR revocado exitosamente.",
+    };
+
+    mockService.revokePass = vi.fn().mockResolvedValue(mockRevokeResponse);
+
+    const result = await controller.revokePass(mockUser, passId, input);
+
+    expect(mockService.revokePass).toHaveBeenCalledWith(
+      mockUser.id,
+      passId,
+      input,
+    );
+    expect(result).toEqual(mockRevokeResponse);
+  });
 });
