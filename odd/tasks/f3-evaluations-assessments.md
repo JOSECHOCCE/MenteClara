@@ -44,7 +44,11 @@ Branch: `feature/f3-evaluations-assessments`
   - _Superficies_: `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
   - _Criterios_: DTOs `AssessmentHistoryItemDto`, `AssessmentHistoryResponseDto`, `AssessmentDetailResponseDto`; endpoint `GET /assessments/my-history` que lista evaluaciones y distingue `CRISIS_ROUTED` (`crisisRouted: true`, supresión de orientación diagnóstica ordinaria) vs `PROCESSED` (`RF-EVAL-09`, `HU-EVAL-06`, `S6`); endpoint `GET /assessments/:id/results` con salvaguarda Anti-IDOR (`RNF-SEC-04`, 403 Forbidden para StudentB) y salvaguarda de Privacidad Clínica (`RNF-SEC-03`, 403 Forbidden para Admin TI); inmutabilidad histórica garantizada donde cambios futuros a reglas del sistema no recalculan ni mutan el resultado anterior fijado (`RF-RULE-07`, `S6`); 9 pruebas nuevas en API integración (48 en total en suite).
   - _Evidencia_: [`docs/evidencias/eva-008-assessment-history-audited-detail.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-008-assessment-history-audited-detail.md)
-- [ ] **CM-EVA-009**: Probar flujo completo y auditoría final (linked `S7`, route `inline`, commit `pending`)
+- [x] **CM-EVA-009**: Probar flujo completo y auditoría final (linked `S7`, route `inline`, commit `cae54b4`)
+  - _Dependencias_: CM-EVA-001, CM-EVA-002, CM-EVA-003, CM-EVA-005, CM-EVA-006, CM-EVA-008
+  - _Superficies_: `apps/api/test/assessment-draft.api.spec.ts`, `docs/evidencias/eva-009-end-to-end-flow-and-final-audit.md`
+  - _Criterios_: Verificación de ciclo de vida completo de extremo a extremo: consentimiento -> borrador con versiones fijadas -> guardado progresivo con revisión optimista -> detección temprana de crisis parcial -> validación de integridad -> envío con cálculo determinista local o derivación a crisis 422 -> reintentos idempotentes -> descarte seguro -> consulta de historial -> consulta de detalle auditado con Anti-IDOR y Privacidad Clínica; auditoría final verificando que las llamadas a proveedores externos de IA/LLM son estrictamente CERO (`providerCalls === 0`, `RF-EVAL-10`, `RNF-AUD-01`, `RNF-LLM-02`, `S7`); 51 pruebas en suite API, 20 en contracts, 100% de éxito, cero fallos bloqueantes para cierre de F3.
+  - _Evidencia_: [`docs/evidencias/eva-009-end-to-end-flow-and-final-audit.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-009-end-to-end-flow-and-final-audit.md)
 
 ## Log
 
