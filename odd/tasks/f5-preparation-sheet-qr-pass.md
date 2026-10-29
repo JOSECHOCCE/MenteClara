@@ -1,0 +1,31 @@
+# Bloque F5 — Ficha Privada y Pase QR Voluntario
+Feature: Ficha de preparación personal privada, previsualizaciones voluntarias, cifrado simétrico AES-256-GCM, emisión transaccional, control de ciclo de vida, revocación y renderizado seguro de QR (Backend).
+Branch: `feature/f5-preparation-sheet-qr-pass`
+
+## Specs
+
+- S1: "CRUD fichas con texto límites revision y minimización; fijar source MANUAL/LLM_DRAFT/MIXED; no enviar contenido a proveedor; todos los endpoints verifican dueño; XSS no se ejecuta; cambios incrementan revision para preview (RF-QR-01, HU-QR-01, HU-QR-02, RNF-SEC-04)."
+- S2: "FK/unique/checks y rollback reales; preview no tiene token; proyección persistida no reconstruida desde ficha actual (RF-QR-02, RF-QR-03, HU-QR-03, RNF-SEC-03)."
+- S3: "Cliente que pide campo ajeno/prohibido falla; preview contiene exactamente valores/orden seleccionados (RF-QR-02, RF-QR-03, HU-QR-03)."
+- S4: "Decodificación no revela ID ni salud; canarios token/ciphertext no logueados; clave inválida rechazada (RF-QR-04, RNF-SEC-01, RNF-SEC-10)."
+- S5: "Preview vieja 409 y consumida no duplicada; rollback no deja pase parcial; reintento no reinicia expiración (RF-QR-04, CM-SEC-005, CM-IDN-011)."
+- S6: "now igual expiresAt deniega; timezone no extiende; revocado nunca vuelve ACTIVE ni deriva a EXPIRED para borrar revocación (RF-QR-05, RF-QR-07, HU-QR-07)."
+- S7: "Revocación tras consulta deniega reopen/image/replay; ajeno denegado; repetir respuesta no reabre (RF-QR-06, RF-QR-07, CM-SEC-005)."
+- S8: "StudentB no ve lista/detalle; estados calculados; respuesta no expone material secreto (RF-QR-05, RF-QR-08, RNF-SEC-04)."
+- S9: "Nuevo login recupera PNG con mismo token; revocado/expirado/ajeno falla; Cache-Control no-store comprobado (RF-QR-05, RF-QR-08, RNF-SEC-04, RNF-SEC-07)."
+
+## Tasks
+
+- [ ] **CM-FIC-001**: Implementar ficha privada y control de revisión (linked `S1`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-001**: Modelar pase QR y previsualizaciones (linked `S2`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-002**: Generar previsualización voluntaria con proyección inmutable (linked `S3`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-003**: Cifrar token y payload QR con AES-256-GCM (linked `S4`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-004**: Emitir pase QR transaccional con expiración y hash (linked `S5`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-006**: Control de ciclo de vida y expiración estricta del pase QR (linked `S6`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-007**: Revocar pase QR y salvaguarda de replay (linked `S7`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-008**: Listar y consultar detalle del pase QR propio (linked `S8`, route `inline`, commit `pending`)
+- [ ] **CM-QRP-009**: Servir imagen PNG del pase QR con cabeceras de no almacenamiento (linked `S9`, route `inline`, commit `pending`)
+
+## Log
+
+- **L1 (Original):** "adelante, reucera e starea por tarea" -> Autorización explícita para iniciar el bloque F5 (Ficha Privada y Pase QR Voluntario — Backend) con ejecución estricta tarea por tarea.
