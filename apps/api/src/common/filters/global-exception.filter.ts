@@ -136,6 +136,26 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         if (res.retryAfterSeconds !== undefined) {
           errorPayload.retryAfterSeconds = res.retryAfterSeconds;
         }
+        if (res.crisisGuidance) {
+          errorPayload.crisisGuidance = res.crisisGuidance;
+          errorPayload.error.crisisGuidance = res.crisisGuidance;
+        }
+        if (res.status) {
+          errorPayload.status = res.status;
+          errorPayload.error.status = res.status;
+        }
+        if (res.assessmentId) {
+          errorPayload.assessmentId = res.assessmentId;
+          errorPayload.error.assessmentId = res.assessmentId;
+        }
+        if (res.missingRequiredItems) {
+          errorPayload.missingRequiredItems = res.missingRequiredItems;
+          errorPayload.error.missingRequiredItems = res.missingRequiredItems;
+        }
+        if (res.invalidItems) {
+          errorPayload.invalidItems = res.invalidItems;
+          errorPayload.error.invalidItems = res.invalidItems;
+        }
       }
     }
 

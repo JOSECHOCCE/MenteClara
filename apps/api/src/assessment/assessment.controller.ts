@@ -100,4 +100,17 @@ export class AssessmentController {
   ) {
     return this.assessmentService.validateDraftIntegrity(user.id, id);
   }
+
+  /**
+   * Procesa el envío completo de una evaluación con prioridad de crisis (CM-EVA-006)
+   * POST /assessments/drafts/:id/submit (RF-EVAL-07, RF-RULE-04, RF-CRISIS-05, HU-EVAL-05, S5)
+   */
+  @Post("drafts/:id/submit")
+  @HttpCode(HttpStatus.CREATED)
+  async submitDraft(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.assessmentService.submitDraft(user.id, id);
+  }
 }

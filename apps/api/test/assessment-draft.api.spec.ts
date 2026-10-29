@@ -255,8 +255,24 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
           }
           if (data.status) assessment.status = data.status;
           if (data.discardedAt) assessment.discardedAt = data.discardedAt;
+          if (data.submittedAt) assessment.submittedAt = data.submittedAt;
+          if (data.processedAt) assessment.processedAt = data.processedAt;
           assessment.updatedAt = new Date();
           return assessment;
+        },
+      },
+      assessmentResult: {
+        create: async ({ data }: any) => {
+          const assessment = inMemoryAssessments.get(data.assessmentId);
+          const result = {
+            id: `result-${Date.now()}-${Math.random()}`,
+            ...data,
+            calculatedAt: new Date(),
+          };
+          if (assessment) {
+            assessment.results.push(result);
+          }
+          return result;
         },
       },
       assessmentAnswer: {
@@ -825,6 +841,182 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.canSubmit).toBe(true);
       expect(res.body.hasComplementaryOptOut).toBe(true);
       expect(res.body.missingRequiredItems).toHaveLength(0);
+    });
+  });
+
+  describe("Procesamiento de Envío Completo y Prioridad de Crisis (CM-EVA-006 / RF-EVAL-07, RF-RULE-04, RF-CRISIS-05, HU-EVAL-05, S5)", () => {
+    let submittableDraftId: string;
+    let criticalDraftId: string;
+    let incompleteDraftId: string;
+
+    const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
+    const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+
+    beforeAll(async () => {
+      // 1. Borrador completo válido sin crisis
+      const res1 = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9", "GAD7"] })
+        .expect(201);
+      submittableDraftId = res1.body.id;
+
+      // Completar todos los ítems con phq9_9 = 0 (no crítico)
+      const validAnswers = [
+        ...phq9Items.map((itemCode) => ({ instrumentCode: "PHQ9", itemCode, numericValue: itemCode === "phq9_9" ? 0 : 1 })),
+        ...gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 1 })),
+      ];
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${submittableDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ expectedRevision: 1, answers: validAnswers })
+        .expect(200);
+
+      // 2. Borrador crítico (phq9_9 > 0)
+      const res2 = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9", "GAD7"] })
+        .expect(201);
+      criticalDraftId = res2.body.id;
+
+      const criticalAnswers = [
+        ...phq9Items.map((itemCode) => ({ instrumentCode: "PHQ9", itemCode, numericValue: itemCode === "phq9_9" ? 2 : 1 })),
+        ...gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 1 })),
+      ];
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${criticalDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ expectedRevision: 1, answers: criticalAnswers })
+        .expect(200);
+
+      // 3. Borrador incompleto
+      const res3 = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9", "GAD7"] })
+        .expect(201);
+      incompleteDraftId = res3.body.id;
+    });
+
+    it("32. Retorna 401 Unauthorized si se intenta enviar sin sesión", async () => {
+      await request(app.getHttpServer())
+        .post(`/assessments/drafts/${submittableDraftId}/submit`)
+        .expect(401);
+    });
+
+    it("33. Retorna 404 si el borrador a enviar no existe", async () => {
+      await request(app.getHttpServer())
+        .post("/assessments/drafts/draft-inexistente-404/submit")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(404);
+    });
+
+    it("34. Impide que Student B envíe la evaluación de Student A (Anti-IDOR / 403 Forbidden)", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${submittableDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(403);
+
+      expect(res.body.error.message).toContain("OWNERSHIP_VIOLATION_IDOR");
+    });
+
+    it("35. Rechaza con 422 si el borrador está incompleto (RF-EVAL-06/CA-01)", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${incompleteDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(422);
+
+      expect(res.body.error.code).toBe("ASSESSMENT_INCOMPLETE");
+      expect(res.body.error.missingRequiredItems).toContain("phq9_1");
+    });
+
+    it("36. Procesa envío completo válido produciendo 201 Created y cálculo determinista (S5 / RF-EVAL-07, RF-RULE-04)", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${submittableDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(201);
+
+      expect(res.body.id).toBe(submittableDraftId);
+      expect(res.body.status).toBe(AssessmentStatus.PROCESSED);
+      expect(res.body.submittedAt).toBeDefined();
+      expect(res.body.processedAt).toBeDefined();
+      expect(res.body.results).toHaveLength(2);
+
+      const phq9Res = res.body.results.find((r: any) => r.instrumentCode === "PHQ9");
+      expect(phq9Res).toBeDefined();
+      expect(phq9Res.score).toBe(8); // 8 items x 1 + phq9_9(0) = 8
+      expect(phq9Res.orientationLevel).toBe("MILD");
+      expect(phq9Res.explanationSnapshot.summary).toBeDefined();
+      expect(phq9Res.explanationSnapshot.disclaimer).toContain("Ley N° 30947");
+
+      const gad7Res = res.body.results.find((r: any) => r.instrumentCode === "GAD7");
+      expect(gad7Res).toBeDefined();
+      expect(gad7Res.score).toBe(7); // 7 items x 1 = 7
+      expect(gad7Res.orientationLevel).toBe("MILD");
+
+      // Verifica eventos de auditoría
+      const auditEvents = Array.from(inMemoryAudit.values());
+      expect(auditEvents.some((e) => e.action === "ASSESSMENT_SUBMITTED")).toBe(true);
+      expect(auditEvents.some((e) => e.action === "ASSESSMENT_PROCESSED")).toBe(true);
+    });
+
+    it("37. Reintentar sobre evaluación ya procesada es idempotente y no duplica resultados ni altera versión (S5)", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${submittableDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(201);
+
+      expect(res.body.status).toBe(AssessmentStatus.PROCESSED);
+      expect(res.body.results).toHaveLength(2); // No duplicó resultados
+
+      const inMem = inMemoryAssessments.get(submittableDraftId);
+      expect(inMem.results).toHaveLength(2);
+      expect(inMem.instruments).toHaveLength(2);
+    });
+
+    it("38. Detección crítica produce guía 422 y suprime orientación ordinaria (S5 / DEC-P02, RF-CRISIS-05, HU-CRISIS-01)", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${criticalDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(422);
+
+      expect(res.body.error.code).toBe("CRISIS_ROUTED");
+      expect(res.body.error.status).toBe(AssessmentStatus.CRISIS_ROUTED);
+      expect(res.body.error.crisisGuidance).toBeDefined();
+      expect(res.body.error.crisisGuidance.contacts.length).toBeGreaterThan(0);
+      expect(res.body.error.crisisGuidance.contacts[0].phone).toContain("113");
+
+      // Verifica que en base de datos quedó en CRISIS_ROUTED y sin resultados ordinarios (suprimidos)
+      const inMem = inMemoryAssessments.get(criticalDraftId);
+      expect(inMem.status).toBe(AssessmentStatus.CRISIS_ROUTED);
+      expect(inMem.results).toHaveLength(0); // S5: "sin orientación ordinaria"
+
+      // Evento de auditoría de crisis
+      const auditEvents = Array.from(inMemoryAudit.values());
+      expect(auditEvents.some((e) => e.action === "ASSESSMENT_CRISIS_ROUTED")).toBe(true);
+    });
+
+    it("39. Reintentar sobre evaluación derivada a crisis mantiene guía 422 sin alterar versión (S5)", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/assessments/drafts/${criticalDraftId}/submit`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .expect(422);
+
+      expect(res.body.error.code).toBe("CRISIS_ROUTED");
+      expect(res.body.error.status).toBe(AssessmentStatus.CRISIS_ROUTED);
     });
   });
 });

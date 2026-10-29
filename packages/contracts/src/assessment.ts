@@ -4,6 +4,7 @@
  */
 
 import { OrientationLevel } from "./rules.js";
+import { type ActiveCrisisGuidanceResponse } from "./crisis.js";
 
 /**
  * Estados del ciclo de vida de una evaluación
@@ -115,6 +116,32 @@ export interface AssessmentResultItemDto {
     disclaimer: string;
   };
   calculatedAt: Date | string;
+}
+
+/**
+ * DTO de respuesta para el procesamiento y envío completo de una evaluación (CM-EVA-006 / RF-EVAL-07, S5)
+ */
+export interface AssessmentSubmissionResponseDto {
+  id: string;
+  userId: string;
+  status: AssessmentStatus;
+  submittedAt: Date | string;
+  processedAt: Date | string;
+  revision: number;
+  fixedInstruments: FixedInstrumentBinding[];
+  results: AssessmentResultItemDto[];
+  disclaimer: string;
+}
+
+/**
+ * Payload de error estructurado cuando la evaluación activa el protocolo de crisis (CM-EVA-006 / S5, DEC-P02)
+ */
+export interface CrisisRoutedSubmissionResponse {
+  code: "CRISIS_ROUTED";
+  message: string;
+  assessmentId: string;
+  status: AssessmentStatus.CRISIS_ROUTED;
+  crisisGuidance: ActiveCrisisGuidanceResponse;
 }
 
 /**
