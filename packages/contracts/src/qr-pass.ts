@@ -18,6 +18,11 @@ export const QR_PREVIEW_EXPIRY_MINUTES = 10;
 export const QR_PASS_DEFAULT_VALIDITY_DAYS = 7;
 
 /**
+ * Vigencia del pase QR expresada en minutos (10080 minutos = 7 días).
+ */
+export const QR_PASS_VALIDITY_MINUTES = QR_PASS_DEFAULT_VALIDITY_DAYS * 24 * 60;
+
+/**
  * Estados del pase QR en su ciclo de vida (DOC-22 §117).
  * Nota: La previsualización NO es un estado del pase; es una entidad separada.
  */
@@ -287,6 +292,38 @@ export function isQrPreviewExpired(
   now: Date | string = new Date(),
 ): boolean {
   return new Date(now).getTime() >= new Date(expiresAt).getTime();
+}
+
+/**
+ * Valida que una previsualización no haya caducado ni esté desincronizada respecto a la ficha fuente (CM-QRP-004 / S5).
+ * DOC-22 §123: "Cambio de source/revisión/consentimiento o expiración: 409 PREVIEW_STALE".
+ */
+export function assertPreviewNotStale(
+  preview: {
+    expiresAt: Date | string;
+    sourcePreparationSheetRevision?: number | null;
+  },
+  currentSheetRevision?: number | null,
+  now: Date | string = new Date(),
+): void {
+  if (isQrPreviewExpired(preview.expiresAt, now)) {
+    throw new Error(
+      "PREVIEW_EXPIRED: The preview has expired (10 minutes limit). Generate a new preview.",
+    );
+  }
+
+  if (
+    preview.sourcePreparationSheetRevision !== null &&
+    preview.sourcePreparationSheetRevision !== undefined &&
+    currentSheetRevision !== null &&
+    currentSheetRevision !== undefined
+  ) {
+    if (preview.sourcePreparationSheetRevision !== currentSheetRevision) {
+      throw new Error(
+        "PREVIEW_STALE: Source preparation sheet revision has changed since preview creation. Generate a new preview (DOC-22 §123).",
+      );
+    }
+  }
 }
 
 /**

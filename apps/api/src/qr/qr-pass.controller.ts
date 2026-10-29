@@ -13,6 +13,8 @@ import { QrPassService } from "./qr-pass.service.js";
 import {
   createQrPassPreviewDtoSchema,
   CreateQrPassPreviewDto,
+  confirmQrPassDtoSchema,
+  ConfirmQrPassDto,
 } from "./dto/qr-pass.dto.js";
 
 /**
@@ -47,6 +49,20 @@ export class QrPassController {
     @Param("id") id: string,
   ) {
     return this.qrPassService.getPreview(user.id, id);
+  }
+
+  /**
+   * Confirma la previsualización y emite el pase QR transaccional con expiración y hash (CM-QRP-004 / S5).
+   * POST /qr-passes { previewId, confirmed: true }
+   */
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  async confirmPass(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(confirmQrPassDtoSchema))
+    body: ConfirmQrPassDto,
+  ) {
+    return this.qrPassService.confirmPass(user.id, body);
   }
 
   /**

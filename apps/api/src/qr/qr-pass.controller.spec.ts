@@ -24,6 +24,7 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
       generatePreviewFromSources: vi.fn(),
       getPreview: vi.fn(),
       getPass: vi.fn(),
+      confirmPass: vi.fn(),
     };
 
     controller = new QrPassController(mockService);
@@ -79,5 +80,27 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
 
     expect(mockService.getPass).toHaveBeenCalledWith(mockUser.id, passId);
     expect(result).toEqual(mockPass);
+  });
+
+  it("POST /qr-passes delega en confirmPass con previewId, confirmed y usuario autenticado (CM-QRP-004)", async () => {
+    const input = {
+      previewId: "preview-123",
+      confirmed: true as const,
+    };
+
+    const mockResponse = {
+      id: "pass-456",
+      userId: mockUser.id,
+      previewId: "preview-123",
+      status: QrPassStatus.ACTIVE,
+      qrToken: "opaque-token-123",
+    };
+
+    mockService.confirmPass.mockResolvedValue(mockResponse);
+
+    const result = await controller.confirmPass(mockUser, input);
+
+    expect(mockService.confirmPass).toHaveBeenCalledWith(mockUser.id, input);
+    expect(result).toEqual(mockResponse);
   });
 });

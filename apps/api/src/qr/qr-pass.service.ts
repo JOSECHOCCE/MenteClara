@@ -21,6 +21,7 @@ import {
   assertShareableFieldsSelection,
   computeProjectionHash,
   assertProjectionIntegrity,
+  assertPreviewNotStale,
   buildProjectionFromSources,
   getQrPreviewPolicyNotice,
   isQrPreviewExpired,
@@ -29,7 +30,10 @@ import {
 import {
   CreateQrPassPreviewDto,
   createQrPassPreviewDtoSchema,
+  ConfirmQrPassDto,
+  confirmQrPassDtoSchema,
 } from "./dto/qr-pass.dto.js";
+import { QrCryptoService } from "./qr-crypto.service.js";
 
 export interface CreatePassCryptoPayload {
   tokenHash: string;
@@ -47,7 +51,166 @@ export interface CreatePassCryptoPayload {
 export class QrPassService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(QrCryptoService) private readonly qrCryptoService: QrCryptoService,
   ) {}
+
+  /**
+   * Confirma la previsualización y emite el Pase QR transaccional con expiración y hash (CM-QRP-004 / S5).
+   * Preview vieja 409 y consumida no duplicada; rollback no deja pase parcial; reintento no reinicia expiración.
+   */
+  async confirmPass(
+    userId: string,
+    input: ConfirmQrPassDto,
+    now: Date = new Date(),
+  ): Promise<QrPassDto & { qrToken: string; idempotentReplay?: boolean }> {
+    const validated = confirmQrPassDtoSchema.parse(input);
+
+    // 1. Consultar preview inicial
+    const existingPreview = await this.prisma.qrPassPreview.findUnique({
+      where: { id: validated.previewId },
+    });
+
+    if (!existingPreview) {
+      throw new NotFoundException({
+        code: "PREVIEW_NOT_FOUND",
+        message: `La previsualización con ID ${validated.previewId} no existe.`,
+      });
+    }
+
+    if (existingPreview.userId !== userId) {
+      throw new ForbiddenException({
+        code: "OWNERSHIP_VIOLATION_IDOR",
+        message: "No tiene autorización para confirmar esta previsualización.",
+      });
+    }
+
+    // 2. Verificar reintento idempotente si ya fue consumida (S5: consumida no duplicada; reintento no reinicia expiración)
+    if (existingPreview.consumedAt !== null) {
+      const existingPass = await this.prisma.qrPass.findUnique({
+        where: { previewId: validated.previewId },
+      });
+
+      if (existingPass) {
+        if (existingPass.userId !== userId) {
+          throw new ForbiddenException({
+            code: "OWNERSHIP_VIOLATION_IDOR",
+            message: "No tiene autorización para acceder a este pase.",
+          });
+        }
+
+        // Descifrar el token almacenado con AES-256-GCM para el estudiante
+        const recoveredToken = this.qrCryptoService.decryptToken({
+          ciphertext: existingPass.ciphertext,
+          keyId: existingPass.keyId,
+          nonce: existingPass.nonce,
+          tag: existingPass.tag,
+        });
+
+        const passDto = this.mapToPassDto(existingPass);
+        // S5: El reintento conserva la expiración original del pase (no reinicia expiración)
+        return {
+          ...passDto,
+          qrToken: recoveredToken,
+          idempotentReplay: true,
+        };
+      }
+
+      // Si fue consumida pero no existe pase (estado anómalo)
+      throw new ConflictException({
+        code: "PREVIEW_ALREADY_CONSUMED",
+        message:
+          "Esta previsualización ya fue consumida y no puede generar otro pase.",
+      });
+    }
+
+    // 3. Validar si la preview es vieja (S5: preview vieja 409)
+    let currentSheetRevision: number | null = null;
+    if (existingPreview.sourcePreparationSheetId) {
+      const currentSheet = await this.prisma.preparationSheet.findUnique({
+        where: { id: existingPreview.sourcePreparationSheetId },
+      });
+      currentSheetRevision = currentSheet?.revision ?? null;
+    }
+
+    try {
+      assertPreviewNotStale(existingPreview, currentSheetRevision, now);
+    } catch (err: any) {
+      if (err.message?.includes("PREVIEW_EXPIRED")) {
+        throw new ConflictException({
+          code: "PREVIEW_EXPIRED",
+          message:
+            "La previsualización ha caducado (límite 10 minutos). Genere una nueva.",
+        });
+      }
+      throw new ConflictException({
+        code: "PREVIEW_STALE",
+        message:
+          "La ficha de preparación fue modificada tras generar esta vista previa. Genere una nueva previsualización.",
+      });
+    }
+
+    // 4. Validar integridad de la proyección congelada
+    assertProjectionIntegrity(
+      existingPreview.projection as unknown as QrPassProjection,
+      existingPreview.projectionHash,
+    );
+
+    // 5. Generar token opaco y cifrarlo con AES-256-GCM
+    const { token, tokenHash } = this.qrCryptoService.generateToken();
+    const cryptoPayload = this.qrCryptoService.encryptToken(token);
+
+    // 6. Transacción interactiva atómica con rollback real
+    const pass = await this.prisma.$transaction(async (tx) => {
+      // Re-verificar dentro de la transacción para evitar race conditions
+      const lockedPreview = await tx.qrPassPreview.findUnique({
+        where: { id: validated.previewId },
+      });
+
+      if (!lockedPreview || lockedPreview.consumedAt !== null) {
+        throw new ConflictException({
+          code: "PREVIEW_ALREADY_CONSUMED",
+          message: "La previsualización ya fue consumida.",
+        });
+      }
+
+      // a) Marcar consumida
+      await tx.qrPassPreview.update({
+        where: { id: validated.previewId },
+        data: { consumedAt: now },
+      });
+
+      // b) Calcular expiración estricta de 7 días (10080 minutos)
+      const expiresAt = new Date(
+        now.getTime() + QR_PASS_DEFAULT_VALIDITY_DAYS * 24 * 60 * 60 * 1000,
+      );
+
+      // c) Crear el pase QR
+      const createdPass = await tx.qrPass.create({
+        data: {
+          userId,
+          previewId: validated.previewId,
+          policyVersion: "1.0",
+          status: QrPassStatus.ACTIVE,
+          tokenHash,
+          ciphertext: cryptoPayload.ciphertext,
+          keyId: cryptoPayload.keyId,
+          nonce: cryptoPayload.nonce,
+          tag: cryptoPayload.tag,
+          issuedAt: now,
+          expiresAt,
+        },
+      });
+
+      return createdPass;
+    });
+
+    const passDto = this.mapToPassDto(pass);
+    return {
+      ...passDto,
+      qrToken: token,
+      idempotentReplay: false,
+    };
+  }
 
   /**
    * Genera una previsualización voluntaria resolviendo los campos autorizados desde sus fuentes legítimas (CM-QRP-002 / S3).

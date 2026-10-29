@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   QR_PREVIEW_EXPIRY_MINUTES,
   QR_PASS_DEFAULT_VALIDITY_DAYS,
+  QR_PASS_VALIDITY_MINUTES,
   QrShareableField,
   QrPassStatus,
   assertPreviewHasNoToken,
@@ -10,6 +11,7 @@ import {
   computeProjectionHash,
   assertProjectionIntegrity,
   assertValidQrPassTransition,
+  assertPreviewNotStale,
   isQrPreviewExpired,
   isQrPassExpired,
   buildProjectionFromSources,
@@ -339,6 +341,47 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
       expect(notice.noLlmHistoryShared).toBe(true);
       expect(notice.rawClinicalScoresExcluded).toBe(true);
       expect(notice.termsOfUse).toBeDefined();
+    });
+  });
+
+  describe("Emisión y vigencia del Pase QR (CM-QRP-004 / S5)", () => {
+    it("fija la vigencia del pase en exactamente 10080 minutos (7 días)", () => {
+      expect(QR_PASS_VALIDITY_MINUTES).toBe(10080);
+    });
+
+    it("pasa la validación si la preview está vigente y la revisión coincide", () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const preview = {
+        expiresAt: new Date("2026-10-29T17:08:00Z"),
+        sourcePreparationSheetRevision: 2,
+      };
+
+      expect(() => assertPreviewNotStale(preview, 2, now)).not.toThrow();
+    });
+
+    it("falla con PREVIEW_EXPIRED si la preview superó los 10 minutos (S5)", () => {
+      const now = new Date("2026-10-29T17:10:00Z");
+      const preview = {
+        expiresAt: new Date("2026-10-29T17:09:59Z"),
+        sourcePreparationSheetRevision: 2,
+      };
+
+      expect(() => assertPreviewNotStale(preview, 2, now)).toThrow(
+        /PREVIEW_EXPIRED/,
+      );
+    });
+
+    it("falla con PREVIEW_STALE si la ficha vinculada cambió de revisión (S5 / DOC-22 §123)", () => {
+      const now = new Date("2026-10-29T17:00:00Z");
+      const preview = {
+        expiresAt: new Date("2026-10-29T17:08:00Z"),
+        sourcePreparationSheetRevision: 2,
+      };
+
+      // Ficha actual incrementó a revisión 3
+      expect(() => assertPreviewNotStale(preview, 3, now)).toThrow(
+        /PREVIEW_STALE/,
+      );
     });
   });
 });

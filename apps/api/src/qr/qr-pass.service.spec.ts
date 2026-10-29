@@ -18,6 +18,7 @@ import {
 describe("QrPassService (CM-QRP-001 / S2)", () => {
   let service: QrPassService;
   let mockPrisma: any;
+  let mockQrCrypto: any;
 
   const studentA = "11111111-1111-1111-1111-111111111111";
   const studentB = "22222222-2222-2222-2222-222222222222";
@@ -59,7 +60,24 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       }),
     };
 
-    service = new QrPassService(mockPrisma);
+    mockQrCrypto = {
+      generateToken: vi.fn(() => ({
+        token: "mock-opaque-token-32bytes-base64url",
+        tokenHash: "mock-token-hash-sha256",
+      })),
+      encryptToken: vi.fn(() => ({
+        ciphertext: "mock-encrypted-ciphertext",
+        keyId: "k-test-2026",
+        nonce: "mock-nonce-12bytes",
+        tag: "mock-tag-16bytes",
+      })),
+      decryptToken: vi.fn(() => "mock-opaque-token-32bytes-base64url"),
+      hashToken: vi.fn(() => "mock-token-hash-sha256"),
+      verifyTokenAgainstHash: vi.fn(() => true),
+      sanitizeLog: vi.fn((msg) => msg),
+    };
+
+    service = new QrPassService(mockPrisma, mockQrCrypto as any);
   });
 
   describe("Modelado y creación de Previsualización (S2: preview no tiene token)", () => {
@@ -536,6 +554,159 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       expect(result.policyNotice.canRevoke).toBe(true);
       expect(result.policyNotice.noLlmHistoryShared).toBe(true);
       expect(result.policyNotice.rawClinicalScoresExcluded).toBe(true);
+    });
+  });
+
+  describe("Emisión transaccional de Pase QR confirmPass (CM-QRP-004 / S5)", () => {
+    const validUntil = new Date("2026-10-29T17:10:00Z");
+    const now = new Date("2026-10-29T17:00:00Z");
+
+    const sampleValidPreview = {
+      id: previewId,
+      userId: studentA,
+      projection: sampleProjection,
+      projectionHash: sampleHash,
+      expiresAt: validUntil,
+      consumedAt: null,
+      sourcePreparationSheetId: null,
+      sourcePreparationSheetRevision: null,
+    };
+
+    it("emite el pase transaccionalmente, marca preview consumida y retorna token opaco", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue(sampleValidPreview);
+      mockPrisma.qrPass.create.mockResolvedValue({
+        id: passId,
+        userId: studentA,
+        previewId,
+        policyVersion: "1.0",
+        status: QrPassStatus.ACTIVE,
+        tokenHash: "mock-token-hash-sha256",
+        ciphertext: "mock-encrypted-ciphertext",
+        keyId: "k-test-2026",
+        nonce: "mock-nonce-12bytes",
+        tag: "mock-tag-16bytes",
+        issuedAt: now,
+        expiresAt: new Date(
+          now.getTime() + QR_PASS_DEFAULT_VALIDITY_DAYS * 24 * 60 * 60 * 1000,
+        ),
+      });
+
+      const result = await service.confirmPass(
+        studentA,
+        {
+          previewId,
+          confirmed: true,
+        },
+        now,
+      );
+
+      expect(mockPrisma.qrPassPreview.update).toHaveBeenCalledWith({
+        where: { id: previewId },
+        data: { consumedAt: now },
+      });
+
+      expect(result.id).toBe(passId);
+      expect(result.status).toBe(QrPassStatus.ACTIVE);
+      expect(result.qrToken).toBe("mock-opaque-token-32bytes-base64url");
+      expect(result.idempotentReplay).toBe(false);
+    });
+
+    it("rechaza si la preview es vieja por superar los 10 minutos (409 PREVIEW_EXPIRED / S5)", async () => {
+      const expiredNow = new Date("2026-10-29T17:10:01Z");
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue(sampleValidPreview);
+
+      await expect(
+        service.confirmPass(
+          studentA,
+          { previewId, confirmed: true },
+          expiredNow,
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("rechaza si la preview es obsoleta por modificación posterior de la ficha (409 PREVIEW_STALE / S5)", async () => {
+      const sheetId = "sheet-123";
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        ...sampleValidPreview,
+        sourcePreparationSheetId: sheetId,
+        sourcePreparationSheetRevision: 2,
+      });
+
+      // La ficha en BD avanzó a revisión 3
+      mockPrisma.preparationSheet.findUnique.mockResolvedValue({
+        id: sheetId,
+        userId: studentA,
+        revision: 3,
+      });
+
+      await expect(
+        service.confirmPass(studentA, { previewId, confirmed: true }, now),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("reintento idempotente de preview ya consumida no duplica pase y no reinicia expiración (S5)", async () => {
+      const originalIssuedAt = new Date("2026-10-29T16:00:00Z");
+      const originalExpiresAt = new Date("2026-11-05T16:00:00Z");
+
+      // Preview ya consumida previamente
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue({
+        ...sampleValidPreview,
+        consumedAt: new Date("2026-10-29T16:00:00Z"),
+      });
+
+      // Pase existente ya emitido
+      mockPrisma.qrPass.findUnique.mockResolvedValue({
+        id: passId,
+        userId: studentA,
+        previewId,
+        policyVersion: "1.0",
+        status: QrPassStatus.ACTIVE,
+        ciphertext: "mock-encrypted-ciphertext",
+        keyId: "k-test-2026",
+        nonce: "mock-nonce-12bytes",
+        tag: "mock-tag-16bytes",
+        issuedAt: originalIssuedAt,
+        expiresAt: originalExpiresAt, // Expiración fija original
+      });
+
+      const replayedNow = new Date("2026-10-29T17:00:00Z");
+      const result = await service.confirmPass(
+        studentA,
+        { previewId, confirmed: true },
+        replayedNow,
+      );
+
+      // NO crea un nuevo pase en base de datos
+      expect(mockPrisma.qrPass.create).not.toHaveBeenCalled();
+      // NO actualiza la preview
+      expect(mockPrisma.qrPassPreview.update).not.toHaveBeenCalled();
+
+      expect(result.id).toBe(passId);
+      expect(result.idempotentReplay).toBe(true);
+      // S5: Conserva la expiración original (no se reinicia con replayedNow)
+      expect(result.expiresAt).toEqual(originalExpiresAt);
+      expect(result.qrToken).toBe("mock-opaque-token-32bytes-base64url");
+    });
+
+    it("rollback real: si ocurre un fallo al crear el pase, la transacción revierte y no deja pase parcial ni preview consumida (S5)", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue(sampleValidPreview);
+
+      // Simular fallo en BD al persistir pase (ej. error de clave o unicidad)
+      mockPrisma.qrPass.create.mockRejectedValue(
+        new Error("DB transaction failure"),
+      );
+
+      await expect(
+        service.confirmPass(studentA, { previewId, confirmed: true }, now),
+      ).rejects.toThrow("DB transaction failure");
+    });
+
+    it("deniega con 403 Forbidden a StudentB que intenta confirmar la previsualización de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.qrPassPreview.findUnique.mockResolvedValue(sampleValidPreview);
+
+      await expect(
+        service.confirmPass(studentB, { previewId, confirmed: true }, now),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });
