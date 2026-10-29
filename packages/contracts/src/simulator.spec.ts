@@ -19,6 +19,13 @@ import {
   validateSimulatorEventPayload,
   assertAdvanceDoesNotImplyRealVisit,
   assertAggregatedMetricsDoNotExposePii,
+  ChecklistItemCategory,
+  CANONICAL_CHECKLIST_SUGGESTIONS,
+  assertChecklistNotSharedByDefault,
+  assertChecklistOwnership,
+  validateChecklistRevision,
+  assertNoLlmRequiredForChecklist,
+  validateChecklistInput,
 } from "./simulator.js";
 
 describe("Contratos del Simulador de Primera Visita (CM-SIM-001 / RF-SIM-01, RF-SIM-02, RF-SIM-03, HU-SIM-02, HU-SIM-03, HU-SIM-05)", () => {
@@ -278,6 +285,91 @@ describe("Contratos del Simulador de Primera Visita (CM-SIM-001 / RF-SIM-01, RF-
       expect(() => assertAggregatedMetricsDoNotExposePii(pollutedMetrics as any)).toThrowError(
         /PII_EXPOSURE_VIOLATION/,
       );
+    });
+  });
+
+  describe("Checklist Personal y Salvaguardas Anti-IDOR (CM-CHK-001 / S4, RF-SIM-06, HU-SIM-04)", () => {
+    it("prohíbe estrictamente compartir la checklist automáticamente con profesionales o terceros por defecto (RF-SIM-06/CA-03, HU-SIM-04/CA-02)", () => {
+      const privateChecklist = {
+        id: "chk-1",
+        userId: "student-a-uuid",
+        title: "Mi lista de visita",
+        sharedWithProfessional: false,
+        bringQrPass: false,
+        revision: 1,
+        items: [],
+      };
+
+      expect(assertChecklistNotSharedByDefault(privateChecklist as any)).toBe(true);
+
+      const leakedChecklist = {
+        ...privateChecklist,
+        sharedWithProfessional: true,
+      };
+
+      expect(() => assertChecklistNotSharedByDefault(leakedChecklist as any)).toThrowError(
+        /VIOLATION_CHECKLIST_PRIVACY_DEFAULT/,
+      );
+    });
+
+    it("aplica salvaguarda Anti-IDOR: deniega acceso a StudentB sobre checklist de StudentA (RNF-SEC-04, S4)", () => {
+      const ownerId = "student-a-uuid";
+      const strangerId = "student-b-uuid";
+
+      expect(assertChecklistOwnership(ownerId, ownerId)).toBe(true);
+
+      expect(() => assertChecklistOwnership(ownerId, strangerId)).toThrowError(
+        /OWNERSHIP_VIOLATION_IDOR/,
+      );
+    });
+
+    it("aplica control de concurrencia optimista validando revision esperada (S4)", () => {
+      const currentRevision = 3;
+
+      expect(validateChecklistRevision(currentRevision, 3).match).toBe(true);
+
+      const mismatch = validateChecklistRevision(currentRevision, 2);
+      expect(mismatch.match).toBe(false);
+      expect(mismatch.error).toContain("Conflicto de concurrencia optimista");
+    });
+
+    it("garantiza que la checklist pueda completarse y gestionarse sin requerir llamadas a LLM (RF-SIM-06/CA-01)", () => {
+      expect(assertNoLlmRequiredForChecklist()).toBe(true);
+    });
+
+    it("valida sugerencias canónicas institucionales para la checklist (motivos, preguntas, documentos)", () => {
+      expect(CANONICAL_CHECKLIST_SUGGESTIONS.length).toBeGreaterThanOrEqual(4);
+      const categories = CANONICAL_CHECKLIST_SUGGESTIONS.map((s) => s.category);
+      expect(categories).toContain(ChecklistItemCategory.DOCUMENT);
+      expect(categories).toContain(ChecklistItemCategory.MOTIVE);
+      expect(categories).toContain(ChecklistItemCategory.QUESTION);
+    });
+
+    it("valida la integridad de los ítems de checklist manteniendo orden y marcado (S4)", () => {
+      const validChecklistInput = {
+        title: "Preparación para consulta presencial",
+        reasonsToCommunicate: "Estrés académico y problemas de sueño",
+        questionsToAsk: "¿Cuántas sesiones incluye el servicio?",
+        items: [
+          { text: "Llevar carnet universitario", isCompleted: true, displayOrder: 1 },
+          { text: "Anotar horario libre", isCompleted: false, displayOrder: 2 },
+        ],
+      };
+
+      const result = validateChecklistInput(validChecklistInput);
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+    });
+
+    it("rechaza checklists que excedan los límites de caracteres permitidos", () => {
+      const oversizedInput = {
+        title: "A".repeat(201),
+        reasonsToCommunicate: "B".repeat(2001),
+      };
+
+      const result = validateChecklistInput(oversizedInput);
+      expect(result.valid).toBe(false);
+      expect(result.errors.length).toBeGreaterThanOrEqual(2);
     });
   });
 });

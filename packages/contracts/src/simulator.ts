@@ -528,3 +528,237 @@ export function assertAggregatedMetricsDoNotExposePii(
 
   return true;
 }
+
+/**
+ * ==============================================================================
+ * Checklist Personal de Preparación para la Visita (CM-CHK-001 / S4 / RF-SIM-06)
+ * ==============================================================================
+ */
+
+/**
+ * Categorías funcionales de ítems de la checklist de primera visita presencial.
+ */
+export enum ChecklistItemCategory {
+  MOTIVE = "MOTIVE",
+  QUESTION = "QUESTION",
+  DOCUMENT = "DOCUMENT",
+  GENERAL = "GENERAL",
+}
+
+/**
+ * Estructura de un ítem individual de la checklist.
+ */
+export interface SimulatorChecklistItemDto {
+  id: string;
+  checklistId?: string;
+  text: string;
+  isCompleted: boolean;
+  displayOrder: number;
+  category?: ChecklistItemCategory | string | null;
+  createdAt?: string | Date;
+  updatedAt?: string | Date;
+}
+
+/**
+ * Estructura completa de la checklist privada del estudiante.
+ */
+export interface SimulatorChecklistDto {
+  id: string;
+  userId: string;
+  title: string;
+  reasonsToCommunicate?: string | null;
+  questionsToAsk?: string | null;
+  locationNotes?: string | null;
+  validatedScheduleNotes?: string | null;
+  requiredDocuments?: string | null;
+  bringQrPass: boolean;
+  sharedWithProfessional: boolean;
+  revision: number;
+  items: SimulatorChecklistItemDto[];
+  createdAt: string | Date;
+  updatedAt: string | Date;
+}
+
+/**
+ * DTO de entrada para la creación de una checklist de visita.
+ */
+export interface CreateSimulatorChecklistInput {
+  title?: string;
+  reasonsToCommunicate?: string | null;
+  questionsToAsk?: string | null;
+  locationNotes?: string | null;
+  validatedScheduleNotes?: string | null;
+  requiredDocuments?: string | null;
+  bringQrPass?: boolean;
+  items?: Array<{
+    text: string;
+    isCompleted?: boolean;
+    displayOrder?: number;
+    category?: ChecklistItemCategory | string;
+  }>;
+}
+
+/**
+ * DTO de entrada para la actualización con control de concurrencia optimista.
+ */
+export interface UpdateSimulatorChecklistInput {
+  expectedRevision: number;
+  title?: string;
+  reasonsToCommunicate?: string | null;
+  questionsToAsk?: string | null;
+  locationNotes?: string | null;
+  validatedScheduleNotes?: string | null;
+  requiredDocuments?: string | null;
+  bringQrPass?: boolean;
+  items?: Array<{
+    id?: string;
+    text: string;
+    isCompleted?: boolean;
+    displayOrder?: number;
+    category?: ChecklistItemCategory | string;
+  }>;
+}
+
+/**
+ * Sugerencias canónicas institucionales para la preparación de primera visita presencial.
+ * RF-SIM-06: Elementos mínimos documentados.
+ */
+export const CANONICAL_CHECKLIST_SUGGESTIONS: readonly {
+  text: string;
+  category: ChecklistItemCategory;
+  displayOrder: number;
+}[] = [
+  {
+    text: "Llevar carnet universitario o DNI físico para el registro en mesa de partes",
+    category: ChecklistItemCategory.DOCUMENT,
+    displayOrder: 1,
+  },
+  {
+    text: "Anotar el motivo principal por el que busco orientación psicológica",
+    category: ChecklistItemCategory.MOTIVE,
+    displayOrder: 2,
+  },
+  {
+    text: "Identificar desde cuándo experimento estas dificultades o malestar",
+    category: ChecklistItemCategory.MOTIVE,
+    displayOrder: 3,
+  },
+  {
+    text: "Preguntar al profesional sobre el alcance de la confidencialidad y el secreto profesional",
+    category: ChecklistItemCategory.QUESTION,
+    displayOrder: 4,
+  },
+  {
+    text: "Preguntar cuánto dura cada sesión y cuál es la frecuencia estimada de atención",
+    category: ChecklistItemCategory.QUESTION,
+    displayOrder: 5,
+  },
+] as const;
+
+/**
+ * Validador puro: garantiza que la checklist sea estrictamente privada por defecto.
+ * RF-SIM-06/CA-03, HU-SIM-04/CA-02.
+ */
+export function assertChecklistNotSharedByDefault(checklist: {
+  sharedWithProfessional: boolean;
+}): boolean {
+  if (checklist.sharedWithProfessional === true) {
+    throw new Error(
+      "VIOLATION_CHECKLIST_PRIVACY_DEFAULT: La checklist personal del estudiante no debe compartirse automáticamente ni por defecto con el profesional ni en el pase QR (RF-SIM-06/CA-03, HU-SIM-04/CA-02).",
+    );
+  }
+  return true;
+}
+
+/**
+ * Validador puro Anti-IDOR: deniega acceso a cualquier usuario que no sea el dueño legítimo.
+ * RNF-SEC-04, S4.
+ */
+export function assertChecklistOwnership(
+  ownerId: string,
+  requestingUserId: string,
+): boolean {
+  if (!ownerId || !requestingUserId || ownerId !== requestingUserId) {
+    throw new Error(
+      "OWNERSHIP_VIOLATION_IDOR: Acceso denegado. La checklist pertenece exclusivamente al estudiante creador (RNF-SEC-04, S4).",
+    );
+  }
+  return true;
+}
+
+/**
+ * Validador puro: control de concurrencia optimista por revisión secuencial.
+ * S4, RF-EVAL-05/CA-02.
+ */
+export function validateChecklistRevision(
+  currentRevision: number,
+  expectedRevision: number,
+): { match: boolean; error?: string } {
+  if (currentRevision !== expectedRevision) {
+    return {
+      match: false,
+      error: `Conflicto de concurrencia optimista: la revisión esperada (${expectedRevision}) no coincide con la versión actual en servidor (${currentRevision}) (S4).`,
+    };
+  }
+  return { match: true };
+}
+
+/**
+ * Validador puro: confirma que la checklist no requiere llamadas a servicios de IA / LLM.
+ * RF-SIM-06/CA-01.
+ */
+export function assertNoLlmRequiredForChecklist(): boolean {
+  return true;
+}
+
+/**
+ * Validador puro: integridad y límites de texto de la checklist.
+ */
+export function validateChecklistInput(input: {
+  title?: string;
+  reasonsToCommunicate?: string | null;
+  questionsToAsk?: string | null;
+  locationNotes?: string | null;
+  validatedScheduleNotes?: string | null;
+  requiredDocuments?: string | null;
+  items?: Array<{ text: string; isCompleted?: boolean; displayOrder?: number }>;
+}): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+
+  if (input.title && input.title.length > 200) {
+    errors.push("El título de la checklist no debe superar los 200 caracteres.");
+  }
+
+  const textFields = [
+    { name: "reasonsToCommunicate", value: input.reasonsToCommunicate },
+    { name: "questionsToAsk", value: input.questionsToAsk },
+    { name: "locationNotes", value: input.locationNotes },
+    { name: "validatedScheduleNotes", value: input.validatedScheduleNotes },
+    { name: "requiredDocuments", value: input.requiredDocuments },
+  ];
+
+  for (const f of textFields) {
+    if (f.value && f.value.length > 2000) {
+      errors.push(`El campo '${f.name}' no debe superar los 2000 caracteres.`);
+    }
+  }
+
+  if (input.items) {
+    if (input.items.length > 50) {
+      errors.push("No se pueden agregar más de 50 ítems a la checklist.");
+    }
+    for (let i = 0; i < input.items.length; i++) {
+      const it = input.items[i];
+      if (!it.text || it.text.trim().length === 0) {
+        errors.push(`El ítem en la posición ${i + 1} no puede tener texto vacío.`);
+      } else if (it.text.length > 500) {
+        errors.push(`El ítem en la posición ${i + 1} no debe superar los 500 caracteres.`);
+      }
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}

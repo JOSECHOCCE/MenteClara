@@ -106,6 +106,7 @@ model User {
   crisisEvents                   CrisisEvent[]           @relation("UserCrisisEvents")
   assessments                    Assessment[]            @relation("UserAssessments")
   simulatorProgressEvents        SimulatorProgressEvent[] @relation("UserSimulatorProgressEvents")
+  simulatorChecklists            SimulatorChecklist[]    @relation("UserSimulatorChecklists")
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -695,6 +696,46 @@ model SimulatorProgressEvent {
   @@index([stageCode], map: "idx_simulator_progress_events_stage")
   @@index([createdAt], map: "idx_simulator_progress_events_created")
   @@map("simulator_progress_events")
+}
+
+// Dominio Simulator / Checklist de Preparación Personal (CM-CHK-001 / RF-SIM-06, HU-SIM-04)
+// Privada para el estudiante; prohibido compartir automáticamente con profesionales (Anti-IDOR)
+model SimulatorChecklist {
+  id                     String   @id @default(uuid()) @db.Uuid
+  userId                 String   @map("user_id") @db.Uuid
+  title                  String   @default("Mi lista de preparación") @db.VarChar(200)
+  reasonsToCommunicate   String?  @map("reasons_to_communicate") @db.Text
+  questionsToAsk         String?  @map("questions_to_ask") @db.Text
+  locationNotes          String?  @map("location_notes") @db.Text
+  validatedScheduleNotes String?  @map("validated_schedule_notes") @db.Text
+  requiredDocuments      String?  @map("required_documents") @db.Text
+  bringQrPass            Boolean  @default(false) @map("bring_qr_pass")
+  sharedWithProfessional Boolean  @default(false) @map("shared_with_professional") // RF-SIM-06/CA-03: false por defecto
+  revision               Int      @default(1) @db.Integer // Control de concurrencia optimista
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items SimulatorChecklistItem[]
+  user  User                     @relation("UserSimulatorChecklists", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_simulator_checklists_user")
+  @@map("simulator_checklists")
+}
+
+model SimulatorChecklistItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  checklistId  String   @map("checklist_id") @db.Uuid
+  text         String   @db.VarChar(500)
+  isCompleted  Boolean  @default(false) @map("is_completed")
+  displayOrder Int      @default(1) @map("display_order") @db.SmallInt
+  category     String?  @db.VarChar(50) // MOTIVE, QUESTION, DOCUMENT, GENERAL
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  checklist SimulatorChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  @@index([checklistId, displayOrder], map: "idx_simulator_checklist_items_order")
+  @@map("simulator_checklist_items")
 }
 
 

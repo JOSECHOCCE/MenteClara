@@ -193,6 +193,7 @@ export enum ResourceKind {
   ASSESSMENT = "ASSESSMENT",
   PREPARATION_SHEET = "PREPARATION_SHEET",
   QR_PASS = "QR_PASS",
+  CHECKLIST = "CHECKLIST",
   RULE_CONFIGURATION = "RULE_CONFIGURATION",
   CRISIS_PROTOCOL = "CRISIS_PROTOCOL",
   CONTENT_RESOURCE = "CONTENT_RESOURCE",
@@ -264,6 +265,7 @@ export const ADMIN_PROHIBITED_CLINICAL_RESOURCES: readonly ResourceKind[] = [
   ResourceKind.ASSESSMENT_DRAFT,
   ResourceKind.ASSESSMENT,
   ResourceKind.PREPARATION_SHEET,
+  ResourceKind.CHECKLIST,
 ];
 
 /**
@@ -310,11 +312,12 @@ export function evaluateAccessPermission(
     }
   }
 
-  // 4. Recursos privados de estudiantes (Borradores, Evaluaciones, Fichas de visita)
+  // 4. Recursos privados de estudiantes (Borradores, Evaluaciones, Fichas de visita, Checklists)
   if (
     resource === ResourceKind.ASSESSMENT_DRAFT ||
     resource === ResourceKind.ASSESSMENT ||
-    resource === ResourceKind.PREPARATION_SHEET
+    resource === ResourceKind.PREPARATION_SHEET ||
+    resource === ResourceKind.CHECKLIST
   ) {
     if (!user.roles.includes(UserRole.STUDENT)) {
       return { granted: false, reason: "ROLE_NOT_STUDENT" };
