@@ -29,7 +29,11 @@ Branch: `feature/f3-evaluations-assessments`
   - _Superficies_: `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
   - _Criterios_: DTO `DiscardAssessmentResponseDto`; validador puro `canDiscardAssessment` (`RF-EVAL-08`, `S3`); endpoint `DELETE /assessments/drafts/:id` con Anti-IDOR (`RNF-SEC-04`, `HU-EVAL-04`); soft-delete clínico con `status: DISCARDED` y timestamp `discardedAt`; rechazo estricto con 409 Conflict ante evaluaciones `PROCESSED`, `SUBMITTED`, `CRISIS_ROUTED` o ya descartadas (`S3`); bloqueo de futuras modificaciones (PATCH) sobre borradores descartados; inmutabilidad de versiones fijadas; evento de auditoría `ASSESSMENT_DRAFT_DISCARDED` (`RNF-AUD-01`); 11 pruebas nuevas (3 en contracts, 8 en API integración).
   - _Evidencia_: [`docs/evidencias/eva-003-discard-draft-lifecycle-control.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-003-discard-draft-lifecycle-control.md)
-- [ ] **CM-EVA-005**: Validar integridad y completitud en backend (linked `S4`, route `inline`, commit `pending`)
+- [x] **CM-EVA-005**: Validar integridad y completitud en backend (linked `S4`, route `inline`, commit `fbf611b`)
+  - _Dependencias_: CM-EVA-001, CM-EVA-002
+  - _Superficies_: `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
+  - _Criterios_: DTOs `InstrumentCompletenessStatusDto` y `AssessmentIntegrityValidationResultDto`; validador puro `validateAssessmentDraftIntegrity` (`RF-EVAL-06/CA-01..03`, `S4`); endpoint `GET /assessments/drafts/:id/validation` con Anti-IDOR (`RNF-SEC-04`); validación de obligatoriedad en instrumentos estándar (PHQ9 y GAD7); comprobación de rangos Likert continuos [0..3]; tratamiento del ítem complementario opcional y marca voluntaria "Prefiero no responder" sin bloquear la completitud del borrador (`HU-EVAL-02`); 10 pruebas nuevas (4 en contracts, 6 en API integración).
+  - _Evidencia_: [`docs/evidencias/eva-005-backend-integrity-completeness-validation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-005-backend-integrity-completeness-validation.md)
 - [ ] **CM-EVA-006**: Procesar envío completo con prioridad de crisis (linked `S5`, route `inline`, commit `pending`)
 - [ ] **CM-EVA-008**: Consultar historial de evaluaciones y detalle auditado (linked `S6`, route `inline`, commit `pending`)
 - [ ] **CM-EVA-009**: Probar flujo completo y auditoría final (linked `S7`, route `inline`, commit `pending`)
