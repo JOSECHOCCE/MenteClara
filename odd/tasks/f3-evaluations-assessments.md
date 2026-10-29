@@ -19,7 +19,11 @@ Branch: `feature/f3-evaluations-assessments`
   - _Superficies_: `prisma/schema.prisma`, `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
   - _Criterios_: Modelos Prisma `Assessment`, `AssessmentInstrument`, `AssessmentAnswer`, `AssessmentResult`; fijación inmutable de versiones de instrumentos y reglas al iniciar el borrador (`RF-RULE-07/CA-01..02`); descargo formal Ley N° 30947 (`RF-EVAL-01/CA-02`); validación de consentimiento previo `GENERAL_PRIVACY` (422 `CONSENT_REQUIRED` si falta, `HU-EVAL-01/CA-02`); endpoints `POST /assessments/drafts` y `GET /assessments/drafts/:id` con Anti-IDOR (403); 19 pruebas nuevas (11 en contracts, 8 en API integración).
   - _Evidencia_: [`docs/evidencias/eva-001-fixed-versions-assessment-contracts.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-001-fixed-versions-assessment-contracts.md)
-- [ ] **CM-EVA-002**: Guardar borrador progresivo y concurrencia optimista (linked `S2`, route `inline`, commit `pending`)
+- [x] **CM-EVA-002**: Guardar borrador progresivo y concurrencia optimista (linked `S2`, route `inline`, commit `205689d`)
+  - _Dependencias_: CM-EVA-001, CM-CRI-002
+  - _Superficies_: `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
+  - _Criterios_: DTOs `AssessmentAnswerInputDto` y `SaveAssessmentDraftDto`; validador puro `validateOptimisticRevision` (`RF-EVAL-05/CA-02`); endpoint `PATCH /assessments/drafts/:id` con Anti-IDOR (`RNF-SEC-04`); upsert progresivo de respuestas acumulativas (`HU-EVAL-03`); respuesta 409 Conflict ante revisión desactualizada (`S2`); detección temprana de señal crítica en borrador parcial (`phq9_9 > 0`) con registro inmutable en `AuditService` sin emitir puntuación diagnóstica prematura (`DEC-P02`, `RF-CRISIS-01/CA-01`); 11 pruebas nuevas (2 en contracts, 9 en API integración).
+  - _Evidencia_: [`docs/evidencias/eva-002-progressive-draft-optimistic-concurrency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-002-progressive-draft-optimistic-concurrency.md)
 - [ ] **CM-EVA-003**: Descartar borrador y control de ciclo de vida (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-EVA-005**: Validar integridad y completitud en backend (linked `S4`, route `inline`, commit `pending`)
 - [ ] **CM-EVA-006**: Procesar envío completo con prioridad de crisis (linked `S5`, route `inline`, commit `pending`)
