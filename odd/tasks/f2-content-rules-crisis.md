@@ -81,7 +81,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/`, `prisma/schema.prisma`, `apps/api/src/detection/`, `apps/api/test/`
   - _Criterios_: Validación matemática pura de rangos continuos sin solapamientos ni brechas (0..27 para PHQ-9, 0..21 para GAD-7, RF-RULE-06/CA-01, CA-02); modelo `RuleConfiguration` en Prisma; matriz de estados y roles (`PSYCHOLOGIST`, `CLINICAL_REVIEWER`, `ADMIN`, RF-RULE-06/CA-03); inmutabilidad y archivado atómico en publicación de nuevas reglas (RNF-MOD-03, RNF-MOD-05); 25 pruebas nuevas (11 en contracts, 5 en DMMF/DTOs, 9 en API integración).
   - _Evidencia_: [`docs/evidencias/rul-002-rule-configurations-management.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-002-rule-configurations-management.md)
-- [ ] **CM-RUL-003**: Calcular PHQ-9 localmente
+- [x] **CM-RUL-003**: Calcular PHQ-9 localmente
+  - _Dependencias_: CM-RUL-001, CM-RUL-002, CM-SEC-004
+  - _Superficies_: `packages/contracts/`, `apps/api/src/detection/`, `apps/api/test/`
+  - _Criterios_: Cómputo local determinista de los 9 ítems del PHQ-9 (suma directa 0..27, RF-RULE-01/CA-01); inclusión de respuestas complementarias asociadas sin alteración del puntaje psicométrico (RF-RULE-01/CA-02); detección incondicional de señal crítica en ítem 9 > 0 para protocolo de crisis (RF-RULE-01/CA-03, RF-EVAL-02/CA-03) con registro en `AuditService`; alto desempeño local < 50ms sin cajas negras (RNF-REL-01); descargo legal según Ley N° 30947; 18 pruebas nuevas (9 en contracts, 9 en API integración).
+  - _Evidencia_: [`docs/evidencias/rul-003-phq9-local-calculation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/rul-003-phq9-local-calculation.md)
 - [ ] **CM-RUL-004**: Calcular GAD-7 localmente
 - [ ] **CM-RUL-005**: Clasificar y explicar con plantillas versionadas
 - [ ] **CM-RUL-006**: Construir panel de instrumentos y reglas

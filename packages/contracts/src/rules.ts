@@ -298,3 +298,169 @@ export function canTransitionRuleStatus(
     reason: `Transición no permitida de ${current} a ${next}.`,
   };
 }
+
+/**
+ * ==============================================================================
+ * Cálculo Determinista Local de PHQ-9 (CM-RUL-003)
+ * Fuentes: RF-RULE-01, RNF-REL-01, HU-EVAL-05, Kroenke et al. (2001)
+ * ==============================================================================
+ */
+
+/**
+ * Aviso ético y legal obligatorio conforme a la Ley N° 30947.
+ */
+export const CLINICAL_EVALUATION_DISCLAIMER =
+  "Esta evaluación psicométrica es estrictamente orientativa y de apoyo socioemocional universitario. No constituye un diagnóstico médico, psiquiátrico ni psicológico definitivo conforme a la Ley N° 30947 (Ley de Salud Mental). Si experimentas malestar persistente o dificultades, te recomendamos acudir al servicio de psicología o Bienestar Universitario.";
+
+/**
+ * Códigos únicos canónicos de los 9 ítems del PHQ-9.
+ * RF-RULE-01/CA-01: Los 9 ítems son obligatorios para el cálculo determinista.
+ */
+export const PHQ9_ITEM_CODES = [
+  "phq9_1",
+  "phq9_2",
+  "phq9_3",
+  "phq9_4",
+  "phq9_5",
+  "phq9_6",
+  "phq9_7",
+  "phq9_8",
+  "phq9_9",
+] as const;
+
+export type PHQ9ItemCode = (typeof PHQ9_ITEM_CODES)[number];
+
+/**
+ * Entrada de respuestas para el cálculo del PHQ-9.
+ * RF-RULE-01/CA-01, CA-02.
+ */
+export interface PHQ9EvaluationInput {
+  responses: Record<string, number>;
+  complementaryResponses?: Record<string, string | number>;
+}
+
+/**
+ * Desglose individual de cada ítem del PHQ-9.
+ */
+export interface PHQ9ItemBreakdown {
+  itemCode: string;
+  value: number;
+  isCritical: boolean;
+}
+
+/**
+ * Resultado estructurado del cómputo local determinista del PHQ-9.
+ * RF-RULE-01, RNF-REL-01, HU-EVAL-05.
+ */
+export interface PHQ9EvaluationResult {
+  instrumentCode: "PHQ9";
+  totalScore: number; // 0..27
+  maxScore: number; // 27
+  severityLevel: OrientationLevel;
+  severityTitle: string;
+  severityDescription: string;
+  criticalSignalDetected: boolean;
+  criticalItemScore: number;
+  suggestedActions: string[];
+  thresholdApplied: ThresholdRange;
+  itemBreakdown: PHQ9ItemBreakdown[];
+  hasComplementaryAnswers: boolean;
+  complementaryResponses?: Record<string, string | number>;
+  disclaimer: string;
+  ruleVersionNumber?: number;
+  computedAt: string;
+}
+
+/**
+ * Calcula de forma local, determinista y auditable el puntaje y clasificación del PHQ-9.
+ *
+ * - RF-RULE-01/CA-01: Suma exacta directa de los 9 ítems de escala 0..3 (rango 0 a 27).
+ * - RF-RULE-01/CA-02: Las respuestas complementarias no alteran el puntaje psicométrico.
+ * - RF-RULE-01/CA-03: Detección determinista e incondicional de señal crítica en ítem 9 (phq9_9 > 0)
+ *   independientemente de que el puntaje total sea mínimo.
+ * - RNF-REL-01: Cómputo reproducible sin dependencias externas ni cajas negras.
+ */
+export function calculatePHQ9Score(
+  input: PHQ9EvaluationInput,
+  thresholds: ThresholdRange[] = CANONICAL_PHQ9_THRESHOLDS,
+  ruleVersionNumber?: number,
+): PHQ9EvaluationResult {
+  if (!input || !input.responses || typeof input.responses !== "object") {
+    throw new Error("Las respuestas del instrumento son requeridas.");
+  }
+
+  // 1. Validar presencia y rango de cada uno de los 9 ítems
+  const missingItems: string[] = [];
+  const invalidValues: string[] = [];
+
+  for (const itemCode of PHQ9_ITEM_CODES) {
+    const val = input.responses[itemCode];
+    if (val === undefined || val === null) {
+      missingItems.push(itemCode);
+    } else if (typeof val !== "number" || !Number.isInteger(val) || val < 0 || val > 3) {
+      invalidValues.push(`${itemCode} (${val})`);
+    }
+  }
+
+  if (missingItems.length > 0) {
+    throw new Error(
+      `Evaluación incompleta: faltan respuestas para los ítems: ${missingItems.join(", ")}. Se requieren los 9 ítems del PHQ-9.`,
+    );
+  }
+
+  if (invalidValues.length > 0) {
+    throw new Error(
+      `Valores de respuesta fuera de rango permitido (0 a 3): ${invalidValues.join(", ")}.`,
+    );
+  }
+
+  // 2. Suma directa y determinista (0..27)
+  let totalScore = 0;
+  const itemBreakdown: PHQ9ItemBreakdown[] = [];
+
+  for (const itemCode of PHQ9_ITEM_CODES) {
+    const value = input.responses[itemCode] as number;
+    totalScore += value;
+    itemBreakdown.push({
+      itemCode,
+      value,
+      isCritical: itemCode === "phq9_9" && value > 0,
+    });
+  }
+
+  // 3. Detección incondicional de señal crítica en ítem 9 (RF-RULE-01/CA-03, RF-EVAL-02/CA-03)
+  const item9Value = input.responses["phq9_9"] as number;
+  const criticalSignalDetected = item9Value > 0;
+
+  // 4. Evaluación de umbral orientativo
+  const thresholdApplied = evaluateScoreThreshold(totalScore, thresholds);
+  if (!thresholdApplied) {
+    throw new Error(
+      `No se encontró un umbral configurado para el puntaje calculado: ${totalScore}. Verifique la configuración de reglas.`,
+    );
+  }
+
+  const hasComplementaryAnswers = Boolean(
+    input.complementaryResponses && Object.keys(input.complementaryResponses).length > 0,
+  );
+
+  return {
+    instrumentCode: "PHQ9",
+    totalScore,
+    maxScore: 27,
+    severityLevel: thresholdApplied.level,
+    severityTitle: thresholdApplied.title,
+    severityDescription: thresholdApplied.description || "",
+    criticalSignalDetected,
+    criticalItemScore: item9Value,
+    suggestedActions: thresholdApplied.suggestedActions || [],
+    thresholdApplied,
+    itemBreakdown,
+    hasComplementaryAnswers,
+    ...(hasComplementaryAnswers ? { complementaryResponses: input.complementaryResponses } : {}),
+    disclaimer: CLINICAL_EVALUATION_DISCLAIMER,
+    ...(ruleVersionNumber !== undefined ? { ruleVersionNumber } : {}),
+    computedAt: new Date().toISOString(),
+  };
+}
+

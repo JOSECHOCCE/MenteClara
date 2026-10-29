@@ -8,7 +8,11 @@ import {
   validateThresholdRanges,
   evaluateScoreThreshold,
   canTransitionRuleStatus,
+  calculatePHQ9Score,
+  CLINICAL_EVALUATION_DISCLAIMER,
+  PHQ9_ITEM_CODES,
   type ThresholdRange,
+  type PHQ9EvaluationInput,
 } from "./rules";
 
 describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)", () => {
@@ -194,6 +198,186 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
         UserRole.CLINICAL_REVIEWER,
       );
       expect(approvedToPublish.allowed).toBe(true);
+    });
+  });
+
+  describe("Cálculo Determinista Local de PHQ-9 (CM-RUL-003 / RF-RULE-01, RNF-REL-01, HU-EVAL-05)", () => {
+    const validMinimalResponses = {
+      phq9_1: 0,
+      phq9_2: 0,
+      phq9_3: 0,
+      phq9_4: 0,
+      phq9_5: 0,
+      phq9_6: 0,
+      phq9_7: 0,
+      phq9_8: 0,
+      phq9_9: 0,
+    };
+
+    it("calcula puntaje mínimo 0 y clasifica como MINIMAL sin señal crítica (RF-RULE-01/CA-01)", () => {
+      const result = calculatePHQ9Score({ responses: validMinimalResponses });
+
+      expect(result.instrumentCode).toBe("PHQ9");
+      expect(result.totalScore).toBe(0);
+      expect(result.maxScore).toBe(27);
+      expect(result.severityLevel).toBe(OrientationLevel.MINIMAL);
+      expect(result.criticalSignalDetected).toBe(false);
+      expect(result.criticalItemScore).toBe(0);
+      expect(result.disclaimer).toBe(CLINICAL_EVALUATION_DISCLAIMER);
+      expect(result.itemBreakdown).toHaveLength(9);
+      expect(result.hasComplementaryAnswers).toBe(false);
+    });
+
+    it("calcula puntaje máximo 27 y clasifica como CRITICAL con señal crítica activa", () => {
+      const allThrees = {
+        phq9_1: 3,
+        phq9_2: 3,
+        phq9_3: 3,
+        phq9_4: 3,
+        phq9_5: 3,
+        phq9_6: 3,
+        phq9_7: 3,
+        phq9_8: 3,
+        phq9_9: 3,
+      };
+
+      const result = calculatePHQ9Score({ responses: allThrees });
+
+      expect(result.totalScore).toBe(27);
+      expect(result.severityLevel).toBe(OrientationLevel.CRITICAL);
+      expect(result.criticalSignalDetected).toBe(true);
+      expect(result.criticalItemScore).toBe(3);
+    });
+
+    it("activa incondicionalmente la señal crítica si el ítem 9 > 0 aunque el puntaje total sea mínimo (RF-RULE-01/CA-03, RF-EVAL-02/CA-03)", () => {
+      const lowWithSuicidalIdeation = {
+        phq9_1: 0,
+        phq9_2: 0,
+        phq9_3: 0,
+        phq9_4: 0,
+        phq9_5: 0,
+        phq9_6: 0,
+        phq9_7: 0,
+        phq9_8: 0,
+        phq9_9: 1, // Varios días pensando en autolesión o muerte
+      };
+
+      const result = calculatePHQ9Score({ responses: lowWithSuicidalIdeation });
+
+      expect(result.totalScore).toBe(1);
+      // Por rango numérico cae en MINIMAL (0..4)
+      expect(result.severityLevel).toBe(OrientationLevel.MINIMAL);
+      // Pero la señal crítica se enciende incondicionalmente para el protocolo ético
+      expect(result.criticalSignalDetected).toBe(true);
+      expect(result.criticalItemScore).toBe(1);
+
+      const item9 = result.itemBreakdown.find((i) => i.itemCode === "phq9_9");
+      expect(item9?.isCritical).toBe(true);
+      expect(item9?.value).toBe(1);
+    });
+
+    it("clasifica correctamente niveles intermedios (MILD, MODERATE, HIGH)", () => {
+      // Puntaje 7 -> MILD (5..9)
+      const mildResponses = { ...validMinimalResponses, phq9_1: 2, phq9_2: 2, phq9_3: 3 };
+      const mildRes = calculatePHQ9Score({ responses: mildResponses });
+      expect(mildRes.totalScore).toBe(7);
+      expect(mildRes.severityLevel).toBe(OrientationLevel.MILD);
+      expect(mildRes.criticalSignalDetected).toBe(false);
+
+      // Puntaje 12 -> MODERATE (10..14)
+      const modResponses = { ...validMinimalResponses, phq9_1: 3, phq9_2: 3, phq9_3: 3, phq9_4: 3 };
+      const modRes = calculatePHQ9Score({ responses: modResponses });
+      expect(modRes.totalScore).toBe(12);
+      expect(modRes.severityLevel).toBe(OrientationLevel.MODERATE);
+
+      // Puntaje 17 -> HIGH (15..19)
+      const highResponses = {
+        phq9_1: 2,
+        phq9_2: 2,
+        phq9_3: 2,
+        phq9_4: 2,
+        phq9_5: 2,
+        phq9_6: 2,
+        phq9_7: 2,
+        phq9_8: 3,
+        phq9_9: 0,
+      };
+      const highRes = calculatePHQ9Score({ responses: highResponses });
+      expect(highRes.totalScore).toBe(17);
+      expect(highRes.severityLevel).toBe(OrientationLevel.HIGH);
+      expect(highRes.criticalSignalDetected).toBe(false);
+    });
+
+    it("las respuestas complementarias no alteran el puntaje psicométrico ni el umbral (RF-RULE-01/CA-02)", () => {
+      const withComplementary: PHQ9EvaluationInput = {
+        responses: { ...validMinimalResponses, phq9_1: 2, phq9_2: 3 }, // 5 puntos -> MILD
+        complementaryResponses: {
+          difficulty_academic: "MUY_DIFICIL",
+          support_system: "AMIGOS",
+          prefer_not_to_answer: "PREFER_NOT_TO_ANSWER",
+        },
+      };
+
+      const result = calculatePHQ9Score(withComplementary);
+
+      expect(result.totalScore).toBe(5);
+      expect(result.severityLevel).toBe(OrientationLevel.MILD);
+      expect(result.hasComplementaryAnswers).toBe(true);
+      expect(result.complementaryResponses).toBeDefined();
+      expect(result.complementaryResponses?.["difficulty_academic"]).toBe("MUY_DIFICIL");
+    });
+
+    it("rechaza si falta algún ítem de los 9 obligatorios (RF-RULE-01/CA-01)", () => {
+      const incomplete = { ...validMinimalResponses };
+      delete (incomplete as any).phq9_5;
+
+      expect(() => calculatePHQ9Score({ responses: incomplete })).toThrowError(
+        /faltan respuestas para los ítems: phq9_5/,
+      );
+    });
+
+    it("rechaza si algún valor está fuera de rango (menor a 0 o mayor a 3)", () => {
+      const outOfRangeNegative = { ...validMinimalResponses, phq9_2: -1 };
+      expect(() => calculatePHQ9Score({ responses: outOfRangeNegative })).toThrowError(
+        /Valores de respuesta fuera de rango permitido/,
+      );
+
+      const outOfRangeHigh = { ...validMinimalResponses, phq9_3: 4 };
+      expect(() => calculatePHQ9Score({ responses: outOfRangeHigh })).toThrowError(
+        /Valores de respuesta fuera de rango permitido/,
+      );
+
+      const nonInteger = { ...validMinimalResponses, phq9_1: 1.5 };
+      expect(() => calculatePHQ9Score({ responses: nonInteger })).toThrowError(
+        /Valores de respuesta fuera de rango permitido/,
+      );
+    });
+
+    it("aplica umbrales personalizados y número de versión de regla cuando se proporcionan", () => {
+      const customThresholds: ThresholdRange[] = [
+        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 10, title: "Custom Min" },
+        { level: OrientationLevel.HIGH, minScore: 11, maxScore: 27, title: "Custom High" },
+      ];
+
+      const result = calculatePHQ9Score(
+        { responses: { ...validMinimalResponses, phq9_1: 3, phq9_2: 3, phq9_3: 3 } }, // 9 puntos
+        customThresholds,
+        2,
+      );
+
+      expect(result.totalScore).toBe(9);
+      expect(result.severityLevel).toBe(OrientationLevel.MINIMAL);
+      expect(result.severityTitle).toBe("Custom Min");
+      expect(result.ruleVersionNumber).toBe(2);
+    });
+
+    it("cumple RNF-REL-01: cálculo local determinista de alto desempeño (menos de 50ms para 100 evaluaciones)", () => {
+      const start = performance.now();
+      for (let i = 0; i < 100; i++) {
+        calculatePHQ9Score({ responses: validMinimalResponses });
+      }
+      const durationMs = performance.now() - start;
+      expect(durationMs).toBeLessThan(50);
     });
   });
 });

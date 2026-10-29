@@ -1,0 +1,82 @@
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import {
+  InstrumentCode,
+  CANONICAL_PHQ9_THRESHOLDS,
+  calculatePHQ9Score,
+  type PHQ9EvaluationResult,
+  type ThresholdRange,
+} from "@campusmente/contracts";
+import { RuleConfigurationService } from "./rule-configuration.service.js";
+import { AuditService } from "../common/audit/audit.service.js";
+import { PHQ9EvaluationDto } from "./dto/evaluation.dto.js";
+
+/**
+ * Servicio de evaluación clínica local y determinista.
+ * Implementa RF-RULE-01, RNF-REL-01 y HU-EVAL-05.
+ */
+@Injectable()
+export class ClinicalEvaluationService {
+  private readonly logger = new Logger(ClinicalEvaluationService.name);
+
+  constructor(
+    @Inject(RuleConfigurationService)
+    private readonly ruleConfigService: RuleConfigurationService,
+    @Inject(AuditService)
+    private readonly auditService: AuditService,
+  ) {}
+
+  /**
+   * Ejecuta el cálculo local, determinista y auditable del PHQ-9.
+   * RF-RULE-01, RNF-REL-01, HU-EVAL-05.
+   */
+  async evaluatePHQ9(
+    userId: string,
+    dto: PHQ9EvaluationDto,
+    requestId?: string,
+  ): Promise<PHQ9EvaluationResult> {
+    // 1. Obtener la configuración de reglas vigente si existe
+    let thresholds: ThresholdRange[] = CANONICAL_PHQ9_THRESHOLDS;
+    let ruleVersionNumber: number | undefined;
+
+    try {
+      const activeConfig = await this.ruleConfigService.getActiveByInstrument(
+        InstrumentCode.PHQ9,
+      );
+      if (activeConfig && activeConfig.thresholds && Array.isArray(activeConfig.thresholds)) {
+        thresholds = activeConfig.thresholds as unknown as ThresholdRange[];
+        ruleVersionNumber = activeConfig.versionNumber;
+      }
+    } catch {
+      // Fallback seguro de alta disponibilidad a los umbrales canónicos estandarizados
+      thresholds = CANONICAL_PHQ9_THRESHOLDS;
+    }
+
+    // 2. Cómputo local determinista puro
+    const result = calculatePHQ9Score(dto, thresholds, ruleVersionNumber);
+
+    // 3. Auditoría ética en caso de señal crítica en ítem 9 (RF-RULE-01/CA-03, RNF-AUD-01)
+    if (result.criticalSignalDetected) {
+      this.logger.warn(
+        `[CRITICAL_SIGNAL] Señal crítica detectada en evaluación PHQ-9 (ítem 9: ${result.criticalItemScore}, puntaje total: ${result.totalScore}) para usuario ${userId}`,
+      );
+
+      await this.auditService.record({
+        action: "CRITICAL_SIGNAL_DETECTED",
+        entityType: "CLINICAL_EVALUATION",
+        actorId: userId,
+        outcome: "SUCCESS",
+        requestId,
+        metadata: {
+          instrumentCode: "PHQ9",
+          criticalItem: "phq9_9",
+          criticalItemScore: result.criticalItemScore,
+          totalScore: result.totalScore,
+          severityLevel: result.severityLevel,
+          hasComplementaryAnswers: result.hasComplementaryAnswers,
+        },
+      });
+    }
+
+    return result;
+  }
+}
