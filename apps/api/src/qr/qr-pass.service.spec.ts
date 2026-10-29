@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from "@nestjs/common";
 import { QrPassService } from "./qr-pass.service";
 import {
@@ -46,6 +47,12 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         create: vi.fn(),
         findUnique: vi.fn(),
         update: vi.fn(),
+      },
+      preparationSheet: {
+        findUnique: vi.fn(),
+      },
+      assessment: {
+        findUnique: vi.fn(),
       },
       $transaction: vi.fn(async (callback) => {
         return await callback(mockPrisma);
@@ -413,4 +420,123 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       expect(pass.status).toBe(QrPassStatus.EXPIRED);
     });
   });
+
+  describe("Generación de previsualización desde fuentes con proyección exacta (CM-QRP-002 / S3)", () => {
+    const sheetId = "55555555-5555-5555-5555-555555555555";
+    const assessmentId = "66666666-6666-6666-6666-666666666666";
+
+    const mockSheetRecord = {
+      id: sheetId,
+      userId: studentA,
+      concerns: "Ansiedad ante exámenes",
+      questions: "¿Cómo es el protocolo de atención?",
+      goals: "Aprender a organizar mi tiempo",
+      selectedTopicIds: ["estres-academico"],
+      revision: 3,
+    };
+
+    const mockAssessmentRecord = {
+      id: assessmentId,
+      userId: studentA,
+      status: "PROCESSED",
+      processedAt: new Date("2026-10-29T16:00:00Z"),
+      results: [
+        {
+          orientationLevel: "Acompañamiento Orientativo Sugerido",
+        },
+      ],
+    };
+
+    it("niega ORIENTATION_LEVEL si no se especifica assessmentId en la petición (S3 / DOC-22 §121)", async () => {
+      await expect(
+        service.generatePreviewFromSources(studentA, {
+          selectedFields: [QrShareableField.ORIENTATION_LEVEL],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("niega ORIENTATION_LEVEL si la evaluación no tiene resultado disponible", async () => {
+      mockPrisma.assessment.findUnique.mockResolvedValue({
+        id: assessmentId,
+        userId: studentA,
+        results: [],
+      });
+
+      await expect(
+        service.generatePreviewFromSources(studentA, {
+          selectedFields: [QrShareableField.ORIENTATION_LEVEL],
+          assessmentId,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("deniega con 403 Forbidden a StudentB que intenta usar la ficha de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.preparationSheet.findUnique.mockResolvedValue(mockSheetRecord);
+
+      await expect(
+        service.generatePreviewFromSources(studentB, {
+          selectedFields: [QrShareableField.GOALS],
+          preparationSheetId: sheetId,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("deniega con 403 Forbidden a StudentB que intenta usar la evaluación de StudentA (Anti-IDOR)", async () => {
+      mockPrisma.assessment.findUnique.mockResolvedValue(mockAssessmentRecord);
+
+      await expect(
+        service.generatePreviewFromSources(studentB, {
+          selectedFields: [QrShareableField.ORIENTATION_LEVEL],
+          assessmentId,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("arroja 404 si la ficha de preparación solicitada no existe", async () => {
+      mockPrisma.preparationSheet.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.generatePreviewFromSources(studentA, {
+          selectedFields: [QrShareableField.GOALS],
+          preparationSheetId: "99999999-9999-9999-9999-999999999999",
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("proyecta EXACTAMENTE los campos seleccionados y fija la revisión de la ficha (S3)", async () => {
+      mockPrisma.preparationSheet.findUnique.mockResolvedValue(mockSheetRecord);
+      mockPrisma.assessment.findUnique.mockResolvedValue(mockAssessmentRecord);
+
+      // Simulamos la creación en BD devolviendo la entidad con la proyección
+      mockPrisma.qrPassPreview.create.mockImplementation(async ({ data }: any) => ({
+        id: previewId,
+        ...data,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }));
+
+      // Estudiante sólo selecciona GOALS
+      const result = await service.generatePreviewFromSources(studentA, {
+        selectedFields: [QrShareableField.GOALS],
+        preparationSheetId: sheetId,
+      });
+
+      expect(result.projection.goals).toBe("Aprender a organizar mi tiempo");
+      expect(result.projection.concerns).toBeUndefined();
+      expect(result.projection.questions).toBeUndefined();
+      expect(result.projection.orientationLevel).toBeUndefined();
+      expect(result.projection.selectedTopics).toBeUndefined();
+
+      // Verifica que capturó la revisión de la ficha
+      expect(result.sourceRevisions.preparationSheetRevision).toBe(3);
+
+      // Incluye aviso de política con 10 min y 7 días
+      expect(result.policyNotice.expiryMinutes).toBe(10);
+      expect(result.policyNotice.validityDays).toBe(7);
+      expect(result.policyNotice.canRevoke).toBe(true);
+      expect(result.policyNotice.noLlmHistoryShared).toBe(true);
+      expect(result.policyNotice.rawClinicalScoresExcluded).toBe(true);
+    });
+  });
 });
+

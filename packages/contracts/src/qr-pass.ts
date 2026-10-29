@@ -123,6 +123,28 @@ export interface QrPassDto {
   createdAt: Date | string;
 }
 
+export interface BuildProjectionInput {
+  selectedFields: QrShareableField[];
+  preparationSheet?: {
+    concerns?: string | null;
+    questions?: string | null;
+    goals?: string | null;
+    selectedTopicIds?: string[] | null;
+  } | null;
+  assessmentResult?: {
+    orientationLevel?: string | null;
+  } | null;
+}
+
+export interface QrPreviewPolicyNotice {
+  expiryMinutes: number;
+  validityDays: number;
+  canRevoke: boolean;
+  noLlmHistoryShared: boolean;
+  rawClinicalScoresExcluded: boolean;
+  termsOfUse: string;
+}
+
 // ------------------------------------------------------------------------------
 // Validadores Puros
 // ------------------------------------------------------------------------------
@@ -275,4 +297,97 @@ export function isQrPassExpired(
   now: Date | string = new Date(),
 ): boolean {
   return new Date(now).getTime() >= new Date(expiresAt).getTime();
+}
+
+/**
+ * Resuelve y proyecta exactamente los campos seleccionados a partir de las fuentes legítimas (CM-QRP-002 / S3).
+ * RF-QR-02, RF-QR-03, HU-QR-03, DOC-22 §121.
+ */
+export function buildProjectionFromSources(
+  input: BuildProjectionInput,
+): QrPassProjection {
+  const fields = assertShareableFieldsSelection(input.selectedFields);
+  const projection: QrPassProjection = {};
+  let contentCount = 0;
+
+  for (const field of fields) {
+    switch (field) {
+      case QrShareableField.ORIENTATION_LEVEL:
+        if (!input.assessmentResult || !input.assessmentResult.orientationLevel) {
+          throw new Error(
+            "ASSESSMENT_RESULT_UNAVAILABLE: Cannot include ORIENTATION_LEVEL without an approved assessment result (DOC-22 §121)",
+          );
+        }
+        projection.orientationLevel = input.assessmentResult.orientationLevel;
+        contentCount++;
+        break;
+
+      case QrShareableField.SELECTED_TOPICS:
+        if (
+          input.preparationSheet?.selectedTopicIds &&
+          input.preparationSheet.selectedTopicIds.length > 0
+        ) {
+          projection.selectedTopics = [...input.preparationSheet.selectedTopicIds];
+          contentCount++;
+        }
+        break;
+
+      case QrShareableField.CONCERNS:
+        if (
+          input.preparationSheet?.concerns &&
+          input.preparationSheet.concerns.trim().length > 0
+        ) {
+          projection.concerns = input.preparationSheet.concerns;
+          contentCount++;
+        }
+        break;
+
+      case QrShareableField.QUESTIONS:
+        if (
+          input.preparationSheet?.questions &&
+          input.preparationSheet.questions.trim().length > 0
+        ) {
+          projection.questions = input.preparationSheet.questions;
+          contentCount++;
+        }
+        break;
+
+      case QrShareableField.GOALS:
+        if (
+          input.preparationSheet?.goals &&
+          input.preparationSheet.goals.trim().length > 0
+        ) {
+          projection.goals = input.preparationSheet.goals;
+          contentCount++;
+        }
+        break;
+    }
+  }
+
+  if (contentCount === 0) {
+    throw new Error(
+      "NO_SHAREABLE_CONTENT_AVAILABLE: At least one selected field must have available content in the provided sources (DOC-22 §121)",
+    );
+  }
+
+  assertProjectionDoesNotContainRawScoresOrAnswers(
+    projection as unknown as Record<string, unknown>,
+  );
+
+  return projection;
+}
+
+/**
+ * Retorna las condiciones de uso, vigencia y política de revocabilidad para previsualización (RNF-EXP-05/CA-01, RF-QR-03/CA-02).
+ */
+export function getQrPreviewPolicyNotice(): QrPreviewPolicyNotice {
+  return {
+    expiryMinutes: QR_PREVIEW_EXPIRY_MINUTES,
+    validityDays: QR_PASS_DEFAULT_VALIDITY_DAYS,
+    canRevoke: true,
+    noLlmHistoryShared: true,
+    rawClinicalScoresExcluded: true,
+    termsOfUse:
+      "El código QR contiene únicamente un token opaco aleatorio de un solo uso presencial. Al presentarlo en el servicio de psicología, el profesional autorizado podrá visualizar exclusivamente los campos que has seleccionado en esta vista previa durante el período de vigencia de 7 días. Puedes revocar este pase en cualquier momento desde tu historial.",
+  };
 }

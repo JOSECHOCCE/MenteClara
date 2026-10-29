@@ -12,6 +12,8 @@ import {
   assertValidQrPassTransition,
   isQrPreviewExpired,
   isQrPassExpired,
+  buildProjectionFromSources,
+  getQrPreviewPolicyNotice,
   QrPassProjection,
   QrPassPreviewDto,
 } from "./qr-pass";
@@ -260,4 +262,84 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
       expect(isQrPassExpired(past, now)).toBe(true);
     });
   });
+
+  describe("Construcción y minimización exacta de Proyección (CM-QRP-002 / S3)", () => {
+    const mockSheet = {
+      concerns: "Preocupaciones sobre rendimiento",
+      questions: "¿Cómo solicito una sesión de seguimiento?",
+      goals: "Aprender a organizar mi horario",
+      selectedTopicIds: ["estres-academico", "organizacion"],
+    };
+
+    const mockAssessmentResult = {
+      orientationLevel: "Acompañamiento Orientativo Sugerido",
+    };
+
+    it("niega ORIENTATION_LEVEL si no se proporciona resultado de evaluación (S3 / DOC-22 §121)", () => {
+      expect(() =>
+        buildProjectionFromSources({
+          selectedFields: [QrShareableField.ORIENTATION_LEVEL],
+          preparationSheet: mockSheet,
+          assessmentResult: null, // Sin assessment
+        }),
+      ).toThrow(/ASSESSMENT_RESULT_UNAVAILABLE/);
+    });
+
+    it("proyecta EXACTAMENTE los campos seleccionados y omite los no autorizados (S3 / RNF-PRI-04)", () => {
+      // Estudiante sólo selecciona GOALS
+      const projection = buildProjectionFromSources({
+        selectedFields: [QrShareableField.GOALS],
+        preparationSheet: mockSheet,
+        assessmentResult: mockAssessmentResult,
+      });
+
+      expect(projection.goals).toBe("Aprender a organizar mi horario");
+      // Los campos no seleccionados DEBEN ser estrictamente undefined
+      expect(projection.concerns).toBeUndefined();
+      expect(projection.questions).toBeUndefined();
+      expect(projection.selectedTopics).toBeUndefined();
+      expect(projection.orientationLevel).toBeUndefined();
+    });
+
+    it("proyecta exactamente ORIENTATION_LEVEL y CONCERNS cuando ambos son solicitados", () => {
+      const projection = buildProjectionFromSources({
+        selectedFields: [
+          QrShareableField.ORIENTATION_LEVEL,
+          QrShareableField.CONCERNS,
+        ],
+        preparationSheet: mockSheet,
+        assessmentResult: mockAssessmentResult,
+      });
+
+      expect(projection.orientationLevel).toBe(
+        "Acompañamiento Orientativo Sugerido",
+      );
+      expect(projection.concerns).toBe("Preocupaciones sobre rendimiento");
+      expect(projection.goals).toBeUndefined();
+      expect(projection.questions).toBeUndefined();
+      expect(projection.selectedTopics).toBeUndefined();
+    });
+
+    it("falla si los campos seleccionados no tienen contenido disponible en las fuentes (al menos un campo con datos)", () => {
+      expect(() =>
+        buildProjectionFromSources({
+          selectedFields: [QrShareableField.GOALS],
+          preparationSheet: { ...mockSheet, goals: null }, // Sin contenido
+          assessmentResult: null,
+        }),
+      ).toThrow(/NO_SHAREABLE_CONTENT_AVAILABLE/);
+    });
+
+    it("retorna aviso y condiciones de uso del QR conforme a la política (RNF-EXP-05/CA-01, RF-QR-03/CA-02)", () => {
+      const notice = getQrPreviewPolicyNotice();
+
+      expect(notice.expiryMinutes).toBe(10);
+      expect(notice.validityDays).toBe(7);
+      expect(notice.canRevoke).toBe(true);
+      expect(notice.noLlmHistoryShared).toBe(true);
+      expect(notice.rawClinicalScoresExcluded).toBe(true);
+      expect(notice.termsOfUse).toBeDefined();
+    });
+  });
 });
+

@@ -1,0 +1,83 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { QrPassController } from "./qr-pass.controller";
+import {
+  QrShareableField,
+  QrPassStatus,
+  AuthenticatedUser,
+} from "@campusmente/contracts";
+
+describe("QrPassController (CM-QRP-002 / S3)", () => {
+  let controller: QrPassController;
+  let mockService: any;
+
+  const mockUser: AuthenticatedUser = {
+    id: "11111111-1111-1111-1111-111111111111",
+    email: "estudiante@unsch.edu.pe",
+    role: "STUDENT" as any,
+    status: "ACTIVE" as any,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mockService = {
+      generatePreviewFromSources: vi.fn(),
+      getPreview: vi.fn(),
+      getPass: vi.fn(),
+    };
+
+    controller = new QrPassController(mockService);
+  });
+
+  it("POST /qr-passes/previews delega en generatePreviewFromSources con el usuario autenticado", async () => {
+    const input = {
+      selectedFields: [QrShareableField.GOALS],
+      preparationSheetId: "22222222-2222-2222-2222-222222222222",
+      consentVersion: "1.0",
+    };
+
+    const mockResponse = {
+      id: "preview-123",
+      userId: mockUser.id,
+      selectedFields: [QrShareableField.GOALS],
+      projection: { goals: "Mi objetivo" },
+      policyNotice: { expiryMinutes: 10, validityDays: 7 },
+    };
+
+    mockService.generatePreviewFromSources.mockResolvedValue(mockResponse);
+
+    const result = await controller.createPreview(mockUser, input as any);
+
+    expect(mockService.generatePreviewFromSources).toHaveBeenCalledWith(
+      mockUser.id,
+      input,
+    );
+    expect(result).toEqual(mockResponse);
+  });
+
+  it("GET /qr-passes/previews/:id delega en getPreview con id y usuario autenticado", async () => {
+    const previewId = "preview-123";
+    const mockPreview = { id: previewId, userId: mockUser.id };
+    mockService.getPreview.mockResolvedValue(mockPreview);
+
+    const result = await controller.getPreview(mockUser, previewId);
+
+    expect(mockService.getPreview).toHaveBeenCalledWith(mockUser.id, previewId);
+    expect(result).toEqual(mockPreview);
+  });
+
+  it("GET /qr-passes/:id delega en getPass con id y usuario autenticado", async () => {
+    const passId = "pass-456";
+    const mockPass = {
+      id: passId,
+      userId: mockUser.id,
+      status: QrPassStatus.ACTIVE,
+    };
+    mockService.getPass.mockResolvedValue(mockPass);
+
+    const result = await controller.getPass(mockUser, passId);
+
+    expect(mockService.getPass).toHaveBeenCalledWith(mockUser.id, passId);
+    expect(result).toEqual(mockPass);
+  });
+});

@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
@@ -14,11 +15,14 @@ import {
   QrPassProjection,
   QrPassPreviewDto,
   QrPassDto,
+  QrPreviewPolicyNotice,
   assertPreviewHasNoToken,
   assertProjectionDoesNotContainRawScoresOrAnswers,
   assertShareableFieldsSelection,
   computeProjectionHash,
   assertProjectionIntegrity,
+  buildProjectionFromSources,
+  getQrPreviewPolicyNotice,
   isQrPreviewExpired,
   isQrPassExpired,
 } from "@campusmente/contracts";
@@ -44,6 +48,133 @@ export class QrPassService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * Genera una previsualización voluntaria resolviendo los campos autorizados desde sus fuentes legítimas (CM-QRP-002 / S3).
+   * RF-QR-02, RF-QR-03, HU-QR-03, DOC-22 §121.
+   */
+  async generatePreviewFromSources(
+    userId: string,
+    input: CreateQrPassPreviewDto,
+  ): Promise<QrPassPreviewDto & { policyNotice: QrPreviewPolicyNotice }> {
+    const validatedInput = createQrPassPreviewDtoSchema.parse(input);
+    const validatedFields = assertShareableFieldsSelection(
+      validatedInput.selectedFields,
+    );
+
+    let preparationSheetRecord: any = null;
+    let assessmentRecord: any = null;
+
+    // 1. Resolver ficha si se especifica
+    if (validatedInput.preparationSheetId) {
+      preparationSheetRecord = await this.prisma.preparationSheet.findUnique({
+        where: { id: validatedInput.preparationSheetId },
+      });
+
+      if (!preparationSheetRecord) {
+        throw new NotFoundException({
+          code: "PREPARATION_SHEET_NOT_FOUND",
+          message: `La ficha de preparación con ID ${validatedInput.preparationSheetId} no existe.`,
+        });
+      }
+
+      if (preparationSheetRecord.userId !== userId) {
+        throw new ForbiddenException({
+          code: "OWNERSHIP_VIOLATION_IDOR",
+          message: "No tiene autorización para utilizar una ficha de preparación ajena.",
+        });
+      }
+    }
+
+    // 2. Resolver evaluación si se especifica
+    if (validatedInput.assessmentId) {
+      assessmentRecord = await this.prisma.assessment.findUnique({
+        where: { id: validatedInput.assessmentId },
+        include: { results: true },
+      });
+
+      if (!assessmentRecord) {
+        throw new NotFoundException({
+          code: "ASSESSMENT_NOT_FOUND",
+          message: `La evaluación con ID ${validatedInput.assessmentId} no existe.`,
+        });
+      }
+
+      if (assessmentRecord.userId !== userId) {
+        throw new ForbiddenException({
+          code: "OWNERSHIP_VIOLATION_IDOR",
+          message: "No tiene autorización para utilizar una evaluación ajena.",
+        });
+      }
+    }
+
+    // 3. Negar ORIENTATION_LEVEL si no hay evaluación o resultado disponible (DOC-22 §121, S3)
+    if (validatedFields.includes(QrShareableField.ORIENTATION_LEVEL)) {
+      if (!assessmentRecord) {
+        throw new BadRequestException({
+          code: "ASSESSMENT_REQUIRED_FOR_ORIENTATION_LEVEL",
+          message:
+            "Debe proporcionar una evaluación válida para compartir el nivel orientativo (DOC-22 §121).",
+        });
+      }
+
+      const primaryResult = assessmentRecord.results?.[0];
+      if (!primaryResult || !primaryResult.orientationLevel) {
+        throw new BadRequestException({
+          code: "ASSESSMENT_RESULT_UNAVAILABLE",
+          message:
+            "La evaluación indicada no cuenta con un resultado u orientación aprobada disponible.",
+        });
+      }
+    }
+
+    // 4. Construir proyección exacta y minimizada desde las fuentes
+    let projection: QrPassProjection;
+    try {
+      projection = buildProjectionFromSources({
+        selectedFields: validatedFields,
+        preparationSheet: preparationSheetRecord
+          ? {
+              concerns: preparationSheetRecord.concerns,
+              questions: preparationSheetRecord.questions,
+              goals: preparationSheetRecord.goals,
+              selectedTopicIds: preparationSheetRecord.selectedTopicIds,
+            }
+          : null,
+        assessmentResult: assessmentRecord?.results?.[0]
+          ? {
+              orientationLevel: assessmentRecord.results[0].orientationLevel,
+            }
+          : null,
+      });
+    } catch (err: any) {
+      throw new BadRequestException({
+        code: "INVALID_PROJECTION_BUILD",
+        message:
+          err?.message ||
+          "No se pudo construir la proyección a partir de las fuentes.",
+      });
+    }
+
+    // 5. Persistir preview congelado inmutable
+    const previewDto = await this.createPreview(
+      userId,
+      validatedInput,
+      projection,
+      {
+        preparationSheetRevision: preparationSheetRecord?.revision ?? undefined,
+        assessmentCompletedAt:
+          assessmentRecord?.processedAt?.toISOString?.() ?? undefined,
+      },
+    );
+
+    const policyNotice = getQrPreviewPolicyNotice();
+
+    return {
+      ...previewDto,
+      policyNotice,
+    };
+  }
 
   /**
    * Crea una previsualización voluntaria con proyección congelada e inmutable (DOC-22 §110, S2).
