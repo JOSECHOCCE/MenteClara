@@ -68,6 +68,26 @@ export interface AssessmentDraftDto {
   fixedInstruments: FixedInstrumentBinding[];
   answers: Record<string, AssessmentAnswerItem>;
   disclaimer: string;
+  criticalSignalDetected?: boolean;
+}
+
+/**
+ * Entrada individual para guardar o actualizar una respuesta en un borrador (CM-EVA-002)
+ */
+export interface AssessmentAnswerInputDto {
+  instrumentCode: string;
+  itemCode: string;
+  numericValue?: number;
+  textValue?: string;
+  isPreferNotToAnswer?: boolean;
+}
+
+/**
+ * DTO para la actualización progresiva de un borrador con concurrencia optimista (CM-EVA-002 / RF-EVAL-05, HU-EVAL-03)
+ */
+export interface SaveAssessmentDraftDto {
+  expectedRevision: number;
+  answers: AssessmentAnswerInputDto[];
 }
 
 /**
@@ -163,3 +183,23 @@ export function validateAssessmentCompleteness(
     errors,
   };
 }
+
+/**
+ * Validador puro de concurrencia optimista para actualización de borradores (RF-EVAL-05/CA-02, S2)
+ */
+export function validateOptimisticRevision(
+  currentRevision: number,
+  expectedRevision: number,
+): { match: boolean; error?: string } {
+  if (currentRevision !== expectedRevision) {
+    return {
+      match: false,
+      error: `Conflicto de concurrencia optimista: la revisión enviada (${expectedRevision}) no coincide con la versión actual en servidor (${currentRevision}) (RF-EVAL-05/CA-02).`,
+    };
+  }
+
+  return {
+    match: true,
+  };
+}
+

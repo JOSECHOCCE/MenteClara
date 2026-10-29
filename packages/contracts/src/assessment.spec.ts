@@ -6,6 +6,7 @@ import {
   FixedInstrumentBinding,
   validateAssessmentAnswerValue,
   validateAssessmentCompleteness,
+  validateOptimisticRevision,
 } from "./assessment.js";
 
 describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVAL-01, RF-EVAL-06, RF-RULE-07, HU-EVAL-01)", () => {
@@ -134,6 +135,26 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
       const result = validateAssessmentCompleteness(phq9Items, answersWithOptOut);
       expect(result.complete).toBe(true);
       expect(result.missingItems).toHaveLength(0);
+    });
+  });
+
+  describe("Concurrencia Optimista de Borrador (validateOptimisticRevision / RF-EVAL-05/CA-02, S2)", () => {
+    it("acepta cuando la revisión esperada coincide con la revisión actual", () => {
+      const result = validateOptimisticRevision(1, 1);
+      expect(result.match).toBe(true);
+      expect(result.error).toBeUndefined();
+
+      const resultHigh = validateOptimisticRevision(5, 5);
+      expect(resultHigh.match).toBe(true);
+      expect(resultHigh.error).toBeUndefined();
+    });
+
+    it("rechaza y genera mensaje formal cuando la revisión esperada difiere de la actual (409 Conflict)", () => {
+      const resultMismatch = validateOptimisticRevision(2, 1);
+      expect(resultMismatch.match).toBe(false);
+      expect(resultMismatch.error).toContain("Conflicto de concurrencia optimista");
+      expect(resultMismatch.error).toContain("la revisión enviada (1) no coincide con la versión actual en servidor (2)");
+      expect(resultMismatch.error).toContain("RF-EVAL-05/CA-02");
     });
   });
 });

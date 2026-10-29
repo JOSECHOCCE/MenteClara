@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   UnprocessableEntityException,
+  ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
@@ -13,7 +14,10 @@ import {
   CANONICAL_ASSESSMENT_DISCLAIMER,
   FixedInstrumentBinding,
   ApiErrorCode,
+  validateOptimisticRevision,
+  detectStructuredCriticalSignal,
 } from "@campusmente/contracts";
+import { SaveAssessmentDraftDto } from "./dto/assessment.dto.js";
 
 /**
  * Servicio para la gestión de evaluaciones psicométricas estructuradas y versiones fijadas (CM-EVA-001)
@@ -83,10 +87,10 @@ export class AssessmentService {
         },
       });
 
-      if (instrument && instrument.versions.length > 0) {
-        const version = instrument.versions[0];
-        const ruleConfig = instrument.ruleConfigurations[0];
+      const version = instrument?.versions[0];
+      const ruleConfig = instrument?.ruleConfigurations[0];
 
+      if (instrument && version) {
         fixedBindings.push({
           instrumentId: instrument.id,
           instrumentCode: instrument.code,
@@ -212,6 +216,170 @@ export class AssessmentService {
       fixedInstruments: fixedBindings,
       answers: answersRecord,
       disclaimer: CANONICAL_ASSESSMENT_DISCLAIMER,
+    };
+  }
+
+  /**
+   * Guarda o actualiza respuestas progresivamente en un borrador con concurrencia optimista (CM-EVA-002)
+   * Fuentes: RF-EVAL-01/CA-03, RF-EVAL-05, RF-CRISIS-01/CA-01, HU-EVAL-03, DEC-P02
+   */
+  async saveDraft(
+    userId: string,
+    draftId: string,
+    dto: SaveAssessmentDraftDto,
+  ): Promise<AssessmentDraftDto> {
+    const assessment = await this.prisma.assessment.findUnique({
+      where: { id: draftId },
+      include: {
+        instruments: true,
+        answers: true,
+      },
+    });
+
+    if (!assessment) {
+      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+    }
+
+    // Anti-IDOR (RNF-SEC-04)
+    if (assessment.userId !== userId) {
+      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.");
+    }
+
+    // Estado válido
+    if (assessment.status !== AssessmentStatus.DRAFT) {
+      throw new ConflictException({
+        code: "INVALID_ASSESSMENT_STATUS",
+        message: `Solo se pueden guardar respuestas en evaluaciones con estado DRAFT (estado actual: ${assessment.status}).`,
+      });
+    }
+
+    // Control de concurrencia optimista (RF-EVAL-05/CA-02, S2)
+    const optCheck = validateOptimisticRevision(assessment.revision, dto.expectedRevision);
+    if (!optCheck.match) {
+      throw new ConflictException({
+        code: "OPTIMISTIC_CONCURRENCY_CONFLICT",
+        message: optCheck.error,
+        currentRevision: assessment.revision,
+      });
+    }
+
+    // Upsert progresivo de respuestas
+    for (const ans of dto.answers) {
+      await this.prisma.assessmentAnswer.upsert({
+        where: {
+          assessmentId_itemCode: {
+            assessmentId: draftId,
+            itemCode: ans.itemCode,
+          },
+        },
+        create: {
+          assessmentId: draftId,
+          instrumentCode: ans.instrumentCode,
+          itemCode: ans.itemCode,
+          numericValue: ans.numericValue !== undefined ? ans.numericValue : null,
+          textValue: ans.textValue !== undefined ? ans.textValue : null,
+          isPreferNotToAnswer: Boolean(ans.isPreferNotToAnswer),
+          answeredAt: new Date(),
+        },
+        update: {
+          instrumentCode: ans.instrumentCode,
+          numericValue: ans.numericValue !== undefined ? ans.numericValue : null,
+          textValue: ans.textValue !== undefined ? ans.textValue : null,
+          isPreferNotToAnswer: Boolean(ans.isPreferNotToAnswer),
+          answeredAt: new Date(),
+        },
+      });
+    }
+
+    // Incrementar revisión en assessment
+    const updated = await this.prisma.assessment.update({
+      where: { id: draftId },
+      data: {
+        revision: { increment: 1 },
+      },
+      include: {
+        instruments: true,
+        answers: true,
+      },
+    });
+
+    // Mapear respuestas consolidadas
+    const answersRecord: Record<string, any> = {};
+    const answersForCriticalCheck: Array<{ itemCode: string; numericValue: number }> = [];
+
+    for (const a of updated.answers) {
+      answersRecord[a.itemCode] = {
+        itemCode: a.itemCode,
+        numericValue: a.numericValue ?? undefined,
+        textValue: a.textValue ?? undefined,
+        isPreferNotToAnswer: a.isPreferNotToAnswer,
+        answeredAt: a.answeredAt,
+      };
+
+      if (typeof a.numericValue === "number") {
+        answersForCriticalCheck.push({
+          itemCode: a.itemCode,
+          numericValue: a.numericValue,
+        });
+      }
+    }
+
+    // Detección determinista estructurada de señal crítica en borrador parcial (DEC-P02, RF-CRISIS-01/CA-01)
+    const criticalSignal = detectStructuredCriticalSignal(answersForCriticalCheck, true);
+
+    try {
+      await this.auditService.record({
+        action: "ASSESSMENT_DRAFT_UPDATED",
+        entityType: "Assessment",
+        entityId: draftId,
+        actorId: userId,
+        metadata: {
+          previousRevision: assessment.revision,
+          newRevision: updated.revision,
+          updatedCount: dto.answers.length,
+          criticalSignalDetected: criticalSignal.detected,
+        },
+      });
+
+      if (criticalSignal.detected) {
+        await this.auditService.record({
+          action: "CRITICAL_SIGNAL_DETECTED",
+          entityType: "Assessment",
+          entityId: draftId,
+          actorId: userId,
+          metadata: {
+            source: "STRUCTURED_ANSWER",
+            triggerItemCode: criticalSignal.triggerItemCode,
+            triggerValue: criticalSignal.triggerValue,
+            isPartialDraft: true,
+          },
+        });
+      }
+    } catch {
+      // Auditoría no bloqueante
+    }
+
+    const fixedBindings: FixedInstrumentBinding[] = updated.instruments.map((i) => ({
+      instrumentId: i.instrumentId,
+      instrumentCode: i.instrumentCode,
+      instrumentVersionId: i.instrumentVersionId,
+      instrumentVersionNumber: i.instrumentVersionNumber,
+      ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+      ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+    }));
+
+    return {
+      id: updated.id,
+      userId: updated.userId,
+      status: updated.status as AssessmentStatus,
+      revision: updated.revision,
+      startedAt: updated.startedAt,
+      submittedAt: updated.submittedAt ?? undefined,
+      processedAt: updated.processedAt ?? undefined,
+      fixedInstruments: fixedBindings,
+      answers: answersRecord,
+      disclaimer: CANONICAL_ASSESSMENT_DISCLAIMER,
+      criticalSignalDetected: criticalSignal.detected,
     };
   }
 }

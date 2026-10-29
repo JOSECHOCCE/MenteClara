@@ -245,6 +245,44 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
         findUnique: async ({ where }: any) => {
           return inMemoryAssessments.get(where.id) || null;
         },
+        update: async ({ where, data }: any) => {
+          const assessment = inMemoryAssessments.get(where.id);
+          if (!assessment) return null;
+          if (data.revision && typeof data.revision === "object" && data.revision.increment) {
+            assessment.revision += data.revision.increment;
+          } else if (typeof data.revision === "number") {
+            assessment.revision = data.revision;
+          }
+          if (data.status) assessment.status = data.status;
+          assessment.updatedAt = new Date();
+          return assessment;
+        },
+      },
+      assessmentAnswer: {
+        upsert: async ({ where, create, update }: any) => {
+          const assessment = inMemoryAssessments.get(where.assessmentId_itemCode.assessmentId);
+          if (!assessment) return null;
+          const existingIdx = assessment.answers.findIndex(
+            (a: any) => a.itemCode === where.assessmentId_itemCode.itemCode,
+          );
+          if (existingIdx >= 0) {
+            assessment.answers[existingIdx] = {
+              ...assessment.answers[existingIdx],
+              ...update,
+              updatedAt: new Date(),
+            };
+            return assessment.answers[existingIdx];
+          } else {
+            const newAns = {
+              id: `ans-${Date.now()}-${Math.random()}`,
+              ...create,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            };
+            assessment.answers.push(newAns);
+            return newAns;
+          }
+        },
       },
       auditEvent: {
         create: async ({ data }: any) => {
@@ -385,6 +423,171 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.submittedAt).toBeUndefined();
       expect(res.body.processedAt).toBeUndefined();
       expect(res.body.score).toBeUndefined();
+    });
+  });
+
+  describe("Guardado Progresivo y Concurrencia Optimista (CM-EVA-002 / RF-EVAL-01/CA-03, RF-EVAL-05, HU-EVAL-03, S2)", () => {
+    let progressiveDraftId: string;
+
+    beforeAll(async () => {
+      const res = await request(app.getHttpServer())
+        .post("/assessments/drafts")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({ instrumentCodes: ["PHQ9", "GAD7"] })
+        .expect(201);
+
+      progressiveDraftId = res.body.id;
+    });
+
+    it("9. Retorna 401 si no hay sesión al intentar hacer PATCH del borrador", async () => {
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .send({
+          expectedRevision: 1,
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 }],
+        })
+        .expect(401);
+    });
+
+    it("10. Retorna 404 si el borrador a actualizar no existe", async () => {
+      await request(app.getHttpServer())
+        .patch("/assessments/drafts/draft-inexistente-404")
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 }],
+        })
+        .expect(404);
+    });
+
+    it("11. Impide que Student B modifique el borrador de Student A (Anti-IDOR / 403 Forbidden)", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 2 }],
+        })
+        .expect(403);
+
+      expect(res.body.error.message).toContain("OWNERSHIP_VIOLATION_IDOR");
+    });
+
+    it("12. Rechaza valores numéricos fuera del rango [0..3] con 400 Bad Request", async () => {
+      await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 5 }],
+        })
+        .expect(400);
+    });
+
+    it("13. Guarda progresivamente respuestas parciales e incrementa revisión (RF-EVAL-01/CA-03, HU-EVAL-03)", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1,
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 2 },
+            { instrumentCode: "PHQ9", itemCode: "phq9_2", numericValue: 1 },
+          ],
+        })
+        .expect(200);
+
+      expect(res.body.revision).toBe(2);
+      expect(res.body.status).toBe(AssessmentStatus.DRAFT);
+      expect(res.body.answers["phq9_1"]).toBeDefined();
+      expect(res.body.answers["phq9_1"].numericValue).toBe(2);
+      expect(res.body.answers["phq9_2"]).toBeDefined();
+      expect(res.body.answers["phq9_2"].numericValue).toBe(1);
+
+      // Los instrumentos fijados permanecen inmutables
+      expect(res.body.fixedInstruments).toHaveLength(2);
+    });
+
+    it("14. Retomar conserva respuestas previas y permite actualizar ítems existentes o nuevos (S2, HU-EVAL-03)", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 2,
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_2", numericValue: 3 }, // Actualiza phq9_2
+            { instrumentCode: "GAD7", itemCode: "gad7_1", numericValue: 0 }, // Nuevo ítem de GAD7
+          ],
+        })
+        .expect(200);
+
+      expect(res.body.revision).toBe(3);
+      // phq9_1 previo se preserva
+      expect(res.body.answers["phq9_1"].numericValue).toBe(2);
+      // phq9_2 actualizado
+      expect(res.body.answers["phq9_2"].numericValue).toBe(3);
+      // gad7_1 nuevo
+      expect(res.body.answers["gad7_1"].numericValue).toBe(0);
+      // Sin resultado final ni scores
+      expect(res.body.score).toBeUndefined();
+    });
+
+    it("15. Rechaza con 409 Conflict cuando se envía una revisión obsoleta (Concurrencia Optimista / S2, RF-EVAL-05)", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 1, // La revisión actual en el servidor es 3
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_3", numericValue: 1 }],
+        })
+        .expect(409);
+
+      expect(res.body.error.code).toBe("OPTIMISTIC_CONCURRENCY_CONFLICT");
+      expect(res.body.error.message).toContain("Conflicto de concurrencia optimista");
+      expect(res.body.error.message).toContain("RF-EVAL-05/CA-02");
+    });
+
+    it("16. Detecta señal crítica en borrador parcial (phq9_9 > 0) sin emitir score final prematuro (DEC-P02, RF-CRISIS-01/CA-01)", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set(CSRF_HEADER_NAME, validCsrfToken)
+        .send({
+          expectedRevision: 3,
+          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_9", numericValue: 2 }],
+        })
+        .expect(200);
+
+      expect(res.body.revision).toBe(4);
+      expect(res.body.status).toBe(AssessmentStatus.DRAFT);
+      expect(res.body.criticalSignalDetected).toBe(true);
+
+      // Verifica evento de auditoría de señal crítica
+      const auditEvents = Array.from(inMemoryAudit.values());
+      const criticalAudit = auditEvents.find((e) => e.action === "CRITICAL_SIGNAL_DETECTED");
+      expect(criticalAudit).toBeDefined();
+      expect(criticalAudit.metadata.triggerItemCode).toBe("phq9_9");
+      expect(criticalAudit.metadata.isPartialDraft).toBe(true);
+    });
+
+    it("17. El borrador sigue sin generar resultados ni QR automáticamente al salvarse parcialmente (S2)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/assessments/drafts/${progressiveDraftId}`)
+        .set("Cookie", `${COOKIE_NAMES.SESSION}=${studentAToken}`)
+        .expect(200);
+
+      expect(res.body.status).toBe(AssessmentStatus.DRAFT);
+      expect(res.body.submittedAt).toBeUndefined();
+      expect(res.body.processedAt).toBeUndefined();
+      expect(res.body.score).toBeUndefined();
+      expect(res.body.results).toBeUndefined();
     });
   });
 });

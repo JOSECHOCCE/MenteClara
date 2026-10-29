@@ -317,7 +317,7 @@ export class CrisisProtocolService {
   /**
    * Edita una versión en estado DRAFT
    */
-  async updateVersion(versionId: string, userId: string, dto: UpdateCrisisProtocolVersionDto) {
+  async updateVersion(versionId: string, _userId: string, dto: UpdateCrisisProtocolVersionDto) {
     const version = await this.prisma.crisisProtocolVersion.findUnique({
       where: { id: versionId },
       include: { contacts: true },
@@ -340,7 +340,7 @@ export class CrisisProtocolService {
       data: {
         title: dto.title ?? version.title,
         generalGuidance: dto.generalGuidance ?? version.generalGuidance,
-        immediateSteps: dto.immediateSteps ?? version.immediateSteps,
+        immediateSteps: (dto.immediateSteps ?? version.immediateSteps) as any,
         sourceReference: dto.sourceReference ?? version.sourceReference,
         isDemo: dto.isDemo !== undefined ? dto.isDemo : version.isDemo,
         ...(dto.contacts
@@ -376,7 +376,7 @@ export class CrisisProtocolService {
   /**
    * Envía una versión DRAFT a revisión (DRAFT -> IN_REVIEW)
    */
-  async submitVersionForReview(versionId: string, userId: string) {
+  async submitVersionForReview(versionId: string, _userId: string) {
     const version = await this.prisma.crisisProtocolVersion.findUnique({
       where: { id: versionId },
     });
@@ -505,7 +505,7 @@ export class CrisisProtocolService {
   /**
    * Archiva una versión de protocolo
    */
-  async archiveVersion(versionId: string, userId: string) {
+  async archiveVersion(versionId: string, _userId: string) {
     const version = await this.prisma.crisisProtocolVersion.findUnique({
       where: { id: versionId },
     });

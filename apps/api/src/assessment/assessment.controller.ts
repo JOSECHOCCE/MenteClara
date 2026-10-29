@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Param,
   Body,
   HttpStatus,
@@ -17,6 +18,8 @@ import { AssessmentService } from "./assessment.service.js";
 import {
   createAssessmentDraftDtoSchema,
   CreateAssessmentDraftDto,
+  saveAssessmentDraftDtoSchema,
+  SaveAssessmentDraftDto,
 } from "./dto/assessment.dto.js";
 
 /**
@@ -54,5 +57,20 @@ export class AssessmentController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.assessmentService.getDraftById(user.id, id);
+  }
+
+  /**
+   * Guarda o actualiza respuestas progresivamente en un borrador con concurrencia optimista (CM-EVA-002)
+   * PATCH /assessments/drafts/:id (RF-EVAL-05, HU-EVAL-03, S2)
+   */
+  @Patch("drafts/:id")
+  @HttpCode(HttpStatus.OK)
+  async saveDraft(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(saveAssessmentDraftDtoSchema))
+    dto: SaveAssessmentDraftDto,
+  ) {
+    return this.assessmentService.saveDraft(user.id, id, dto);
   }
 }

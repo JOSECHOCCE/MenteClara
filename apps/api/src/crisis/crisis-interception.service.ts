@@ -6,7 +6,6 @@ import {
   TextualCriticalSignalResult,
   ActiveCrisisGuidanceResponse,
 } from "@campusmente/contracts";
-import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
 import { CrisisProtocolService } from "./crisis-protocol.service.js";
 import {
@@ -36,8 +35,6 @@ export interface FreeTextEvaluationResponse {
 @Injectable()
 export class CrisisInterceptionService {
   constructor(
-    @Inject(PrismaService)
-    private readonly prisma: PrismaService,
     @Inject(AuditService)
     private readonly auditService: AuditService,
     @Inject(CrisisProtocolService)

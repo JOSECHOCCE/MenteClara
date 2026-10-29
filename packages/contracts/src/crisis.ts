@@ -300,6 +300,7 @@ export function validateCrisisProtocolForPublishing(
   } else {
     for (let i = 0; i < version.contacts.length; i++) {
       const contact = version.contacts[i];
+      if (!contact) continue;
       const contactVal = validateEmergencyContact(contact);
       if (!contactVal.valid) {
         errors.push(`Contacto [${i + 1} - ${contact.name || "Sin nombre"}]: ${contactVal.errors.join(", ")}`);
