@@ -24,7 +24,11 @@ Branch: `feature/f3-evaluations-assessments`
   - _Superficies_: `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
   - _Criterios_: DTOs `AssessmentAnswerInputDto` y `SaveAssessmentDraftDto`; validador puro `validateOptimisticRevision` (`RF-EVAL-05/CA-02`); endpoint `PATCH /assessments/drafts/:id` con Anti-IDOR (`RNF-SEC-04`); upsert progresivo de respuestas acumulativas (`HU-EVAL-03`); respuesta 409 Conflict ante revisión desactualizada (`S2`); detección temprana de señal crítica en borrador parcial (`phq9_9 > 0`) con registro inmutable en `AuditService` sin emitir puntuación diagnóstica prematura (`DEC-P02`, `RF-CRISIS-01/CA-01`); 11 pruebas nuevas (2 en contracts, 9 en API integración).
   - _Evidencia_: [`docs/evidencias/eva-002-progressive-draft-optimistic-concurrency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-002-progressive-draft-optimistic-concurrency.md)
-- [ ] **CM-EVA-003**: Descartar borrador y control de ciclo de vida (linked `S3`, route `inline`, commit `pending`)
+- [x] **CM-EVA-003**: Descartar borrador y control de ciclo de vida (linked `S3`, route `inline`, commit `1199d8b`)
+  - _Dependencias_: CM-EVA-001, CM-EVA-002
+  - _Superficies_: `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
+  - _Criterios_: DTO `DiscardAssessmentResponseDto`; validador puro `canDiscardAssessment` (`RF-EVAL-08`, `S3`); endpoint `DELETE /assessments/drafts/:id` con Anti-IDOR (`RNF-SEC-04`, `HU-EVAL-04`); soft-delete clínico con `status: DISCARDED` y timestamp `discardedAt`; rechazo estricto con 409 Conflict ante evaluaciones `PROCESSED`, `SUBMITTED`, `CRISIS_ROUTED` o ya descartadas (`S3`); bloqueo de futuras modificaciones (PATCH) sobre borradores descartados; inmutabilidad de versiones fijadas; evento de auditoría `ASSESSMENT_DRAFT_DISCARDED` (`RNF-AUD-01`); 11 pruebas nuevas (3 en contracts, 8 en API integración).
+  - _Evidencia_: [`docs/evidencias/eva-003-discard-draft-lifecycle-control.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-003-discard-draft-lifecycle-control.md)
 - [ ] **CM-EVA-005**: Validar integridad y completitud en backend (linked `S4`, route `inline`, commit `pending`)
 - [ ] **CM-EVA-006**: Procesar envío completo con prioridad de crisis (linked `S5`, route `inline`, commit `pending`)
 - [ ] **CM-EVA-008**: Consultar historial de evaluaciones y detalle auditado (linked `S6`, route `inline`, commit `pending`)
