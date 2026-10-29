@@ -26,7 +26,11 @@ Branch: `feature/f4-simulator-checklist`
   - _Superficies_: `packages/contracts/src/simulator.ts`, `packages/contracts/src/simulator.spec.ts`, `prisma/schema.prisma`, `apps/api/src/simulator/`
   - _Criterios_: Modelo Prisma `SimulatorProgressEvent`; enums `SimulatorEventCode`, `SIMULATOR_ALLOWED_EVENT_CODES`; validadores `validateSimulatorEventPayload`, `assertAdvanceDoesNotImplyRealVisit`, `assertAggregatedMetricsDoNotExposePii`; DTO `recordSimulatorEventDtoSchema.strict()`; métodos en `SimulatorService` para `recordEvent()` (idempotente con `eventId` único y soporte anónimo/autenticado) y `getAggregatedMetrics()`; endpoints `POST /simulator/events` y `GET /simulator/metrics/aggregate`; 12 pruebas nuevas (7 contracts + 5 service) passing con 0 fallas (37 acumuladas).
   - _Evidencia_: [`docs/evidencias/sim-004-progress-events-idempotency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sim-004-progress-events-idempotency.md)
-- [ ] **CM-CHK-001**: Persistir checklist personal con CRUD propio y Anti-IDOR (linked `S4`, route `inline`, commit `pending`)
+- [x] **CM-CHK-001**: Persistir checklist personal con CRUD propio y Anti-IDOR (linked `S4`, route `inline`, commit `84a3d7a`)
+  - _Dependencias_: CM-IDN-010, CM-FND-005
+  - _Superficies_: `packages/contracts/src/simulator.ts`, `packages/contracts/src/simulator.spec.ts`, `packages/contracts/src/index.ts`, `prisma/schema.prisma`, `apps/api/src/simulator/`
+  - _Criterios_: Modelos Prisma `SimulatorChecklist`, `SimulatorChecklistItem`; inclusión en `ResourceKind.CHECKLIST` y `ADMIN_PROHIBITED_CLINICAL_RESOURCES`; enum `ChecklistItemCategory`, `CANONICAL_CHECKLIST_SUGGESTIONS`; validadores `assertChecklistNotSharedByDefault` (`sharedWithProfessional: false`), `assertChecklistOwnership` (Anti-IDOR: StudentB denegado con 403), `validateChecklistRevision` (control de concurrencia optimista con 409 Conflict), `assertNoLlmRequiredForChecklist` (operación determinista local sin costo LLM); `ChecklistService` y `ChecklistController` con CRUD completo (`POST`, `GET /`, `GET /:id`, `PATCH /:id`, `DELETE /:id`); 20 pruebas nuevas (7 contracts + 13 service) passing con 0 fallas (57 acumuladas).
+  - _Evidencia_: [`docs/evidencias/chk-001-checklist-crud-anti-idor.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/chk-001-checklist-crud-anti-idor.md)
 
 ## Log
 
