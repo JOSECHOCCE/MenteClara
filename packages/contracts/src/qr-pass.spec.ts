@@ -17,6 +17,7 @@ import {
   resolveQrPassStatus,
   assertPassUsable,
   assertCanRevokeQrPass,
+  assertPassHasNoSecretMaterial,
   buildProjectionFromSources,
   getQrPreviewPolicyNotice,
   QrPassProjection,
@@ -600,6 +601,75 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
           ),
         ).toThrow(/INVALID_QR_PASS_TRANSITION/);
       });
+    });
+  });
+
+  describe("Protección y ausencia de material secreto en vistas de Pase QR (CM-QRP-008 / S8)", () => {
+    it("permite un DTO de detalle de pase legítimo sin secretos criptográficos", () => {
+      const cleanPass = {
+        id: "pass-123",
+        userId: "user-456",
+        status: QrPassStatus.ACTIVE,
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 7 * 86400000),
+        sharedFields: [QrShareableField.GOALS],
+        sharedFieldCount: 1,
+        projection: { goals: "Mis objetivos" },
+      };
+
+      expect(() => assertPassHasNoSecretMaterial(cleanPass)).not.toThrow();
+    });
+
+    it("rechaza si el DTO contiene token en texto plano (S8: respuesta no expone material secreto)", () => {
+      const poisoned = {
+        id: "pass-123",
+        token: "opaque-secret-token",
+      };
+
+      expect(() => assertPassHasNoSecretMaterial(poisoned)).toThrow(
+        /PASS_SECRET_CONTAMINATION/,
+      );
+    });
+
+    it("rechaza si el DTO contiene tokenHash o token_hash", () => {
+      expect(() =>
+        assertPassHasNoSecretMaterial({ id: "pass-123", tokenHash: "hash-123" }),
+      ).toThrow(/PASS_SECRET_CONTAMINATION/);
+
+      expect(() =>
+        assertPassHasNoSecretMaterial({ id: "pass-123", token_hash: "hash-123" }),
+      ).toThrow(/PASS_SECRET_CONTAMINATION/);
+    });
+
+    it("rechaza si el DTO contiene ciphertext, nonce, tag o keyId", () => {
+      expect(() =>
+        assertPassHasNoSecretMaterial({ id: "pass-123", ciphertext: "ct-123" }),
+      ).toThrow(/PASS_SECRET_CONTAMINATION/);
+
+      expect(() =>
+        assertPassHasNoSecretMaterial({ id: "pass-123", nonce: "nonce-12" }),
+      ).toThrow(/PASS_SECRET_CONTAMINATION/);
+
+      expect(() =>
+        assertPassHasNoSecretMaterial({ id: "pass-123", tag: "tag-16" }),
+      ).toThrow(/PASS_SECRET_CONTAMINATION/);
+
+      expect(() =>
+        assertPassHasNoSecretMaterial({ id: "pass-123", keyId: "k-1" }),
+      ).toThrow(/PASS_SECRET_CONTAMINATION/);
+    });
+
+    it("detecta material secreto contaminado dentro de objetos anidados", () => {
+      const nestedPoisoned = {
+        id: "pass-123",
+        meta: {
+          secret: "private-key-material",
+        },
+      };
+
+      expect(() => assertPassHasNoSecretMaterial(nestedPoisoned)).toThrow(
+        /PASS_SECRET_CONTAMINATION/,
+      );
     });
   });
 });

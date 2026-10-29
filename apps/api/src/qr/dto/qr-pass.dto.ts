@@ -48,6 +48,13 @@ export const revokeQrPassDtoSchema = z
 
 export type RevokeQrPassDto = z.infer<typeof revokeQrPassDtoSchema>;
 
+export const listQrPassesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type ListQrPassesQueryDto = z.infer<typeof listQrPassesQuerySchema>;
+
 export {
   QrShareableField,
   QrPassStatus,

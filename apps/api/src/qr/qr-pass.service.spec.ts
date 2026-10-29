@@ -52,6 +52,8 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         create: vi.fn(),
         findUnique: vi.fn(),
         update: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
       },
       preparationSheet: {
         findUnique: vi.fn(),
@@ -1044,6 +1046,168 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
           now,
         ),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe("Listado y detalle de pases propios sin filtración de secretos (CM-QRP-008 / S8)", () => {
+    const expiresAt = new Date("2026-11-05T17:00:00.000Z");
+    const issuedAt = new Date("2026-10-29T17:00:00.000Z");
+    const now = new Date("2026-10-30T10:00:00.000Z");
+
+    const samplePassWithPreview = {
+      id: passId,
+      userId: studentA,
+      previewId,
+      policyVersion: "1.0",
+      status: QrPassStatus.ACTIVE,
+      tokenHash: "secret-hash-123",
+      ciphertext: "secret-ciphertext-xyz",
+      keyId: "k-secret-key",
+      nonce: "secret-nonce-12",
+      tag: "secret-tag-16",
+      boundProfessionalId: null,
+      consultedAt: null,
+      attendedAt: null,
+      revokedAt: null,
+      issuedAt,
+      expiresAt,
+      createdAt: issuedAt,
+      preview: {
+        id: previewId,
+        userId: studentA,
+        selectedFields: [QrShareableField.GOALS, QrShareableField.QUESTIONS],
+        projection: {
+          goals: "Organizar mi tiempo",
+          questions: "¿Cómo es la terapia?",
+        },
+        projectionHash: computeProjectionHash({
+          goals: "Organizar mi tiempo",
+          questions: "¿Cómo es la terapia?",
+        }),
+      },
+    };
+
+    describe("listPasses (RF-QR-07 / HU-QR-06 / S8)", () => {
+      it("lista pases propios paginados con estados calculados y sin exponer secretos criptográficos (S8)", async () => {
+        mockPrisma.qrPass.findMany.mockResolvedValue([samplePassWithPreview]);
+        mockPrisma.qrPass.count.mockResolvedValue(1);
+
+        const result = await service.listPasses(studentA, { page: 1, pageSize: 20 }, now);
+
+        expect(mockPrisma.qrPass.findMany).toHaveBeenCalledWith({
+          where: { userId: studentA },
+          include: { preview: true },
+          orderBy: { createdAt: "desc" },
+          skip: 0,
+          take: 20,
+        });
+
+        expect(result.data).toHaveLength(1);
+        const item = result.data[0];
+        expect(item.id).toBe(passId);
+        expect(item.status).toBe(QrPassStatus.ACTIVE);
+        expect(item.sharedFieldCount).toBe(2);
+        expect(item.sharedFields).toEqual([
+          QrShareableField.GOALS,
+          QrShareableField.QUESTIONS,
+        ]);
+
+        // S8: Cero exposición de material secreto
+        expect((item as any).token).toBeUndefined();
+        expect((item as any).tokenHash).toBeUndefined();
+        expect((item as any).ciphertext).toBeUndefined();
+        expect((item as any).nonce).toBeUndefined();
+        expect((item as any).tag).toBeUndefined();
+        expect((item as any).keyId).toBeUndefined();
+
+        // Metadatos de paginación
+        expect(result.meta).toEqual({
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          totalPages: 1,
+        });
+      });
+
+      it("StudentB no ve los pases de StudentA al listar pases propios (Anti-IDOR estricto / S8)", async () => {
+        // Para StudentB, findMany filtra estrictamente por userId: studentB y retorna vacío
+        mockPrisma.qrPass.findMany.mockResolvedValue([]);
+        mockPrisma.qrPass.count.mockResolvedValue(0);
+
+        const result = await service.listPasses(studentB, { page: 1, pageSize: 20 }, now);
+
+        expect(mockPrisma.qrPass.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { userId: studentB },
+          }),
+        );
+        expect(result.data).toEqual([]);
+        expect(result.meta.total).toBe(0);
+      });
+
+      it("calcula dinámicamente el estado EXPIRED en los elementos de la lista cuando now >= expiresAt (S8)", async () => {
+        const expiredNow = new Date("2026-11-06T10:00:00.000Z");
+        mockPrisma.qrPass.findMany.mockResolvedValue([samplePassWithPreview]);
+        mockPrisma.qrPass.count.mockResolvedValue(1);
+
+        const result = await service.listPasses(studentA, { page: 1, pageSize: 20 }, expiredNow);
+
+        expect(result.data[0].status).toBe(QrPassStatus.EXPIRED);
+      });
+
+      it("calcula paginación con totalPages correcta ante múltiples registros", async () => {
+        mockPrisma.qrPass.findMany.mockResolvedValue([samplePassWithPreview]);
+        mockPrisma.qrPass.count.mockResolvedValue(45);
+
+        const result = await service.listPasses(studentA, { page: 2, pageSize: 20 }, now);
+
+        expect(mockPrisma.qrPass.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            skip: 20,
+            take: 20,
+          }),
+        );
+        expect(result.meta.totalPages).toBe(3);
+        expect(result.meta.total).toBe(45);
+        expect(result.meta.page).toBe(2);
+      });
+    });
+
+    describe("getPass con proyección y sin secretos (S8)", () => {
+      it("retorna detalle del pase incluyendo proyección congelada y garantizando ausencia de secretos (S8)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(samplePassWithPreview);
+
+        const result = await service.getPass(studentA, passId, now);
+
+        expect(result.id).toBe(passId);
+        expect(result.userId).toBe(studentA);
+        expect(result.status).toBe(QrPassStatus.ACTIVE);
+        expect((result as any).sharedFieldCount).toBe(2);
+        expect((result as any).sharedFields).toEqual([
+          QrShareableField.GOALS,
+          QrShareableField.QUESTIONS,
+        ]);
+        expect((result as any).projection).toEqual({
+          goals: "Organizar mi tiempo",
+          questions: "¿Cómo es la terapia?",
+        });
+
+        // S8: Cero exposición de material secreto
+        expect((result as any).token).toBeUndefined();
+        expect((result as any).tokenHash).toBeUndefined();
+        expect((result as any).ciphertext).toBeUndefined();
+        expect((result as any).nonce).toBeUndefined();
+        expect((result as any).tag).toBeUndefined();
+        expect((result as any).keyId).toBeUndefined();
+      });
+
+      it("deniega con 403 Forbidden a StudentB que intenta consultar detalle de pase de StudentA (Anti-IDOR)", async () => {
+        mockPrisma.qrPass.findUnique.mockResolvedValue(samplePassWithPreview);
+
+        await expect(service.getPass(studentB, passId, now)).rejects.toThrow(
+          ForbiddenException,
+        );
+      });
     });
   });
 });

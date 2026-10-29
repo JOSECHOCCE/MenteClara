@@ -4,6 +4,7 @@ import {
   Post,
   Param,
   Body,
+  Query,
   HttpStatus,
   HttpCode,
 } from "@nestjs/common";
@@ -17,6 +18,8 @@ import {
   ConfirmQrPassDto,
   revokeQrPassDtoSchema,
   RevokeQrPassDto,
+  listQrPassesQuerySchema,
+  ListQrPassesQueryDto,
 } from "./dto/qr-pass.dto.js";
 
 /**
@@ -68,7 +71,20 @@ export class QrPassController {
   }
 
   /**
-   * Consulta el detalle de un pase QR propio sin exponer material criptográfico secreto.
+   * Lista los pases QR propios del estudiante sin exponer material secreto (CM-QRP-008 / S8).
+   * GET /qr-passes/mine
+   */
+  @Get("mine")
+  async listPasses(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(listQrPassesQuerySchema))
+    query: ListQrPassesQueryDto,
+  ) {
+    return this.qrPassService.listPasses(user.id, query);
+  }
+
+  /**
+   * Consulta el detalle de un pase QR propio sin exponer material criptográfico secreto (S8).
    */
   @Get(":id")
   async getPass(

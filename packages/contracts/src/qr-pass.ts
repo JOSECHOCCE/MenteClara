@@ -60,6 +60,8 @@ export const PREVIEW_FORBIDDEN_TOKEN_FIELDS = [
   "privateKey",
 ] as const;
 
+export const PASS_FORBIDDEN_SECRET_FIELDS = PREVIEW_FORBIDDEN_TOKEN_FIELDS;
+
 /**
  * Campos clínicos crudos estrictamente prohibidos en proyecciones compartibles (RNF-SEC-03, RF-QR-04/CA-01).
  */
@@ -136,6 +138,35 @@ export interface RevokeQrPassResponseDto {
   message: string;
 }
 
+export interface QrPassDetailDto extends QrPassDto {
+  projection?: QrPassProjection;
+  sharedFields: QrShareableField[];
+  sharedFieldCount: number;
+}
+
+export interface QrPassListItemDto {
+  id: string;
+  status: QrPassStatus;
+  createdAt: Date | string;
+  issuedAt: Date | string;
+  expiresAt: Date | string;
+  consultedAt: Date | string | null;
+  attendedAt: Date | string | null;
+  revokedAt: Date | string | null;
+  sharedFieldCount: number;
+  sharedFields: QrShareableField[];
+}
+
+export interface QrPassListResponseDto {
+  data: QrPassListItemDto[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export interface BuildProjectionInput {
   selectedFields: QrShareableField[];
   preparationSheet?: {
@@ -187,6 +218,34 @@ export function assertPreviewHasNoToken(preview: Record<string, unknown>): void 
   };
 
   checkObject(preview);
+}
+
+/**
+ * Valida que una vista de Pase QR (detalle o listado) no exponga material criptográfico secreto (CM-QRP-008 / S8).
+ * S8: StudentB no ve lista/detalle; estados calculados; respuesta no expone material secreto.
+ */
+export function assertPassHasNoSecretMaterial(pass: Record<string, unknown>): void {
+  if (!pass || typeof pass !== "object") return;
+
+  const checkObject = (obj: Record<string, unknown>, path = ""): void => {
+    for (const key of Object.keys(obj)) {
+      if (
+        PASS_FORBIDDEN_SECRET_FIELDS.some(
+          (forbidden) => forbidden.toLowerCase() === key.toLowerCase(),
+        )
+      ) {
+        throw new Error(
+          `PASS_SECRET_CONTAMINATION: Field "${path ? `${path}.${key}` : key}" is strictly forbidden in pass views`,
+        );
+      }
+      const val = obj[key];
+      if (val && typeof val === "object" && !Array.isArray(val) && !(val instanceof Date)) {
+        checkObject(val as Record<string, unknown>, path ? `${path}.${key}` : key);
+      }
+    }
+  };
+
+  checkObject(pass);
 }
 
 /**

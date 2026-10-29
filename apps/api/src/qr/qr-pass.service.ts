@@ -18,6 +18,9 @@ import {
   QrPassProjection,
   QrPassPreviewDto,
   QrPassDto,
+  QrPassDetailDto,
+  QrPassListItemDto,
+  QrPassListResponseDto,
   QrPreviewPolicyNotice,
   assertPreviewHasNoToken,
   assertProjectionDoesNotContainRawScoresOrAnswers,
@@ -30,6 +33,7 @@ import {
   isQrPreviewExpired,
   resolveQrPassStatus,
   assertCanRevokeQrPass,
+  assertPassHasNoSecretMaterial,
   RevokeQrPassResponseDto,
   AuditAction,
   AuditOutcome,
@@ -42,6 +46,7 @@ import {
   confirmQrPassDtoSchema,
   RevokeQrPassDto,
   revokeQrPassDtoSchema,
+  ListQrPassesQueryDto,
 } from "./dto/qr-pass.dto.js";
 import { QrCryptoService } from "./qr-crypto.service.js";
 
@@ -518,11 +523,88 @@ export class QrPassService {
   }
 
   /**
-   * Consulta detalle de un pase propio con verificación Anti-IDOR y sin exponer secretos criptográficos (S2, S8).
+   * Lista los pases QR propios del estudiante con paginación y sin exponer material secreto (CM-QRP-008 / S8).
+   * RF-QR-07, HU-QR-06, RNF-SEC-04.
+   * Anti-IDOR: filtra estrictamente por userId.
+   * Estados dinámicamente resueltos contra el reloj del servidor.
    */
-  async getPass(userId: string, passId: string, now: Date = new Date()): Promise<QrPassDto> {
+  async listPasses(
+    userId: string,
+    query?: ListQrPassesQueryDto,
+    now: Date = new Date(),
+  ): Promise<QrPassListResponseDto> {
+    const page = query?.page ? Math.max(1, query.page) : 1;
+    const pageSize = query?.pageSize
+      ? Math.min(100, Math.max(1, query.pageSize))
+      : 20;
+    const skip = (page - 1) * pageSize;
+
+    const [passes, total] = await Promise.all([
+      this.prisma.qrPass.findMany({
+        where: { userId },
+        include: { preview: true },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: pageSize,
+      }),
+      this.prisma.qrPass.count({
+        where: { userId },
+      }),
+    ]);
+
+    const items: QrPassListItemDto[] = passes.map((pass) => {
+      const effectiveStatus = resolveQrPassStatus(
+        {
+          status: pass.status as QrPassStatus,
+          expiresAt: pass.expiresAt,
+          revokedAt: pass.revokedAt,
+        },
+        now,
+      );
+
+      const selectedFields =
+        (pass.preview?.selectedFields as QrShareableField[]) ?? [];
+
+      const item: QrPassListItemDto = {
+        id: pass.id,
+        status: effectiveStatus,
+        createdAt: pass.createdAt,
+        issuedAt: pass.issuedAt,
+        expiresAt: pass.expiresAt,
+        consultedAt: pass.consultedAt ?? null,
+        attendedAt: pass.attendedAt ?? null,
+        revokedAt: pass.revokedAt ?? null,
+        sharedFieldCount: selectedFields.length,
+        sharedFields: selectedFields,
+      };
+
+      assertPassHasNoSecretMaterial(item as unknown as Record<string, unknown>);
+      return item;
+    });
+
+    return {
+      data: items,
+      meta: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize) || 1,
+      },
+    };
+  }
+
+  /**
+   * Consulta detalle de un pase propio con verificación Anti-IDOR y sin exponer secretos criptográficos (S2, S8).
+   * RF-QR-07, HU-QR-06, RNF-SEC-04.
+   */
+  async getPass(
+    userId: string,
+    passId: string,
+    now: Date = new Date(),
+  ): Promise<QrPassDetailDto> {
     const pass = await this.prisma.qrPass.findUnique({
       where: { id: passId },
+      include: { preview: true },
     });
 
     if (!pass) {
@@ -539,7 +621,7 @@ export class QrPassService {
       });
     }
 
-    // Comprobar estado dinámico mediante la máquina de estados y reloj del servidor (S6)
+    // Comprobar estado dinámico mediante la máquina de estados y reloj del servidor (S6, S8)
     const effectiveStatus = resolveQrPassStatus(
       {
         status: pass.status as QrPassStatus,
@@ -549,7 +631,20 @@ export class QrPassService {
       now,
     );
 
-    return this.mapToPassDto({ ...pass, status: effectiveStatus });
+    const selectedFields =
+      (pass.preview?.selectedFields as QrShareableField[]) ?? [];
+
+    const detail: QrPassDetailDto = {
+      ...this.mapToPassDto({ ...pass, status: effectiveStatus }),
+      projection: pass.preview?.projection as QrPassProjection | undefined,
+      sharedFields: selectedFields,
+      sharedFieldCount: selectedFields.length,
+    };
+
+    // S8: Garantía estricta de no exposición de material secreto
+    assertPassHasNoSecretMaterial(detail as unknown as Record<string, unknown>);
+
+    return detail;
   }
 
   /**

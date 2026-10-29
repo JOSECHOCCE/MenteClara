@@ -126,4 +126,28 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
     );
     expect(result).toEqual(mockRevokeResponse);
   });
+
+  it("GET /qr-passes/mine delega en listPasses con usuario autenticado y paginación (CM-QRP-008 / S8)", async () => {
+    const mockListResponse = {
+      data: [
+        {
+          id: "pass-123",
+          status: QrPassStatus.ACTIVE,
+          createdAt: new Date(),
+          sharedFieldCount: 2,
+        },
+      ],
+      meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+    };
+
+    mockService.listPasses = vi.fn().mockResolvedValue(mockListResponse);
+
+    const result = await controller.listPasses(mockUser, { page: 1, pageSize: 20 } as any);
+
+    expect(mockService.listPasses).toHaveBeenCalledWith(mockUser.id, {
+      page: 1,
+      pageSize: 20,
+    });
+    expect(result).toEqual(mockListResponse);
+  });
 });
