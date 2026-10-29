@@ -14,7 +14,7 @@ Branch: `feature/f3-evaluations-assessments`
 
 ## Tasks
 
-- [x] **CM-EVA-001**: Modelar versiones fijadas y contratos de evaluación (linked `S1`, route `inline`, commit `pending`)
+- [x] **CM-EVA-001**: Modelar versiones fijadas y contratos de evaluación (linked `S1`, route `inline`, commit `33183ef`)
   - _Dependencias_: CM-RUL-001, CM-RUL-002, CM-CRI-002
   - _Superficies_: `prisma/schema.prisma`, `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
   - _Criterios_: Modelos Prisma `Assessment`, `AssessmentInstrument`, `AssessmentAnswer`, `AssessmentResult`; fijación inmutable de versiones de instrumentos y reglas al iniciar el borrador (`RF-RULE-07/CA-01..02`); descargo formal Ley N° 30947 (`RF-EVAL-01/CA-02`); validación de consentimiento previo `GENERAL_PRIVACY` (422 `CONSENT_REQUIRED` si falta, `HU-EVAL-01/CA-02`); endpoints `POST /assessments/drafts` y `GET /assessments/drafts/:id` con Anti-IDOR (403); 19 pruebas nuevas (11 en contracts, 8 en API integración).
