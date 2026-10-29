@@ -21,7 +21,11 @@ Branch: `feature/f4-simulator-checklist`
   - _Superficies_: `apps/api/src/simulator/`, `apps/api/src/app.module.ts`
   - _Criterios_: `SimulatorModule` con `SimulatorService` y `SimulatorController`; `GET /simulator/stages` (recorrido completo público con disclaimer canónico y filtro PUBLISHED); `GET /simulator/stages/:code` (navegación libre a etapa por código, NotFoundException si no publicada); filtrado de escenarios no publicados dentro de etapas; mapeo completo a interfaces de contrato `SimulatorStagesResponseDto`, `SimulatorStageItem`, `SimulatorScenarioItem`; 10 pruebas unitarias passing (criterios RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU-SIM-05).
   - _Evidencia_: [`docs/evidencias/sim-002-stages-navigation.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sim-002-stages-navigation.md)
-- [ ] **CM-SIM-004**: Registrar eventos de avance con idempotencia y minimización (linked `S3`, route `inline`, commit `pending`)
+- [x] **CM-SIM-004**: Registrar eventos de avance con idempotencia y minimización (linked `S3`, route `inline`, commit `294933a`)
+  - _Dependencias_: CM-SIM-002, CM-SEC-004
+  - _Superficies_: `packages/contracts/src/simulator.ts`, `packages/contracts/src/simulator.spec.ts`, `prisma/schema.prisma`, `apps/api/src/simulator/`
+  - _Criterios_: Modelo Prisma `SimulatorProgressEvent`; enums `SimulatorEventCode`, `SIMULATOR_ALLOWED_EVENT_CODES`; validadores `validateSimulatorEventPayload`, `assertAdvanceDoesNotImplyRealVisit`, `assertAggregatedMetricsDoNotExposePii`; DTO `recordSimulatorEventDtoSchema.strict()`; métodos en `SimulatorService` para `recordEvent()` (idempotente con `eventId` único y soporte anónimo/autenticado) y `getAggregatedMetrics()`; endpoints `POST /simulator/events` y `GET /simulator/metrics/aggregate`; 12 pruebas nuevas (7 contracts + 5 service) passing con 0 fallas (37 acumuladas).
+  - _Evidencia_: [`docs/evidencias/sim-004-progress-events-idempotency.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sim-004-progress-events-idempotency.md)
 - [ ] **CM-CHK-001**: Persistir checklist personal con CRUD propio y Anti-IDOR (linked `S4`, route `inline`, commit `pending`)
 
 ## Log
