@@ -103,6 +103,7 @@ model User {
   createdCrisisProtocolVersions  CrisisProtocolVersion[] @relation("CrisisProtocolVersionCreatedBy")
   approvedCrisisProtocolVersions CrisisProtocolVersion[] @relation("CrisisProtocolVersionApprovedBy")
   validatedEmergencyContacts     EmergencyContact[]      @relation("EmergencyContactValidatedBy")
+  crisisEvents                   CrisisEvent[]           @relation("UserCrisisEvents")
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -511,6 +512,30 @@ model EmergencyContact {
   @@index([channelType], map: "idx_emergency_contacts_channel_type")
   @@index([isActive], map: "idx_emergency_contacts_is_active")
   @@map("emergency_contacts")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Crisis / Seguridad Inmediata — Eventos Técnicos Mínimos (CM-CRI-004 / RF-CRISIS-06, HU-CRISIS-04)
+// Registra activación técnica sin narrativa sensible para auditoría y mejora de seguridad
+// ------------------------------------------------------------------------------
+model CrisisEvent {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String?   @map("user_id") @db.Uuid
+  triggerSource   String    @map("trigger_source") @db.VarChar(50) // STRUCTURED_PHQ9_ITEM9, FREE_TEXT_INTERCEPTION, MANUAL_HELP_BUTTON
+  ruleCode        String    @map("rule_code") @db.VarChar(100)
+  protocolCode    String    @map("protocol_code") @db.VarChar(100)
+  protocolVersion Int       @map("protocol_version")
+  status          String    @default("TRIGGERED") @db.VarChar(50) // TRIGGERED, ACKNOWLEDGED, SAFE_RESOURCE_ROUTED
+  acknowledgedAt  DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User? @relation("UserCrisisEvents", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status], map: "idx_crisis_events_user_status")
+  @@index([createdAt], map: "idx_crisis_events_created")
+  @@index([triggerSource], map: "idx_crisis_events_trigger")
+  @@map("crisis_events")
 }
 
 

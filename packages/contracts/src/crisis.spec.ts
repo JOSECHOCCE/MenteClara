@@ -10,6 +10,9 @@ import {
   CrisisProtocolVersionDefinition,
   STATIC_HARD_FALLBACK_CRISIS_GUIDANCE,
   CANONICAL_SAFE_RETURN_RESOURCES,
+  CrisisTriggerSource,
+  CrisisEventStatus,
+  validateCrisisEventPayload,
 } from "./crisis.js";
 
 describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001 / RF-CRISIS-04, RF-CRISIS-07)", () => {
@@ -234,4 +237,56 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
       expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.route.includes("wellbeing"))).toBe(true);
     });
   });
+
+  describe("Registro Mínimo de Eventos de Crisis y Acknowledgement (CM-CRI-004 / RF-CRISIS-06, HU-CRISIS-04)", () => {
+    it("valida payload mínimo correcto con fecha, tipo de regla y protocolo sin contenido innecesario (RF-CRISIS-06/CA-01)", () => {
+      const val = validateCrisisEventPayload({
+        triggerSource: CrisisTriggerSource.STRUCTURED_PHQ9_ITEM9,
+        ruleCode: "PHQ9_ITEM9_CRITICAL",
+        protocolCode: "UNSCH_EMERGENCY_2026",
+        protocolVersion: 1,
+      });
+
+      expect(val.valid).toBe(true);
+      expect(val.errors).toHaveLength(0);
+    });
+
+    it("falla si faltan campos técnicos esenciales", () => {
+      const val = validateCrisisEventPayload({
+        triggerSource: undefined,
+        ruleCode: "",
+        protocolCode: "",
+        protocolVersion: 0,
+      });
+
+      expect(val.valid).toBe(false);
+      expect(val.errors).toContain("La fuente de activación (triggerSource) es obligatoria y debe ser un valor válido.");
+      expect(val.errors).toContain("El código de regla (ruleCode) es obligatorio.");
+      expect(val.errors).toContain("El código de protocolo (protocolCode) es obligatorio.");
+      expect(val.errors).toContain("La versión de protocolo (protocolVersion) debe ser un entero positivo.");
+    });
+
+    it("rechaza estrictamente payloads que intenten almacenar narrativa o texto libre sensible (RF-CRISIS-06/CA-01, RNF-PRI-04)", () => {
+      const payloadWithNarrative = {
+        triggerSource: CrisisTriggerSource.FREE_TEXT_INTERCEPTION,
+        ruleCode: "TEXT_CRITICAL_LEXICON",
+        protocolCode: "HARD_STATIC_EMERGENCY_FALLBACK",
+        protocolVersion: 1,
+        narrative: "El usuario escribió que no quiere seguir viviendo...",
+        freeText: "texto sensible",
+      };
+
+      const val = validateCrisisEventPayload(payloadWithNarrative as any);
+      expect(val.valid).toBe(false);
+      expect(val.errors).toContain("El campo 'narrative' está prohibido por política de minimización de datos (RF-CRISIS-06).");
+      expect(val.errors).toContain("El campo 'freeText' está prohibido por política de minimización de datos (RF-CRISIS-06).");
+    });
+
+    it("define estados técnicos diferenciados distinguiendo activación de confirmación (DEC-P02)", () => {
+      expect(CrisisEventStatus.TRIGGERED).toBe("TRIGGERED");
+      expect(CrisisEventStatus.ACKNOWLEDGED).toBe("ACKNOWLEDGED");
+      expect(CrisisEventStatus.SAFE_RESOURCE_ROUTED).toBe("SAFE_RESOURCE_ROUTED");
+    });
+  });
 });
+

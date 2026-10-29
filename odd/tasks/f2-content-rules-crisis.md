@@ -114,8 +114,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Dependencias_: CM-CRI-001, CM-CRI-002
   - _Superficies_: `packages/contracts/src/crisis.ts`, `apps/api/src/crisis/`, `apps/api/test/`
   - _Criterios_: Fallback fijo compilado inmutable a prueba de caídas de red o base de datos (`STATIC_HARD_FALLBACK_CRISIS_GUIDANCE`, RNF-DISP-01/CA-01); despatologización formal sin afirmaciones diagnósticas (RF-CRISIS-03/CA-01); contactos reales oficiales (Línea 113 opción 5 MINSA, SAMU 106, Policía 105, Bienestar UNSCH 066-312230, RF-CRISIS-04/CA-01); rutas y recursos seguros de retorno (`CANONICAL_SAFE_RETURN_RESOURCES`, RF-CRISIS-03/CA-03); endpoint autenticado `GET /crisis/guidance` (401 sin sesión, 200 OK con sesión); evento de auditoría `CRISIS_GUIDANCE_CONSULTED`; 11 pruebas nuevas (4 en contracts, 7 en API integración).
-  - _Evidencia_: [`docs/evidencias/cri-003-urgent-guidance-fixed-fallback.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cri-003-urgent-guidance-fixed-fallback.md)
-- [ ] **CM-CRI-004**: Registrar eventos y acknowledgement mínimos
+- [x] **CM-CRI-004**: Registrar eventos y acknowledgement mínimos (commit `pending`)
+  - _Dependencias_: CM-CRI-002, CM-SEC-004
+  - _Superficies_: `prisma/schema.prisma`, `packages/contracts/src/crisis.ts`, `apps/api/src/crisis/`, `apps/api/test/`
+  - _Criterios_: Modelo relacional `CrisisEvent` en Prisma; contratos y validadores en `@campusmente/contracts`; minimización de datos estricta sin narrativa sensible (RF-CRISIS-06/CA-01, RNF-PRI-04); salvaguarda Anti-IDOR para restringir acceso y edición a eventos propios (RF-CRISIS-06/CA-02); respuesta formal con `clinicalResolution: false` distinguiendo confirmación técnica de atención clínica (DEC-P02); endpoints `POST /crisis/events`, `POST /crisis/events/:id/acknowledge`, `GET /crisis/events/my-recent`; eventos de auditoría `CRISIS_EVENT_TRIGGERED` y `CRISIS_EVENT_ACKNOWLEDGED` sin texto crítico (RNF-AUD-03); 13 pruebas nuevas (4 en contracts, 9 en API integración).
+  - _Evidencia_: [`docs/evidencias/cri-004-minimal-events-acknowledgement.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cri-004-minimal-events-acknowledgement.md)
 - [ ] **CM-CRI-005**: Construir pantalla prioritaria y ayuda manual
 - [ ] **CM-CRI-006**: Construir panel de protocolo y contactos
 

@@ -312,3 +312,103 @@ export function validateCrisisProtocolForPublishing(
     errors,
   };
 }
+
+/**
+ * Fuentes de activación técnica de un evento de crisis (CM-CRI-004)
+ */
+export enum CrisisTriggerSource {
+  STRUCTURED_PHQ9_ITEM9 = "STRUCTURED_PHQ9_ITEM9",
+  FREE_TEXT_INTERCEPTION = "FREE_TEXT_INTERCEPTION",
+  MANUAL_HELP_BUTTON = "MANUAL_HELP_BUTTON",
+}
+
+/**
+ * Estados del ciclo de vida técnico del evento de crisis
+ */
+export enum CrisisEventStatus {
+  TRIGGERED = "TRIGGERED",
+  ACKNOWLEDGED = "ACKNOWLEDGED",
+  SAFE_RESOURCE_ROUTED = "SAFE_RESOURCE_ROUTED",
+}
+
+/**
+ * Entidad de evento técnico mínimo de crisis (RF-CRISIS-06, HU-CRISIS-04)
+ * Respetando minimización de datos: nunca guarda narrativa sensible ni texto del estudiante.
+ */
+export interface CrisisEvent {
+  id: string;
+  userId?: string;
+  triggerSource: CrisisTriggerSource;
+  ruleCode: string;
+  protocolCode: string;
+  protocolVersion: number;
+  status: CrisisEventStatus;
+  acknowledgedAt?: Date | string;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+/**
+ * Payload para registrar un evento técnico mínimo de activación
+ */
+export interface CreateCrisisEventPayload {
+  triggerSource: CrisisTriggerSource;
+  ruleCode: string;
+  protocolCode: string;
+  protocolVersion: number;
+}
+
+/**
+ * Payload para confirmar visualización técnica de la guía de auxilio
+ */
+export interface AcknowledgeCrisisEventPayload {
+  routedToSafeResource?: boolean;
+}
+
+/**
+ * Respuesta formal tras registrar un acknowledgement técnico de crisis
+ */
+export interface AcknowledgeCrisisEventResponse {
+  event: CrisisEvent;
+  clinicalResolution: false; // DEC-P02, CM-CRI-004: Acknowledge jamás marca resolución clínica
+  message: string;
+}
+
+/**
+ * Valida el payload de creación de un evento técnico de crisis
+ */
+export function validateCrisisEventPayload(
+  payload: Partial<CreateCrisisEventPayload>,
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+
+  if (!payload.triggerSource || !Object.values(CrisisTriggerSource).includes(payload.triggerSource)) {
+    errors.push("La fuente de activación (triggerSource) es obligatoria y debe ser un valor válido.");
+  }
+
+  if (!payload.ruleCode || payload.ruleCode.trim().length === 0) {
+    errors.push("El código de regla (ruleCode) es obligatorio.");
+  }
+
+  if (!payload.protocolCode || payload.protocolCode.trim().length === 0) {
+    errors.push("El código de protocolo (protocolCode) es obligatorio.");
+  }
+
+  if (typeof payload.protocolVersion !== "number" || payload.protocolVersion < 1) {
+    errors.push("La versión de protocolo (protocolVersion) debe ser un entero positivo.");
+  }
+
+  // RF-CRISIS-06/CA-01, RNF-PRI-04: Prohibición absoluta de campos narrativos sensibles
+  const forbiddenNarrativeKeys = ["narrative", "text", "freeText", "query", "userNotes", "diagnosticNote"];
+  for (const key of forbiddenNarrativeKeys) {
+    if ((payload as any)[key] !== undefined) {
+      errors.push(`El campo '${key}' está prohibido por política de minimización de datos (RF-CRISIS-06).`);
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
