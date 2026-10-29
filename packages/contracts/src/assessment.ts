@@ -1,0 +1,165 @@
+/**
+ * @campusmente/contracts - Dominio de Evaluaciones Psicométricas (Bloque F3 / CM-EVA-001)
+ * Fuentes: RF-EVAL-01, RF-EVAL-06, RF-RULE-07, HU-EVAL-01, HU-EVAL-02, Ley N° 30947, DOC-09 §6, DOC-22 §4
+ */
+
+import { OrientationLevel } from "./rules.js";
+
+/**
+ * Estados del ciclo de vida de una evaluación
+ */
+export enum AssessmentStatus {
+  DRAFT = "DRAFT",
+  SUBMITTED = "SUBMITTED",
+  PROCESSED = "PROCESSED",
+  CRISIS_ROUTED = "CRISIS_ROUTED",
+  DISCARDED = "DISCARDED",
+}
+
+/**
+ * Tipología o modalidad de evaluación
+ */
+export enum AssessmentType {
+  INITIAL = "INITIAL",
+  FOLLOW_UP = "FOLLOW_UP",
+  DEMO = "DEMO",
+}
+
+/**
+ * Descargo ético y legal formal para evaluaciones psicométricas (RF-EVAL-01/CA-02, Ley N° 30947)
+ */
+export const CANONICAL_ASSESSMENT_DISCLAIMER =
+  "Esta evaluación orientativa no constituye un diagnóstico clínico, médico ni psicológico conforme a la Ley N° 30947 de Salud Mental. Los resultados representan estimaciones basadas en respuestas a instrumentos psicométricos estructurados con fines exclusivos de orientación y preparación voluntaria para el bienestar universitario.";
+
+/**
+ * Fijación inmutable de versiones de instrumento y reglas asociadas al inicio de la evaluación (RF-RULE-07/CA-01, CA-02)
+ */
+export interface FixedInstrumentBinding {
+  instrumentId: string;
+  instrumentCode: string; // PHQ9, GAD7, COMPLEMENTARY
+  instrumentVersionId: string;
+  instrumentVersionNumber: number;
+  ruleConfigurationId?: string;
+  ruleVersionNumber?: number;
+}
+
+/**
+ * Respuesta estructurada a un ítem individual
+ */
+export interface AssessmentAnswerItem {
+  itemCode: string;
+  numericValue?: number;
+  textValue?: string;
+  isPreferNotToAnswer: boolean;
+  answeredAt?: Date | string;
+}
+
+/**
+ * DTO consolidado de un borrador o sesión de evaluación (HU-EVAL-01, HU-EVAL-02)
+ */
+export interface AssessmentDraftDto {
+  id: string;
+  userId: string;
+  status: AssessmentStatus;
+  revision: number; // Control de concurrencia optimista (CM-EVA-002)
+  startedAt: Date | string;
+  submittedAt?: Date | string;
+  processedAt?: Date | string;
+  fixedInstruments: FixedInstrumentBinding[];
+  answers: Record<string, AssessmentAnswerItem>;
+  disclaimer: string;
+}
+
+/**
+ * Resultado individual por instrumento tras procesamiento
+ */
+export interface AssessmentResultItemDto {
+  instrumentCode: string;
+  score?: number;
+  orientationLevel: OrientationLevel | string;
+  ruleVersionApplied: number;
+  explanationSnapshot: {
+    summary: string;
+    details?: string[];
+    disclaimer: string;
+  };
+  calculatedAt: Date | string;
+}
+
+/**
+ * Validador puro para el valor de una respuesta individual (RF-EVAL-06/CA-03)
+ */
+export function validateAssessmentAnswerValue(
+  itemCode: string,
+  value: {
+    numericValue?: number;
+    textValue?: string;
+    isPreferNotToAnswer?: boolean;
+  },
+  minRange = 0,
+  maxRange = 3,
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+
+  // Si marcó no desear responder voluntariamente
+  if (value.isPreferNotToAnswer) {
+    return { valid: true, errors: [] };
+  }
+
+  // Si proporciona valor numérico
+  if (value.numericValue !== undefined && value.numericValue !== null) {
+    if (!Number.isInteger(value.numericValue)) {
+      errors.push(`El valor para '${itemCode}' debe ser un número entero.`);
+    } else if (value.numericValue < minRange || value.numericValue > maxRange) {
+      errors.push(
+        `El valor ${value.numericValue} para '${itemCode}' está fuera del rango permitido [${minRange}..${maxRange}] (RF-EVAL-06/CA-03).`,
+      );
+    }
+  } else if (!value.textValue || value.textValue.trim().length === 0) {
+    errors.push(`Debe proporcionar una opción válida o indicar preferencia de no responder para '${itemCode}'.`);
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
+/**
+ * Validador puro de completitud de una evaluación antes de calcular resultado final (RF-EVAL-06/CA-01..03)
+ */
+export function validateAssessmentCompleteness(
+  requiredItemCodes: string[],
+  answers: Record<string, Partial<AssessmentAnswerItem>>,
+): { complete: boolean; missingItems: string[]; errors: string[] } {
+  const missingItems: string[] = [];
+  const errors: string[] = [];
+
+  for (const itemCode of requiredItemCodes) {
+    const answer = answers[itemCode];
+    if (!answer) {
+      missingItems.push(itemCode);
+      continue;
+    }
+
+    const hasNumeric = answer.numericValue !== undefined && answer.numericValue !== null;
+    const hasText = Boolean(answer.textValue && answer.textValue.trim().length > 0);
+    const hasOptOut = Boolean(answer.isPreferNotToAnswer);
+
+    if (!hasNumeric && !hasText && !hasOptOut) {
+      missingItems.push(itemCode);
+    }
+  }
+
+  if (missingItems.length > 0) {
+    errors.push(
+      `No se puede procesar el resultado final porque faltan respuestas obligatorias: ${missingItems.join(", ")} (RF-EVAL-06/CA-01).`,
+    );
+  }
+
+  return {
+    complete: missingItems.length === 0,
+    missingItems,
+    errors,
+  };
+}

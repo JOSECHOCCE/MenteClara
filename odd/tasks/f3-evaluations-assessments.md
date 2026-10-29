@@ -1,0 +1,31 @@
+# Bloque F3 — Evaluaciones e Instrumentos Clínicos
+Feature: Evaluaciones psicométricas estructuradas, borradores progresivos con concurrencia optimista, derivación atómica de crisis y aislamiento clínico (Backend).
+Branch: `feature/f3-evaluations-assessments`
+
+## Specs
+
+- S1: "Una evaluación referencia versiones inequívocas; no aceptar ítems de versión ajena ni cambiar configuración histórica (RF-EVAL-01, RF-EVAL-06, RF-RULE-07, HU-EVAL-01, HU-EVAL-02)."
+- S2: "Retomar conserva respuestas/versiones; PATCH de revision vieja 409; borrador no genera resultado/QR automáticamente (RF-EVAL-01/CA-03, RF-EVAL-05, HU-EVAL-03)."
+- S3: "DELETE procesado falla; dueño borra draft; retirada no aplica umbrales nuevos al borrador silenciosamente (RF-EVAL-08, HU-EVAL-04)."
+- S4: "Rangos y obligatoriedad respetados; prefer-not-to-answer complementario no bloquea instrumentos completos (RF-EVAL-06/CA-01..03, HU-EVAL-02)."
+- S5: "Completo válido produce 201; crítico produce guía 422 y sin orientación ordinaria; retry no duplica ni altera versión (RF-EVAL-07, RF-RULE-04, RF-CRISIS-05, HU-EVAL-05, HU-CRISIS-01)."
+- S6: "StudentB/admin no ve detalle; cambio de reglas no altera resultado anterior; historial distingue CRISIS_ROUTED (RF-EVAL-09, RNF-SEC-03, RNF-SEC-04, HU-EVAL-06)."
+- S7: "Reporte evidencia por caso con commit/env; fallos bloquean cierre F3; contador llamadas proveedor cero (RF-EVAL-10, RNF-AUD-01)."
+
+## Tasks
+
+- [x] **CM-EVA-001**: Modelar versiones fijadas y contratos de evaluación (linked `S1`, route `inline`, commit `pending`)
+  - _Dependencias_: CM-RUL-001, CM-RUL-002, CM-CRI-002
+  - _Superficies_: `prisma/schema.prisma`, `packages/contracts/src/assessment.ts`, `apps/api/src/assessment/`, `apps/api/test/`
+  - _Criterios_: Modelos Prisma `Assessment`, `AssessmentInstrument`, `AssessmentAnswer`, `AssessmentResult`; fijación inmutable de versiones de instrumentos y reglas al iniciar el borrador (`RF-RULE-07/CA-01..02`); descargo formal Ley N° 30947 (`RF-EVAL-01/CA-02`); validación de consentimiento previo `GENERAL_PRIVACY` (422 `CONSENT_REQUIRED` si falta, `HU-EVAL-01/CA-02`); endpoints `POST /assessments/drafts` y `GET /assessments/drafts/:id` con Anti-IDOR (403); 19 pruebas nuevas (11 en contracts, 8 en API integración).
+  - _Evidencia_: [`docs/evidencias/eva-001-fixed-versions-assessment-contracts.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/eva-001-fixed-versions-assessment-contracts.md)
+- [ ] **CM-EVA-002**: Guardar borrador progresivo y concurrencia optimista (linked `S2`, route `inline`, commit `pending`)
+- [ ] **CM-EVA-003**: Descartar borrador y control de ciclo de vida (linked `S3`, route `inline`, commit `pending`)
+- [ ] **CM-EVA-005**: Validar integridad y completitud en backend (linked `S4`, route `inline`, commit `pending`)
+- [ ] **CM-EVA-006**: Procesar envío completo con prioridad de crisis (linked `S5`, route `inline`, commit `pending`)
+- [ ] **CM-EVA-008**: Consultar historial de evaluaciones y detalle auditado (linked `S6`, route `inline`, commit `pending`)
+- [ ] **CM-EVA-009**: Probar flujo completo y auditoría final (linked `S7`, route `inline`, commit `pending`)
+
+## Log
+
+- **L1 (Original):** "si" -> Autorización explícita para iniciar el bloque F3 (Evaluaciones e Instrumentos Clínicos) en backend con TDD estricto y deferral de frontend.

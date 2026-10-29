@@ -104,6 +104,7 @@ model User {
   approvedCrisisProtocolVersions CrisisProtocolVersion[] @relation("CrisisProtocolVersionApprovedBy")
   validatedEmergencyContacts     EmergencyContact[]      @relation("EmergencyContactValidatedBy")
   crisisEvents                   CrisisEvent[]           @relation("UserCrisisEvents")
+  assessments                    Assessment[]            @relation("UserAssessments")
 
   @@index([status], map: "idx_users_status")
   @@map("users")
@@ -367,8 +368,9 @@ model ClinicalInstrument {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  versions           InstrumentVersion[]
-  ruleConfigurations RuleConfiguration[]
+  versions              InstrumentVersion[]
+  ruleConfigurations    RuleConfiguration[]
+  assessmentInstruments AssessmentInstrument[]
 
   @@index([category], map: "idx_clinical_instruments_category")
   @@map("clinical_instruments")
@@ -396,9 +398,10 @@ model InstrumentVersion {
   archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  instrument     ClinicalInstrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
-  createdByUser  User?              @relation("InstrumentVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  approvedByUser User?              @relation("InstrumentVersionApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  instrument            ClinicalInstrument     @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  createdByUser         User?                  @relation("InstrumentVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  approvedByUser        User?                  @relation("InstrumentVersionApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  assessmentInstruments AssessmentInstrument[]
 
   @@unique([instrumentId, versionNumber], map: "uq_instrument_versions_instrument_version")
   @@index([instrumentId, status], map: "idx_instrument_versions_instrument_status")
@@ -429,9 +432,10 @@ model RuleConfiguration {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  instrument     ClinicalInstrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
-  createdByUser  User?              @relation("RuleConfigurationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  approvedByUser User?              @relation("RuleConfigurationApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  instrument            ClinicalInstrument     @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  createdByUser         User?                  @relation("RuleConfigurationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  approvedByUser        User?                  @relation("RuleConfigurationApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  assessmentInstruments AssessmentInstrument[]
 
   @@unique([instrumentId, versionNumber], map: "uq_rule_configurations_instrument_version")
   @@index([instrumentId, status], map: "idx_rule_configurations_instrument_status")
@@ -536,6 +540,89 @@ model CrisisEvent {
   @@index([createdAt], map: "idx_crisis_events_created")
   @@index([triggerSource], map: "idx_crisis_events_trigger")
   @@map("crisis_events")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio Assessment / Evaluaciones Psicométricas (Bloque F3 / CM-EVA-001)
+// Modelado de evaluaciones, instrumentos fijados, respuestas y resultados locales
+// ------------------------------------------------------------------------------
+model Assessment {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  status       String    @default("DRAFT") @db.VarChar(30) // DRAFT, SUBMITTED, PROCESSED, CRISIS_ROUTED, DISCARDED
+  revision     Int       @default(1)
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  submittedAt  DateTime? @map("submitted_at") @db.Timestamptz(6)
+  processedAt  DateTime? @map("processed_at") @db.Timestamptz(6)
+  discardedAt  DateTime? @map("discarded_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User                   @relation("UserAssessments", fields: [userId], references: [id], onDelete: Cascade)
+  instruments AssessmentInstrument[]
+  answers     AssessmentAnswer[]
+  results     AssessmentResult[]
+
+  @@index([userId, status], map: "idx_assessments_user_status")
+  @@index([createdAt], map: "idx_assessments_created")
+  @@map("assessments")
+}
+
+model AssessmentInstrument {
+  id                      String   @id @default(uuid()) @db.Uuid
+  assessmentId            String   @map("assessment_id") @db.Uuid
+  instrumentId            String   @map("instrument_id") @db.Uuid
+  instrumentVersionId     String   @map("instrument_version_id") @db.Uuid
+  ruleConfigurationId     String?  @map("rule_configuration_id") @db.Uuid
+  instrumentCode          String   @map("instrument_code") @db.VarChar(50)
+  instrumentVersionNumber Int      @map("instrument_version_number")
+  ruleVersionNumber       Int?     @map("rule_version_number")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  assessment        Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  instrument        ClinicalInstrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  instrumentVersion InstrumentVersion  @relation(fields: [instrumentVersionId], references: [id], onDelete: Cascade)
+  ruleConfiguration RuleConfiguration? @relation(fields: [ruleConfigurationId], references: [id], onDelete: SetNull)
+
+  @@unique([assessmentId, instrumentId], map: "uq_assessment_instruments_assessment_instrument")
+  @@index([assessmentId], map: "idx_assessment_instruments_assessment")
+  @@map("assessment_instruments")
+}
+
+model AssessmentAnswer {
+  id                  String   @id @default(uuid()) @db.Uuid
+  assessmentId        String   @map("assessment_id") @db.Uuid
+  instrumentCode      String   @map("instrument_code") @db.VarChar(50)
+  itemCode            String   @map("item_code") @db.VarChar(50)
+  numericValue        Int?     @map("numeric_value") @db.SmallInt
+  textValue           String?  @map("text_value") @db.Text
+  isPreferNotToAnswer Boolean  @default(false) @map("is_prefer_not_to_answer")
+  answeredAt          DateTime @default(now()) @map("answered_at") @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assessmentId, itemCode], map: "uq_assessment_answers_assessment_item")
+  @@index([assessmentId, instrumentCode], map: "idx_assessment_answers_assessment_instrument")
+  @@map("assessment_answers")
+}
+
+model AssessmentResult {
+  id                  String   @id @default(uuid()) @db.Uuid
+  assessmentId        String   @map("assessment_id") @db.Uuid
+  instrumentCode      String   @map("instrument_code") @db.VarChar(50)
+  score               Int?     @map("score") @db.SmallInt
+  orientationLevel    String   @map("orientation_level") @db.VarChar(50)
+  ruleVersionApplied  Int      @map("rule_version_applied")
+  explanationSnapshot Json     @map("explanation_snapshot") @db.JsonB
+  calculatedAt        DateTime @default(now()) @map("calculated_at") @db.Timestamptz(6)
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assessmentId, instrumentCode], map: "uq_assessment_results_assessment_instrument")
+  @@index([assessmentId], map: "idx_assessment_results_assessment")
+  @@map("assessment_results")
 }
 
 

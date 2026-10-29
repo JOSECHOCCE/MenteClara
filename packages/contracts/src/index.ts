@@ -2405,3 +2405,7 @@ export * from "./rules";
 // Dominio Crisis / Seguridad Inmediata (CM-CRI-001, CM-CRI-002 / RF-CRISIS-01, RF-CRISIS-02, DEC-P02)
 export * from "./crisis";
 export * from "./crisis-policy";
+
+// Dominio Assessment / Evaluaciones e Instrumentos Clínicos (Bloque F3 / CM-EVA-001)
+export * from "./assessment";
+
