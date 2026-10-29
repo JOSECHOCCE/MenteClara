@@ -1,0 +1,25 @@
+# Bloque F4 — Simulador de Primera Visita y Checklist Clínico
+Feature: Simulador de primera visita presencial, recorrido por etapas y escenarios versionados, eventos de avance minimizados y checklist personal privado con Anti-IDOR (Backend).
+Branch: `feature/f4-simulator-checklist`
+
+## Specs
+
+- S1: "Vincular etapas/escenarios a versión aprobada publicada; orden encargado registro enfermería triaje espera psicología; no agenda digital (RF-SIM-01, RF-SIM-02, RF-SIM-03, HU-SIM-02, HU-SIM-03, HU-SIM-05)."
+- S2: "Completar /simulator/stages y detalle/escenarios; frases opcionales y confidencialidad basada en revisión; no evaluación requerida (RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU-SIM-05)."
+- S3: "Eventos idempotentes etapa consultada/escenario/recorrido sin respuestas personales; catálogo eventos permitido y agregación posterior (RF-SIM-07, RNF-SEC-04)."
+- S4: "Contratos crear/listar/detalle/patch/delete, revision, ownership e ítems editables; no compartir con profesional automáticamente; StudentB denegado (RF-SIM-06, HU-SIM-04, RNF-SEC-04)."
+
+## Tasks
+
+- [x] **CM-SIM-001**: Modelar etapas del simulador y estados de recorrido (linked `S1`, route `inline`, commit `65465ae`)
+  - _Dependencias_: CM-CNT-004
+  - _Superficies_: `prisma/schema.prisma`, `packages/contracts/src/simulator.ts`, `packages/contracts/src/simulator.spec.ts`
+  - _Criterios_: Modelos Prisma `SimulatorStage`, `SimulatorScenario`; enums `SimulatorStageCode`, `SimulatorScenarioCode`, `SimulatorStatus`; descargo canónico `CANONICAL_SIMULATOR_DISCLAIMER` (Ley N° 30947, prohibición categórica de agenda digital, orden presencial de llegada); validadores puros `validateSimulatorStageOrder`, `assertNoDigitalBooking`, `isStagePublishedAndActive`, `canNavigateDirectlyToStage`, `validateConfidentialityDisclaimer`, `validateSuggestedPhraseIsOptional`; seed canónico con las 4 etapas y 5 escenarios de incertidumbre (`RF-SIM-01..05`, `HU-SIM-02..05`); 15 pruebas unitarias passing.
+  - _Evidencia_: [`docs/evidencias/sim-001-stages-journey-states.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/sim-001-stages-journey-states.md)
+- [ ] **CM-SIM-002**: Exponer recorrido y escenarios con navegación libre (linked `S2`, route `inline`, commit `pending`)
+- [ ] **CM-SIM-004**: Registrar eventos de avance con idempotencia y minimización (linked `S3`, route `inline`, commit `pending`)
+- [ ] **CM-CHK-001**: Persistir checklist personal con CRUD propio y Anti-IDOR (linked `S4`, route `inline`, commit `pending`)
+
+## Log
+
+- **L1 (Original):** "1" -> Autorización explícita para iniciar el bloque F4 (Simulador de Primera Visita y Checklist — Backend) con ejecución estricta tarea por tarea.
