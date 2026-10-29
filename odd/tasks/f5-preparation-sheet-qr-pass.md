@@ -16,7 +16,7 @@ Branch: `feature/f5-preparation-sheet-qr-pass`
 
 ## Tasks
 
-- [ ] **CM-FIC-001**: Implementar ficha privada y control de revisión (linked `S1`, route `inline`, commit `pending`)
+- [x] **CM-FIC-001**: Implementar ficha privada y control de revisión (linked `S1`, route `inline`, commit `c1c59c1`, evidence: `docs/evidencias/fic-001-preparation-sheet-crud-anti-idor.md`)
 - [ ] **CM-QRP-001**: Modelar pase QR y previsualizaciones (linked `S2`, route `inline`, commit `pending`)
 - [ ] **CM-QRP-002**: Generar previsualización voluntaria con proyección inmutable (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-QRP-003**: Cifrar token y payload QR con AES-256-GCM (linked `S4`, route `inline`, commit `pending`)
@@ -29,3 +29,4 @@ Branch: `feature/f5-preparation-sheet-qr-pass`
 ## Log
 
 - **L1 (Original):** "adelante, reucera e starea por tarea" -> Autorización explícita para iniciar el bloque F5 (Ficha Privada y Pase QR Voluntario — Backend) con ejecución estricta tarea por tarea.
+- **L2 (CM-FIC-001):** Implementado CRUD de ficha privada con límites de texto, Anti-IDOR estricto (403), concurrencia optimista (409 ante expectedRevision discrepante) y sanitización XSS. 23 pruebas pasando (10 contracts + 13 service). Commit c1c59c1.
