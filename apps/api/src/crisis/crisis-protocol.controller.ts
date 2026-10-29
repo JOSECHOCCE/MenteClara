@@ -60,6 +60,17 @@ export class CrisisProtocolController {
   }
 
   /**
+   * Obtiene la guía de orientación urgente con recursos seguros y contingencia de alta disponibilidad (CM-CRI-003).
+   * RF-CRISIS-03, RF-CRISIS-04, RNF-DISP-01, HU-CRISIS-02.
+   * Requiere sesión activa de estudiante (no @Public()).
+   */
+  @Get("guidance")
+  @HttpCode(HttpStatus.OK)
+  async getStudentGuidance(@CurrentUser() user: AuthenticatedUser) {
+    return this.crisisService.getStudentGuidance(user.id);
+  }
+
+  /**
    * Lista todos los protocolos con sus versiones.
    * Restringido a revisores clínicos y administradores.
    */

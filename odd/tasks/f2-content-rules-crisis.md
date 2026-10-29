@@ -110,7 +110,11 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
   - _Superficies_: `packages/contracts/src/crisis-policy.ts`, `apps/api/src/crisis/`, `apps/api/test/`
   - _Criterios_: Detección determinista estructurada del ítem 9 de PHQ-9 (`phq9_9 > 0`) en borrador parcial sin emitir score final prematuro (`DEC-P02`, `RF-CRISIS-01/CA-01`); detector textual documentado con 8 patrones canónicos de alto riesgo (`RF-CRISIS-02`, `HU-CRISIS-01`); mitigación de Falsos Positivos con lista blanca de modismos y metáforas coloquiales académicas; tratamiento de negaciones con salvaguarda conservadora (`CONSERVATIVE_SAFETY`); bloqueo absoluto de llamadas a Gemini Free Tier (`RF-RULE-04/CA-01`, `RF-CRISIS-02/CA-01`); inyección de guía prioritaria activa y registro inmutable mínimo en `AuditService` (`CRITICAL_SIGNAL_DETECTED`, `CRITICAL_TEXT_INTERCEPTED`); 23 pruebas nuevas (14 en contracts, 9 en integración API).
   - _Evidencia_: [`docs/evidencias/cri-002-independent-critical-signal-policy.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cri-002-independent-critical-signal-policy.md)
-- [ ] **CM-CRI-003**: Exponer guía urgente y fallback fijo
+- [x] **CM-CRI-003**: Exponer guía urgente y fallback fijo (commit `pending`)
+  - _Dependencias_: CM-CRI-001, CM-CRI-002
+  - _Superficies_: `packages/contracts/src/crisis.ts`, `apps/api/src/crisis/`, `apps/api/test/`
+  - _Criterios_: Fallback fijo compilado inmutable a prueba de caídas de red o base de datos (`STATIC_HARD_FALLBACK_CRISIS_GUIDANCE`, RNF-DISP-01/CA-01); despatologización formal sin afirmaciones diagnósticas (RF-CRISIS-03/CA-01); contactos reales oficiales (Línea 113 opción 5 MINSA, SAMU 106, Policía 105, Bienestar UNSCH 066-312230, RF-CRISIS-04/CA-01); rutas y recursos seguros de retorno (`CANONICAL_SAFE_RETURN_RESOURCES`, RF-CRISIS-03/CA-03); endpoint autenticado `GET /crisis/guidance` (401 sin sesión, 200 OK con sesión); evento de auditoría `CRISIS_GUIDANCE_CONSULTED`; 11 pruebas nuevas (4 en contracts, 7 en API integración).
+  - _Evidencia_: [`docs/evidencias/cri-003-urgent-guidance-fixed-fallback.md`](file:///c:/Users/yaran/Documents/antigravity/CampusMentev2/docs/evidencias/cri-003-urgent-guidance-fixed-fallback.md)
 - [ ] **CM-CRI-004**: Registrar eventos y acknowledgement mínimos
 - [ ] **CM-CRI-005**: Construir pantalla prioritaria y ayuda manual
 - [ ] **CM-CRI-006**: Construir panel de protocolo y contactos

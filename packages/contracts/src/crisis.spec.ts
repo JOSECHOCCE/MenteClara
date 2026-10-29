@@ -8,6 +8,8 @@ import {
   validateCrisisProtocolForPublishing,
   EmergencyContact,
   CrisisProtocolVersionDefinition,
+  STATIC_HARD_FALLBACK_CRISIS_GUIDANCE,
+  CANONICAL_SAFE_RETURN_RESOURCES,
 } from "./crisis.js";
 
 describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001 / RF-CRISIS-04, RF-CRISIS-07)", () => {
@@ -204,6 +206,32 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
       const val = validateCrisisProtocolForPublishing(version);
       expect(val.valid).toBe(true);
       expect(val.errors).toHaveLength(0);
+    });
+  });
+
+  describe("Fallback Estático Incondicional y Recursos Seguros (CM-CRI-003 / RF-CRISIS-03, RNF-DISP-01)", () => {
+    it("provee un fallback estático a prueba de caídas de red o base de datos (RNF-DISP-01/CA-01)", () => {
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE).toBeDefined();
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.fallbackMode).toBe("HARD_STATIC_FALLBACK");
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.contacts.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it("no afirma diagnósticos clínicos patologizantes en el fallback (RF-CRISIS-03/CA-01)", () => {
+      const text = `${STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.title} ${STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.generalGuidance}`;
+      expect(text).not.toMatch(/\b(usted padece|diagnóstico de|trastorno depresivo mayor|patología mental)\b/i);
+      expect(text).toContain("no realiza diagnósticos clínicos");
+    });
+
+    it("evita consejos improvisados y provee pasos estructurados inmutables (RF-CRISIS-03/CA-02)", () => {
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps.length).toBeGreaterThanOrEqual(3);
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps[0]).toContain("Mantente a salvo");
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps.some((s) => s.includes("113"))).toBe(true);
+    });
+
+    it("incorpora rutas y recursos seguros de retorno para el estudiante (RF-CRISIS-03/CA-03)", () => {
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.safeResources.length).toBeGreaterThanOrEqual(2);
+      expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.route === "/content/library")).toBe(true);
+      expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.route.includes("wellbeing"))).toBe(true);
     });
   });
 });

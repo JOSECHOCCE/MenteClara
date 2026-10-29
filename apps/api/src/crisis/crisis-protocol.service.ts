@@ -11,6 +11,8 @@ import {
   CrisisProtocolStatus,
   CANONICAL_CRISIS_DISCLAIMER,
   CANONICAL_EMERGENCY_CONTACTS,
+  CANONICAL_SAFE_RETURN_RESOURCES,
+  STATIC_HARD_FALLBACK_CRISIS_GUIDANCE,
   validateCrisisProtocolForPublishing,
   ActiveCrisisGuidanceResponse,
   EmergencyContact,
@@ -66,8 +68,10 @@ export class CrisisProtocolService {
         ],
         disclaimer: CANONICAL_CRISIS_DISCLAIMER,
         contacts: [...CANONICAL_EMERGENCY_CONTACTS],
+        safeResources: [...CANONICAL_SAFE_RETURN_RESOURCES],
         isDemo: true,
         contactValidation: false, // RF-CRISIS-04/CA-03
+        fallbackMode: "DEMO_CONTINGENCY",
         warningMessage:
           "Entorno sin protocolo validado específico publicado. El sistema muestra los canales oficiales de auxilio canónicos institucionales y no inventa números (RF-CRISIS-04/CA-03).",
       };
@@ -101,13 +105,50 @@ export class CrisisProtocolService {
       immediateSteps: publishedVersion.immediateSteps as string[],
       disclaimer: CANONICAL_CRISIS_DISCLAIMER,
       contacts: contacts.length > 0 ? contacts : [...CANONICAL_EMERGENCY_CONTACTS],
+      safeResources: [...CANONICAL_SAFE_RETURN_RESOURCES],
       isDemo: publishedVersion.isDemo,
       contactValidation: hasValidatedContacts,
+      fallbackMode: "ACTIVE_PUBLISHED",
       warningMessage:
         !hasValidatedContacts && publishedVersion.isDemo
           ? "Entorno de demostración con contactos pendientes de validación profesional antes de uso real (RF-CRISIS-04/CA-03)."
           : undefined,
     };
+  }
+
+  /**
+   * Obtiene la guía de orientación urgente y contactos de seguridad para el estudiante autenticado (CM-CRI-003)
+   * Requisitos: RF-CRISIS-03, RF-CRISIS-04, RNF-DISP-01, HU-CRISIS-02.
+   * - Requiere sesión de estudiante autenticado.
+   * - Registra evento de auditoría CRISIS_GUIDANCE_CONSULTED.
+   * - En caso de falla catastrófica de base de datos o conectividad, responde incondicionalmente
+   *   con STATIC_HARD_FALLBACK_CRISIS_GUIDANCE garantizando alta disponibilidad (RNF-DISP-01/CA-01).
+   */
+  async getStudentGuidance(userId: string): Promise<ActiveCrisisGuidanceResponse> {
+    let guidance: ActiveCrisisGuidanceResponse;
+    try {
+      guidance = await this.getActiveProtocol();
+    } catch {
+      // RNF-DISP-01/CA-01: Fallback fijo inmutable ante caídas de red o base de datos
+      guidance = STATIC_HARD_FALLBACK_CRISIS_GUIDANCE;
+    }
+
+    try {
+      await this.auditService.record({
+        action: "CRISIS_GUIDANCE_CONSULTED",
+        entityType: "CrisisGuidance",
+        entityId: guidance.protocolCode,
+        actorId: userId,
+        metadata: {
+          fallbackMode: guidance.fallbackMode,
+          isDemo: guidance.isDemo,
+        },
+      });
+    } catch {
+      // La auditoría no debe bloquear la entrega de asistencia urgente de crisis
+    }
+
+    return guidance;
   }
 
   /**

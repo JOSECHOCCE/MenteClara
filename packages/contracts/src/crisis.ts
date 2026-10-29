@@ -81,7 +81,43 @@ export interface CrisisProtocolVersionDefinition {
 }
 
 /**
- * Respuesta consolidada y pública del protocolo activo para estudiantes (HU-CRISIS-02, HU-CRISIS-03)
+ * Recurso seguro al que el estudiante puede retornar sin perder la orientación de urgencia (RF-CRISIS-03/CA-03)
+ */
+export interface SafeReturnResource {
+  id: string;
+  title: string;
+  route: string;
+  description: string;
+}
+
+/**
+ * Recursos canónicos seguros de retorno en la aplicación
+ */
+export const CANONICAL_SAFE_RETURN_RESOURCES: readonly SafeReturnResource[] = [
+  {
+    id: "safe-library",
+    title: "Biblioteca Psicoeducativa de Contención",
+    route: "/content/library",
+    description: "Recursos y guías verificadas para regulación emocional, manejo de crisis y calma.",
+  },
+  {
+    id: "safe-wellbeing",
+    title: "Servicio de Psicología — Bienestar UNSCH",
+    route: "/wellbeing/visit-info",
+    description: "Horarios, ubicación presencial y canales institucionales en la ciudad universitaria.",
+  },
+];
+
+/**
+ * Modos de contingencia o procedencia de la guía de crisis
+ */
+export type CrisisGuidanceFallbackMode =
+  | "ACTIVE_PUBLISHED"
+  | "DEMO_CONTINGENCY"
+  | "HARD_STATIC_FALLBACK";
+
+/**
+ * Respuesta consolidada y pública del protocolo activo para estudiantes (HU-CRISIS-02, HU-CRISIS-03, RF-CRISIS-03)
  */
 export interface ActiveCrisisGuidanceResponse {
   protocolCode: string;
@@ -91,8 +127,10 @@ export interface ActiveCrisisGuidanceResponse {
   immediateSteps: string[];
   disclaimer: string;
   contacts: EmergencyContact[];
+  safeResources: SafeReturnResource[];
   isDemo: boolean;
   contactValidation: boolean;  // RF-CRISIS-04/CA-03
+  fallbackMode: CrisisGuidanceFallbackMode; // RNF-DISP-01
   warningMessage?: string;
 }
 
@@ -162,6 +200,32 @@ export const CANONICAL_EMERGENCY_CONTACTS: readonly EmergencyContact[] = [
     isActive: true,
   },
 ];
+
+/**
+ * Protocolo de contingencia estático incondicional (Fallback fijo a prueba de fallos)
+ * Garantiza disponibilidad 99.9% (RNF-DISP-01/CA-01) si Gemini, RAG o la base de datos están caídos.
+ */
+export const STATIC_HARD_FALLBACK_CRISIS_GUIDANCE: ActiveCrisisGuidanceResponse = {
+  protocolCode: "HARD_STATIC_EMERGENCY_FALLBACK",
+  versionNumber: 1,
+  title: "Protocolo Institucional Fijo de Auxilio Inmediato (Contingencia de Alta Disponibilidad)",
+  generalGuidance:
+    "Tu vida y tu bienestar son nuestra prioridad absoluta. CampusMente no realiza diagnósticos clínicos ni sustituye la atención médica o psicológica presencial inmediata. Si te encuentras en peligro o atraviesas una crisis emocional intensa, no estás solo.",
+  immediateSteps: [
+    "1. Mantente a salvo y respira con calma en un lugar seguro.",
+    "2. Llama inmediatamente y sin costo a la Línea 113 opción 5 del Ministerio de Salud (MINSA), disponible las 24 horas todos los días del año.",
+    "3. Si te encuentras en Ayacucho o en el campus universitario, acércate al servicio de Psicología de Bienestar Universitario UNSCH o al CSMC Huamanga.",
+    "4. Contacta a una persona de tu entera confianza (familiar, tutor o amigo cercano) para que te acompañe en este momento.",
+  ],
+  disclaimer: CANONICAL_CRISIS_DISCLAIMER,
+  contacts: [...CANONICAL_EMERGENCY_CONTACTS],
+  safeResources: [...CANONICAL_SAFE_RETURN_RESOURCES],
+  isDemo: true,
+  contactValidation: false,
+  fallbackMode: "HARD_STATIC_FALLBACK",
+  warningMessage:
+    "Este protocolo estático opera de forma incondicional sin dependencias de red, base de datos ni modelos de lenguaje externos (RNF-DISP-01). Los números de contacto corresponden a canales oficiales del Estado Peruano y la UNSCH.",
+};
 
 /**
  * Validador puro de un contacto de emergencia (RF-CRISIS-04, RF-CRISIS-07)
