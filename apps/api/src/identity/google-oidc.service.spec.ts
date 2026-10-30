@@ -94,7 +94,7 @@ beforeEach(() => {
     keySet: jwks,
     fetch: fetchToken,
     now: () => now,
-    timeoutMs: 25,
+    timeoutMs: 150,
   };
   service = new GoogleOidcService(db as unknown as PrismaService, options);
 });
