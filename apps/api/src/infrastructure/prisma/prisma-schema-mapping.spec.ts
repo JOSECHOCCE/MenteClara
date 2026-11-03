@@ -17,4 +17,25 @@ describe("Prisma Session physical mapping", () => {
       false,
     );
   });
+
+  it("mapea ContentChunk y EmbeddingJob a content_chunks y embedding_jobs con dedupKey único", () => {
+    const chunk = Prisma.dmmf.datamodel.models.find(
+      (model) => model.name === "ContentChunk",
+    );
+    const job = Prisma.dmmf.datamodel.models.find(
+      (model) => model.name === "EmbeddingJob",
+    );
+
+    expect(chunk?.dbName).toBe("content_chunks");
+    expect(job?.dbName).toBe("embedding_jobs");
+
+    const chunkDedup = chunk?.fields.find((f) => f.name === "dedupKey");
+    const jobDedup = job?.fields.find((f) => f.name === "dedupKey");
+
+    expect(chunkDedup?.dbName).toBe("dedup_key");
+    expect(chunkDedup?.isUnique).toBe(true);
+
+    expect(jobDedup?.dbName).toBe("dedup_key");
+    expect(jobDedup?.isUnique).toBe(true);
+  });
 });

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   assertEmbeddingDimensionCompatible,
   assertEmbeddingsPayloadAllowed,
+  assertNoMixedEmbeddings,
+  buildChunkDedupKey,
+  buildJobDedupKey,
   computeSyntheticEmbedding,
   cosineSimilarity,
   DEFAULT_EMBEDDING_DIMENSION,
@@ -9,7 +12,9 @@ import {
   EMBEDDING_SUPPORTED_MODELS,
   EmbeddingDimensionMismatchError,
   EmbeddingPayloadProhibitedError,
+  filterActivePublishedChunks,
   getEmbeddingModelConfig,
+  splitTextIntoChunks,
   validateEmbeddingRequestDto,
   validateEmbeddingResultDto,
 } from "./embeddings";
@@ -186,6 +191,112 @@ describe("Dominio RAG / Contratos y Configuración de Embeddings (CM-RAG-001 / S
       });
       expect(wrongDim.success).toBe(false);
       expect(wrongDim.error).toMatch(/768 dimensiones/i);
+    });
+  });
+
+  describe("Modelado de Chunks, Fragmentación y Deduplicación (CM-RAG-002 / S2)", () => {
+    it("splitTextIntoChunks divide texto respetando límites de párrafos sin fragmentar a la mitad", () => {
+      const longText = `
+# Párrafo 1: Introducción al manejo del estrés universitario.
+El estrés académico surge como respuesta ante demandas evaluativas intensas. Es natural experimentar cierta activación fisiológica antes de rendir exámenes complejos.
+
+# Párrafo 2: Técnicas de regulación emocional.
+La respiración profunda ayuda a desacelerar la frecuencia cardíaca. Inhalar en cuatro tiempos y exhalar en seis tiempos activa el sistema nervioso parasimpático.
+
+# Párrafo 3: Organización y planificación.
+El uso de una agenda semanal y la priorización de entregas evita la procrastinación y la acumulación de fatiga cognitiva en semanas de parciales.
+      `.trim();
+
+      const chunks = splitTextIntoChunks(longText, { maxChunkChars: 300 });
+      expect(chunks.length).toBeGreaterThanOrEqual(2);
+      for (const chunk of chunks) {
+        expect(chunk.length).toBeLessThanOrEqual(350);
+        expect(chunk.trim().length).toBeGreaterThan(0);
+      }
+    });
+
+    it("buildChunkDedupKey genera clave única consistente para prevenir duplicados ante retry", () => {
+      const key1 = buildChunkDedupKey("ver-123", "text-embedding-004", 0);
+      const key2 = buildChunkDedupKey("ver-123", "text-embedding-004", 0);
+      const key3 = buildChunkDedupKey("ver-123", "text-embedding-004", 1);
+
+      expect(key1).toBe("ver-123:text-embedding-004:0");
+      expect(key1).toBe(key2);
+      expect(key1).not.toBe(key3);
+    });
+
+    it("buildJobDedupKey genera clave de idempotencia para la cola de jobs de indexación", () => {
+      const jobKey = buildJobDedupKey("ver-123", "INDEX", "text-embedding-004");
+      expect(jobKey).toBe("ver-123:INDEX:text-embedding-004");
+    });
+
+    it("assertNoMixedEmbeddings prohíbe terminantemente mezclar modelos o dimensiones en búsqueda", () => {
+      expect(() => {
+        assertNoMixedEmbeddings("text-embedding-004", "text-embedding-004", 768, 768);
+      }).not.toThrow();
+
+      expect(() => {
+        assertNoMixedEmbeddings("text-embedding-004", "synthetic-hash-768", 768, 768);
+      }).toThrow(EmbeddingDimensionMismatchError);
+
+      expect(() => {
+        assertNoMixedEmbeddings("text-embedding-004", "text-embedding-004", 768, 1536);
+      }).toThrow(EmbeddingDimensionMismatchError);
+    });
+
+    it("filterActivePublishedChunks excluye versiones archivadas o borradores incluso si el chunk sigue ACTIVE (atraso de índice)", () => {
+      const now = new Date("2026-11-03T12:00:00Z");
+
+      const chunks = [
+        {
+          id: "chunk-1",
+          status: "ACTIVE",
+          versionStatus: "PUBLISHED",
+          validFrom: new Date("2026-10-01Z"),
+          validTo: null,
+          archivedAt: null,
+        },
+        {
+          // Índice atrasado: el chunk sigue marcado ACTIVE pero la versión fue ARCHIVADA
+          id: "chunk-2",
+          status: "ACTIVE",
+          versionStatus: "ARCHIVED",
+          validFrom: new Date("2026-10-01Z"),
+          validTo: null,
+          archivedAt: new Date("2026-11-02Z"),
+        },
+        {
+          // Versión aún en borrador
+          id: "chunk-3",
+          status: "ACTIVE",
+          versionStatus: "DRAFT",
+          validFrom: null,
+          validTo: null,
+          archivedAt: null,
+        },
+        {
+          // Versión expirada en fecha
+          id: "chunk-4",
+          status: "ACTIVE",
+          versionStatus: "PUBLISHED",
+          validFrom: new Date("2026-01-01Z"),
+          validTo: new Date("2026-06-01Z"),
+          archivedAt: null,
+        },
+        {
+          // Chunk marcado STALE
+          id: "chunk-5",
+          status: "STALE",
+          versionStatus: "PUBLISHED",
+          validFrom: new Date("2026-10-01Z"),
+          validTo: null,
+          archivedAt: null,
+        },
+      ];
+
+      const validChunks = filterActivePublishedChunks(chunks, now);
+      expect(validChunks).toHaveLength(1);
+      expect(validChunks[0].id).toBe("chunk-1");
     });
   });
 });

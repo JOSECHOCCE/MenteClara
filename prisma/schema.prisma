@@ -311,6 +311,7 @@ model ContentResource {
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   versions ContentVersion[]
+  chunks   ContentChunk[]
 
   @@index([category], map: "idx_content_resources_category")
   @@index([resourceType], map: "idx_content_resources_type")
@@ -338,6 +339,8 @@ model ContentVersion {
   createdByUser  User            @relation("ContentVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   approvedByUser User?           @relation("ContentVersionApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
   reviews        ContentReview[]
+  chunks         ContentChunk[]
+  embeddingJobs  EmbeddingJob[]
 
   @@unique([contentResourceId, versionNumber], map: "uq_content_versions_resource_version")
   @@index([contentResourceId, status], map: "idx_content_versions_resource_status")
@@ -359,6 +362,55 @@ model ContentReview {
   @@index([contentVersionId], map: "idx_content_reviews_version")
   @@index([reviewerUserId], map: "idx_content_reviews_reviewer")
   @@map("content_reviews")
+}
+
+// ------------------------------------------------------------------------------
+// Dominio RAG / Chunks Vectoriales e Indexación Reintentable (DOC-11 §7 / CM-RAG-002)
+// ------------------------------------------------------------------------------
+model ContentChunk {
+  id                String   @id @default(uuid()) @db.Uuid
+  contentVersionId  String   @map("content_version_id") @db.Uuid
+  contentResourceId String   @map("content_resource_id") @db.Uuid
+  chunkIndex        Int      @map("chunk_index")
+  modelId           String   @map("model_id") @db.VarChar(100)
+  dimension         Int      @map("dimension")
+  text              String   @db.Text
+  tokenCount        Int?     @map("token_count")
+  embeddingJson     Json     @map("embedding_json") @db.JsonB
+  embedding         Unsupported("vector(768)")? @map("embedding")
+  status            String   @default("ACTIVE") @db.VarChar(30) // ACTIVE, STALE, ARCHIVED
+  dedupKey          String   @unique(map: "uq_content_chunks_dedup") @map("dedup_key") @db.VarChar(255)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version  ContentVersion  @relation(fields: [contentVersionId], references: [id], onDelete: Cascade)
+  resource ContentResource @relation(fields: [contentResourceId], references: [id], onDelete: Cascade)
+
+  @@index([contentVersionId, status], map: "idx_content_chunks_version_status")
+  @@index([modelId, status], map: "idx_content_chunks_model_status")
+  @@map("content_chunks")
+}
+
+model EmbeddingJob {
+  id               String    @id @default(uuid()) @db.Uuid
+  contentVersionId String    @map("content_version_id") @db.Uuid
+  jobType          String    @map("job_type") @db.VarChar(30) // INDEX, REPLACE, ARCHIVE
+  modelId          String    @map("model_id") @db.VarChar(100)
+  dimension        Int       @map("dimension")
+  status           String    @default("PENDING") @db.VarChar(30) // PENDING, PROCESSING, COMPLETED, FAILED
+  retries          Int       @default(0) @map("retries")
+  maxRetries       Int       @default(3) @map("max_retries")
+  dedupKey         String    @unique(map: "uq_embedding_jobs_dedup") @map("dedup_key") @db.VarChar(255)
+  errorMessage     String?   @map("error_message") @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  version ContentVersion @relation(fields: [contentVersionId], references: [id], onDelete: Cascade)
+
+  @@index([status], map: "idx_embedding_jobs_status")
+  @@index([contentVersionId], map: "idx_embedding_jobs_version")
+  @@map("embedding_jobs")
 }
 
 // ------------------------------------------------------------------------------

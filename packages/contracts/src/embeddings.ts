@@ -10,6 +10,10 @@ export const EMBEDDING_MAX_INPUT_TOKENS = 2048 as const;
 
 export type EmbeddingModel = "text-embedding-004" | "synthetic-hash-768";
 
+export type ChunkStatus = "ACTIVE" | "STALE" | "ARCHIVED";
+export type EmbeddingJobType = "INDEX" | "REPLACE" | "ARCHIVE";
+export type EmbeddingJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+
 export interface EmbeddingModelMetadata {
   provider: "google" | "synthetic";
   dimension: number;
@@ -166,11 +170,13 @@ export function computeSyntheticEmbedding(
   // Normalización L2 (magnitud unitaria para búsqueda por producto punto / coseno)
   let sumSq = 0;
   for (let i = 0; i < dimension; i++) {
-    sumSq += vector[i] * vector[i];
+    const val = vector[i] ?? 0;
+    sumSq += val * val;
   }
   const magnitude = Math.sqrt(sumSq) || 1.0;
   for (let i = 0; i < dimension; i++) {
-    vector[i] = vector[i] / magnitude;
+    const val = vector[i] ?? 0;
+    vector[i] = val / magnitude;
   }
 
   return vector;
@@ -187,9 +193,11 @@ export function cosineSimilarity(a: number[], b: number[]): number {
   let normA = 0;
   let normB = 0;
   for (let i = 0; i < a.length; i++) {
-    dotProduct += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
+    const valA = a[i] ?? 0;
+    const valB = b[i] ?? 0;
+    dotProduct += valA * valB;
+    normA += valA * valA;
+    normB += valB * valB;
   }
   const denominator = Math.sqrt(normA) * Math.sqrt(normB);
   if (denominator === 0) return 0;
@@ -290,4 +298,151 @@ export function validateEmbeddingResultDto(data: unknown): ValidationResult<Embe
       isMock,
     },
   };
+}
+
+// ------------------------------------------------------------------------------
+// Fragmentación, Deduplicación y Filtros de Estado (CM-RAG-002 / S2)
+// ------------------------------------------------------------------------------
+
+/**
+ * Genera una clave determinista única para cada chunk en base a la versión del contenido,
+ * el modelo utilizado y el índice secuencial. Previene duplicados ante retry o crash de jobs.
+ */
+export function buildChunkDedupKey(
+  contentVersionId: string,
+  modelId: string,
+  chunkIndex: number,
+): string {
+  return `${contentVersionId}:${modelId}:${chunkIndex}`;
+}
+
+/**
+ * Genera la clave de deduplicación para la cola de jobs de indexación (outbox).
+ */
+export function buildJobDedupKey(
+  contentVersionId: string,
+  jobType: EmbeddingJobType,
+  modelId: string,
+): string {
+  return `${contentVersionId}:${jobType}:${modelId}`;
+}
+
+/**
+ * Fragmenta un texto largo (generalmente Markdown) respetando límites de párrafos y oraciones.
+ * Evita cortar a mitad de palabras o ideas.
+ */
+export function splitTextIntoChunks(
+  text: string,
+  options?: { maxChunkChars?: number; overlapChars?: number },
+): string[] {
+  const maxChars = options?.maxChunkChars ?? 800;
+  const normalized = text.trim();
+  if (normalized.length === 0) return [];
+
+  if (normalized.length <= maxChars) {
+    return [normalized];
+  }
+
+  const rawParagraphs = normalized.split(/\n\s*\n+/);
+  const chunks: string[] = [];
+  let currentChunk = "";
+
+  for (const para of rawParagraphs) {
+    const trimmedPara = para.trim();
+    if (!trimmedPara) continue;
+
+    if (trimmedPara.length > maxChars) {
+      // Si el párrafo individual es más largo que maxChars, fragmentar por oraciones
+      const sentences = trimmedPara.split(/(?<=[.!?])\s+/);
+      for (const sentence of sentences) {
+        const trimmedSentence = sentence.trim();
+        if (!trimmedSentence) continue;
+
+        if (currentChunk.length + trimmedSentence.length + 1 <= maxChars) {
+          currentChunk = currentChunk ? `${currentChunk} ${trimmedSentence}` : trimmedSentence;
+        } else {
+          if (currentChunk) chunks.push(currentChunk);
+          currentChunk = trimmedSentence;
+        }
+      }
+    } else {
+      if (currentChunk.length + trimmedPara.length + 2 <= maxChars) {
+        currentChunk = currentChunk ? `${currentChunk}\n\n${trimmedPara}` : trimmedPara;
+      } else {
+        if (currentChunk) chunks.push(currentChunk);
+        currentChunk = trimmedPara;
+      }
+    }
+  }
+
+  if (currentChunk) {
+    chunks.push(currentChunk);
+  }
+
+  return chunks.length > 0 ? chunks : [normalized];
+}
+
+/**
+ * Valida que no se mezclen modelos o dimensiones incompatibles en la búsqueda vectorial.
+ * Criterio de aceptación CM-RAG-002: "No mezclar embeddings".
+ */
+export function assertNoMixedEmbeddings(
+  queryModel: string,
+  chunkModel: string,
+  queryDim: number,
+  chunkDim: number,
+): void {
+  if (queryModel !== chunkModel) {
+    throw new EmbeddingDimensionMismatchError(
+      `Modelo incompatible: consulta usa '${queryModel}' pero chunk indexado usa '${chunkModel}'`,
+      queryDim,
+      chunkDim,
+    );
+  }
+  if (queryDim !== chunkDim) {
+    throw new EmbeddingDimensionMismatchError(
+      queryModel,
+      queryDim,
+      chunkDim,
+    );
+  }
+}
+
+/**
+ * Filtro estricto en el momento de servir / consulta:
+ * Criterio de aceptación CM-RAG-002: "estado archivado sigue excluido durante atraso".
+ * Aunque exista un atraso en el job de reindexación y el chunk siga con status ACTIVE,
+ * si la versión está ARCHIVED, no está PUBLISHED, o está fuera de vigencia, se excluye.
+ */
+export function filterActivePublishedChunks<
+  T extends {
+    status: string;
+    versionStatus: string;
+    validFrom?: Date | string | null;
+    validTo?: Date | string | null;
+    archivedAt?: Date | string | null;
+  },
+>(chunks: readonly T[], now: Date = new Date()): T[] {
+  return chunks.filter((chunk) => {
+    // 1. El chunk físico debe estar ACTIVE
+    if (chunk.status !== "ACTIVE") return false;
+
+    // 2. La versión asociada debe estar formalmente en estado PUBLISHED
+    if (chunk.versionStatus !== "PUBLISHED") return false;
+
+    // 3. Si la versión fue archivada, se excluye inmediatamente aunque el chunk no se haya actualizado
+    if (chunk.archivedAt != null) return false;
+
+    // 4. Vigencia temporal
+    if (chunk.validFrom) {
+      const from = new Date(chunk.validFrom);
+      if (from > now) return false;
+    }
+    if (chunk.validTo) {
+      const to = new Date(chunk.validTo);
+      if (to < now) return false;
+    }
+
+    return true;
+  });
 }

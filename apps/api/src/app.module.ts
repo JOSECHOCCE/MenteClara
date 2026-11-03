@@ -24,6 +24,7 @@ import { CrisisModule } from "./crisis/index.js";
 import { SimulatorModule } from "./simulator/index.js";
 import { QrModule } from "./qr/index.js";
 import { ProfessionalModule } from "./professional/index.js";
+import { RagModule } from "./rag/index.js";
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ProfessionalModule } from "./professional/index.js";
     SimulatorModule,
     QrModule,
     ProfessionalModule,
+    RagModule,
   ],
   controllers: [CsrfController],
   providers: [
