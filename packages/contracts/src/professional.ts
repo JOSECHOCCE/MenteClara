@@ -279,26 +279,26 @@ export function assertCanMarkPassAttended(
     throw new Error("PASS_NOT_FOUND: El pase QR no existe o no fue especificado.");
   }
 
-  // 1. Validar vinculación exclusiva (S4: otro profesional no marca)
-  if (!pass.boundProfessionalId || pass.boundProfessionalId !== professionalId) {
-    throw new Error(
-      "NOT_BOUND_PROFESSIONAL: Solo el profesional vinculado puede registrar la atención del pase QR (S4, RF-PSY-06).",
-    );
-  }
-
-  // 2. Validar que no haya sido revocado
+  // 1. Validar ciclo de vida y revocación (410 Gone)
   if (pass.status === QrPassStatus.REVOKED || pass.revokedAt) {
     throw new Error(
       "QR_PASS_REVOKED: No se puede marcar atención en un pase QR que ha sido revocado (410 Gone).",
     );
   }
 
-  // 3. Validar vigencia temporal estricta
+  // 2. Validar vigencia temporal estricta (410 Gone)
   const expiryDate = new Date(pass.expiresAt);
   const nowDate = new Date(now);
   if (nowDate.getTime() >= expiryDate.getTime()) {
     throw new Error(
       "QR_PASS_EXPIRED: No se puede marcar atención en un pase QR expirado (410 Gone).",
+    );
+  }
+
+  // 3. Validar vinculación exclusiva (S4: otro profesional no marca)
+  if (!pass.boundProfessionalId || pass.boundProfessionalId !== professionalId) {
+    throw new Error(
+      "NOT_BOUND_PROFESSIONAL: Solo el profesional vinculado puede registrar la atención del pase QR (S4, RF-PSY-06).",
     );
   }
 
