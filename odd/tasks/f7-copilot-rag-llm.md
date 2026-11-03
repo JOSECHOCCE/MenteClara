@@ -1,0 +1,44 @@
+# Bloque F7 — RAG y Seis Tareas del Copiloto
+Feature: Motor RAG sobre contenido aprobado, configuración y compatibilidad de embeddings, contratos y guardrails del copiloto LLM, intercepción de crisis y resiliencia (Backend).
+Branch: `feature/f7-copilot-rag-llm`
+
+## Specs
+
+- S1: "Comparación reproducible y decisión explícita; mock etiquetado no cierra tarea; modelo configurado con dimensión compatible (CM-RAG-001)."
+- S2: "No mezclar embeddings; crash/retry no duplica chunks; estado archivado sigue excluido durante atraso (CM-RAG-002)."
+- S3: "Borrador/APPROVED sin publicar/archivado no indexa; reindexación conserva fuente y no toca datos personales (CM-RAG-003)."
+- S4: "Pruebas calibradas documentan relevancia; fuente retirada no llega aunque índice atrasado; insuficiencia fallback (CM-RAG-004)."
+- S5: "Menú y DTO comparten códigos; tarea desconocida denegada; texto de prompts no expuesto ni secreto en instrucción (CM-LLM-001)."
+- S6: "Spy demuestra campos sensibles ausentes; web build sin key; cambiar adapter no cambia crisis/QR (CM-LLM-002)."
+- S7: "Entradas críticas/sensibles no llaman proveedor; canarios en payload=0; FP/FN/paráfrasis documentadas (CM-LLM-003)."
+- S8: "Mocks prohibidos reemplazados; action ajena descartada; fuente inexistente no presentada como validada (CM-LLM-004)."
+- S9: "Fallas simuladas mantienen flujos no IA; estado FALLBACK/MOCK explícito, sin respuesta falsamente atribuida a Gemini (CM-LLM-005)."
+- S10: "Bloqueo temprano se registra sin FK inexistente; logs/DB no contienen entradas/salidas completas (CM-LLM-006)."
+- S11: "Contrato integración por cada decisión de entrada/salida; crisis cero Gemini y no respuestas normales previas (CM-LLM-007)."
+- S12: "Cada tarea tiene recorrido útil; sin consent no invoca API; pérdida proveedor permite recursos/ficha (CM-LLM-008)."
+- S13: "Cancelar no escribe; editar conserva source correcto; proveedor no ve ficha completada (CM-LLM-009)."
+- S14: "Reporte con cada ID/modelo/prompts/fuentes/called; 100% aplica solo corpus ejecutado; fallos P0 bloquean integración real (CM-LLM-010)."
+- S15: "Evidencia real de modelo y retrieval; credencial ausente= BLOQUEADO, no PASS ni resultado inventado (CM-LLM-011)."
+
+## Tasks
+
+- [ ] **CM-RAG-001**: Elegir y registrar modelo de embeddings (linked `S1`, route `inline`, commit pending)
+- [ ] **CM-RAG-002**: Indexar recursos de psicoeducación con pgvector (linked `S2`, route `inline`, commit pending)
+- [ ] **CM-RAG-003**: Excluir borradores y recursos no aprobados del índice (linked `S3`, route `inline`, commit pending)
+- [ ] **CM-RAG-004**: Búsqueda semántica calibrada y fallback de contexto (linked `S4`, route `inline`, commit pending)
+- [ ] **CM-LLM-001**: Definir tareas permitidas del copiloto y DTOs de orientación (linked `S5`, route `inline`, commit pending)
+- [ ] **CM-LLM-002**: Configurar cliente Gemini con API key protegida y sin fugas (linked `S6`, route `inline`, commit pending)
+- [ ] **CM-LLM-003**: Interceptar crisis en el copiloto con derivación inmediata (linked `S7`, route `inline`, commit pending)
+- [ ] **CM-LLM-004**: Implementar adapter de Gemini para tareas autorizadas (linked `S8`, route `inline`, commit pending)
+- [ ] **CM-LLM-005**: Manejar fallos de Gemini con respuestas de contingencia (linked `S9`, route `inline`, commit pending)
+- [ ] **CM-LLM-006**: Auditar interacciones del copiloto sin almacenar datos clínicos (linked `S10`, route `inline`, commit pending)
+- [ ] **CM-LLM-007**: Contratos de orientación y validación de prompts (linked `S11`, route `inline`, commit pending)
+- [ ] **CM-LLM-008**: Consentimiento de IA y fallback sin consentimiento (linked `S12`, route `inline`, commit pending)
+- [ ] **CM-LLM-009**: Aislamiento de fichas y edición sin fuga de datos (linked `S13`, route `inline`, commit pending)
+- [ ] **CM-LLM-010**: Reporte de evaluación y corpus de pruebas de mitigación (linked `S14`, route `inline`, commit pending)
+- [ ] **CM-LLM-011**: Verificación con credenciales reales y manejo de entorno bloqueado (linked `S15`, route `inline`, commit pending)
+
+## Log
+
+- **L1 (Original):** "continuemos con el bloque 7" -> Autorización explícita para iniciar el bloque F7 (RAG y Seis Tareas del Copiloto — Backend) con ejecución estricta tarea por tarea bajo TDD.
+

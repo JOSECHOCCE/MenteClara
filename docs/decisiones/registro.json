@@ -1,5 +1,23 @@
 [
   {
+    "id": "ADR-020",
+    "status": "ACEPTADA",
+    "applies_to": [
+      "CM-RAG-001",
+      "CM-RAG-004"
+    ],
+    "decision": "Google text-embedding-004 (768 dim) como modelo primario y synthetic-hash-768 como adaptador determinista en CI/testing",
+    "responsible": "Jose Yaranga",
+    "date": "2026-11-03",
+    "evidence": [
+      "docs/decisiones/ADR-020-embeddings.md",
+      "packages/contracts/src/embeddings.ts",
+      "packages/contracts/src/embeddings.spec.ts",
+      "packages/config/src/env.ts"
+    ],
+    "note": "Fijada dimensión en 768. Prohibición estricta de vectorizar datos clínicos, evaluaciones o identificadores de estudiantes."
+  },
+  {
     "id": "CRED-GEMINI",
     "status": "PENDIENTE",
     "applies_to": [

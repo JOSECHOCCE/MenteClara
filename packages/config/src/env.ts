@@ -18,11 +18,26 @@ export const ApiEnvSchema = z
       .default("demo-session-secret-at-least-16-chars"),
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
     GEMINI_API_KEY: z.string().optional(),
+    EMBEDDING_PROVIDER: z.enum(["google", "synthetic"]).default("google"),
+    EMBEDDING_MODEL: z.string().default("text-embedding-004"),
+    EMBEDDING_DIMENSION: z.coerce.number().int().default(768),
     GOOGLE_OIDC_CLIENT_ID: z.string().trim().max(512).optional(),
     GOOGLE_OIDC_CLIENT_SECRET: z.string().trim().max(4096).optional(),
     GOOGLE_OIDC_REDIRECT_URI: z.string().max(2048).optional(),
   })
   .superRefine((env, ctx) => {
+    if (
+      (env.EMBEDDING_MODEL === "text-embedding-004" ||
+        env.EMBEDDING_MODEL === "synthetic-hash-768") &&
+      env.EMBEDDING_DIMENSION !== 768
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["EMBEDDING_DIMENSION"],
+        message: "La dimensión configurada debe ser 768 para compatibilidad con pgvector y el modelo elegido",
+      });
+    }
+
     if (
       env.GOOGLE_OIDC_REDIRECT_URI &&
       !isGoogleOidcRedirectAllowed(env.GOOGLE_OIDC_REDIRECT_URI, env.NODE_ENV)

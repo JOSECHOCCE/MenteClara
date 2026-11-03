@@ -81,6 +81,35 @@ describe("@campusmente/config - Validación de Entorno", () => {
     expect(parsed.PORT).toBe(4000);
     expect(parsed.NODE_ENV).toBe("development");
     expect(parsed.DEMO_MODE).toBe(true);
+    expect(parsed.EMBEDDING_PROVIDER).toBe("google");
+    expect(parsed.EMBEDDING_MODEL).toBe("text-embedding-004");
+    expect(parsed.EMBEDDING_DIMENSION).toBe(768);
+  });
+
+  it("debe permitir configurar el proveedor sintético determinista de embeddings para CI/testing", () => {
+    const syntheticEnv = {
+      DATABASE_URL: "postgresql://localhost:5433/db",
+      SESSION_SECRET: "demo-session-secret-at-least-16-chars-long",
+      EMBEDDING_PROVIDER: "synthetic",
+      EMBEDDING_MODEL: "synthetic-hash-768",
+      EMBEDDING_DIMENSION: "768",
+    };
+
+    const parsed = validateApiEnv(syntheticEnv);
+    expect(parsed.EMBEDDING_PROVIDER).toBe("synthetic");
+    expect(parsed.EMBEDDING_MODEL).toBe("synthetic-hash-768");
+    expect(parsed.EMBEDDING_DIMENSION).toBe(768);
+  });
+
+  it("debe rechazar una dimensión de embeddings incompatible con el modelo configurado", () => {
+    expect(() =>
+      validateApiEnv({
+        DATABASE_URL: "postgresql://localhost:5433/db",
+        SESSION_SECRET: "demo-session-secret-at-least-16-chars-long",
+        EMBEDDING_MODEL: "text-embedding-004",
+        EMBEDDING_DIMENSION: "1536", // dimensión incompatible
+      }),
+    ).toThrowError(/La dimensión configurada debe ser 768/);
   });
 
   it("debe rechazar y redactar errores si falta DATABASE_URL sin exponer secretos", () => {

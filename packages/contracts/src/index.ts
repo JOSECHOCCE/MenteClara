@@ -2415,3 +2415,6 @@ export * from "./qr-crypto";
 // Dominio Professional / Consulta y Vinculación Profesional (Bloque F6 / CM-PSY-001)
 export * from "./professional";
 
+// Dominio RAG / Embeddings, Vector Search y Calibración (Bloque F7 / CM-RAG-001 / ADR-020)
+export * from "./embeddings";
+
