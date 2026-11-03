@@ -23,7 +23,7 @@ Branch: `feature/f7-copilot-rag-llm`
 ## Tasks
 
 - [x] **CM-RAG-001**: Elegir y registrar modelo de embeddings (linked `S1`, route `inline`, commit `3184635`, evidence: `docs/evidencias/rag-001-embedding-model-decision.md`)
-- [ ] **CM-RAG-002**: Indexar recursos de psicoeducación con pgvector (linked `S2`, route `inline`, commit pending)
+- [x] **CM-RAG-002**: Indexar recursos de psicoeducación con pgvector (linked `S2`, route `inline`, commit `e7f4bca`, evidence: `docs/evidencias/rag-002-chunks-pgvector-idempotent-jobs.md`)
 - [ ] **CM-RAG-003**: Excluir borradores y recursos no aprobados del índice (linked `S3`, route `inline`, commit pending)
 - [ ] **CM-RAG-004**: Búsqueda semántica calibrada y fallback de contexto (linked `S4`, route `inline`, commit pending)
 - [ ] **CM-LLM-001**: Definir tareas permitidas del copiloto y DTOs de orientación (linked `S5`, route `inline`, commit pending)
@@ -42,4 +42,5 @@ Branch: `feature/f7-copilot-rag-llm`
 
 - **L1 (Original):** "continuemos con el bloque 7" -> Autorización explícita para iniciar el bloque F7 (RAG y Seis Tareas del Copiloto — Backend) con ejecución estricta tarea por tarea bajo TDD.
 - **L2 (CM-RAG-001):** Decisión y registro formal de ADR-020 para modelo de embeddings. Adoptado Google text-embedding-004 (768 dimensiones fijas) como modelo primario de producción y el adaptador sintético determinista synthetic-hash-768 (etiquetado isMock: true) para pruebas y CI sin llamadas externas. Implementado catálogo de modelos, compatibilidad exacta de dimensiones (assertEmbeddingDimensionCompatible), guardrails estrictos de privacidad (assertEmbeddingsPayloadAllowed que bloquea con EmbeddingPayloadProhibitedError cualquier texto o metadata con evaluaciones PHQ-9/GAD-7, diagnósticos, notas de consulta y datos personales de estudiantes), corpus sintético de calibración reproducible en tests/fixtures/embedding-corpus.fixture.ts, y validación estricta de variables de entorno en packages/config. 16 nuevas pruebas pasando (14 en contracts + 2 en config), 1002 pruebas acumuladas monorepo-wide.
+- **L3 (CM-RAG-002):** Modelado e implementación de fragmentación semántica y jobs reintentables de embeddings con pgvector (ContentChunk y EmbeddingJob). Idempotencia estricta mediante dedupKey determinista tanto en jobs como en chunks individuales, garantizando que crash o retry no duplique registros. Control de outbox con retries acotados (maxRetries=3) y estado FAILED ante fallos recurrentes. Aislamiento estricto de embeddings que prohíbe mezclar modelos o dimensiones (assertNoMixedEmbeddings), y filtro en tiempo de servicio (filterActivePublishedChunks) que excluye de inmediato versiones retiradas o archivadas incluso con atraso en el job de procesamiento. 18 nuevas pruebas pasando (5 en contracts + 12 en api/rag + 1 en prisma-schema-mapping), acumulando 1020 pruebas en el monorepo (1357 en la suite global total).
 
