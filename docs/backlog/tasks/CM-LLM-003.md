@@ -1,6 +1,6 @@
 # CM-LLM-003 — Filtrar entradas y aplicar crisis antes de cuota
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-003-crisis-interception-zero-tokens-to-gemini.md](../../evidencias/llm-003-crisis-interception-zero-tokens-to-gemini.md).
 
 ## Preparación
 

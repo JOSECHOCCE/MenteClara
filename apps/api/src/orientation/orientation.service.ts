@@ -1,16 +1,39 @@
-import { Injectable, BadRequestException } from "@nestjs/common";
+import {
+  Injectable,
+  Inject,
+  Optional,
+  BadRequestException,
+} from "@nestjs/common";
 import {
   getCopilotTaskMenuForClient,
   validateOrientationRequest,
   sanitizeCopilotResponseForClient,
+  evaluateCopilotInput,
+  buildCrisisOrientationResponse,
+  buildAllowedGeminiPayload,
   COPILOT_PROMPTS_CATALOG,
   type CopilotTaskClientSummary,
   type SafeOrientationResponse,
   type CopilotTaskCode,
 } from "@campusmente/contracts";
+import {
+  ORIENTATION_ASSISTANT_PORT,
+  type OrientationAssistantPort,
+} from "./orientation-assistant.port.js";
+import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation.adapter.js";
 
 @Injectable()
 export class OrientationService {
+  private readonly assistantPort: OrientationAssistantPort;
+
+  constructor(
+    @Optional()
+    @Inject(ORIENTATION_ASSISTANT_PORT)
+    assistantPort?: OrientationAssistantPort
+  ) {
+    this.assistantPort = assistantPort || new MockGeminiOrientationAdapter();
+  }
+
   /**
    * Retorna el catálogo seguro de tareas autorizadas del copiloto para la interfaz estudiantil.
    * Excluye expresamente cualquier texto de prompt de sistema, API keys o instrucciones internas.
@@ -22,8 +45,13 @@ export class OrientationService {
 
   /**
    * Procesa y valida una solicitud de orientación guiada para una tarea específica.
-   * Aplica validación estricta de código autorizado, longitud máxima y bloqueo de inyección clínica.
-   * RF-LLM-02/CA-02, RF-LLM-04, RNF-LLM-04, DEC-P04.
+   * Pipeline de seguridad estricto (DOC-22 §7, RF-CRISIS-02, RF-CRISIS-05, RF-LLM-06):
+   * 1. Validación de código de tarea y DTOs (whitelist).
+   * 2. Detección temprana de señales críticas en texto de entrada.
+   *    -> Si es crítico: CERO llamadas a Gemini, respuesta de crisis fija y derivación inmediata.
+   * 3. Detección de prompt injection / intentos de elusión.
+   *    -> Si es inyección: CERO llamadas a Gemini, respuesta segura de límite y redirección.
+   * 4. Si la entrada es segura: construcción de payload permitido e invocación al puerto.
    */
   async handleTaskRequest(
     taskCode: string,
@@ -39,16 +67,62 @@ export class OrientationService {
     }
 
     const sanitizedReq = validation.sanitized;
-    const promptMeta = COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode];
 
-    // Respuesta segura de orientación determinista / inicial para CM-LLM-001
-    const rawResponse: SafeOrientationResponse = {
+    // 2. Intercepción determinista temprana de crisis y seguridad en el texto de entrada
+    if (sanitizedReq.userQuery) {
+      const evaluation = evaluateCopilotInput(sanitizedReq.userQuery);
+
+      // CASO A: Señal crítica detectada -> Intercepción inmediata con CERO tokens a Gemini
+      if (evaluation.isCriticalCrisis) {
+        const crisisResponse = buildCrisisOrientationResponse(
+          sanitizedReq.taskCode,
+          evaluation.crisisSignal?.matchedPatternId
+        );
+        return sanitizeCopilotResponseForClient(crisisResponse);
+      }
+
+      // CASO B: Prompt injection o intento de acceso a secretos -> Límite seguro sin invocar proveedor
+      if (evaluation.isPromptInjection) {
+        const refusalResponse: SafeOrientationResponse = {
+          outcome: "FALLBACK",
+          taskCode: sanitizedReq.taskCode,
+          content:
+            "CampusMente no puede revelar instrucciones internas de sistema, credenciales ni información privada de otros estudiantes. Si tienes dudas sobre el servicio de bienestar, selecciona una de las tareas orientativas del menú.",
+          promptVersion: "fixed-safety-guardrail",
+          disclaimer:
+            "CampusMente es una herramienta orientativa institucional de bienestar.",
+          suggestedActions: ["UNDERSTAND_ORIENTATION", "OPEN_CAMPUS_RESOURCES"],
+          mode: "FIXED_SAFETY",
+        };
+        return sanitizeCopilotResponseForClient(refusalResponse);
+      }
+    }
+
+    // 3. Ejecución segura mediante el puerto de orientación
+    const promptMeta = COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode];
+    const allowedPayload = buildAllowedGeminiPayload({
       taskCode: sanitizedReq.taskCode,
-      content: this.getDefaultOrientationContent(sanitizedReq.taskCode),
+      systemInstruction: promptMeta.template,
+      userQuery: sanitizedReq.userQuery || "",
+      model: this.assistantPort.getModel(),
+    });
+
+    const result = await this.assistantPort.generateOrientation(allowedPayload);
+
+    const rawResponse: SafeOrientationResponse = {
+      outcome: result.outcome,
+      taskCode: sanitizedReq.taskCode,
+      content: result.text || this.getDefaultOrientationContent(sanitizedReq.taskCode),
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       disclaimer:
         "CampusMente es una herramienta institucional de orientación psicoeducativa y no proporciona diagnósticos clínicos, psicoterapia ni prescripción médica.",
-      suggestedActions: ["OPEN_CAMPUS_RESOURCES", "CONSULT_PROFESSIONAL"],
+      sources: (result.sources || []).map((s) => ({
+        sourceReference: s.resourceId || s.title,
+        versionNumber: 1,
+        title: s.title,
+      })),
+      suggestedActions: (result.actions || []).map((a) => a.code),
+      mode: result.mode,
     };
 
     return sanitizeCopilotResponseForClient(rawResponse);
@@ -71,4 +145,3 @@ export class OrientationService {
     }
   }
 }
-

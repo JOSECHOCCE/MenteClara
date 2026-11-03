@@ -27,3 +27,4 @@ export interface OrientationAssistantPort {
    */
   getModel(): string;
 }
+

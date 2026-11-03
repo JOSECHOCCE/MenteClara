@@ -24,3 +24,4 @@
 - `apps/api/src/orientation/orientation.controller.spec.ts`: 6 pruebas pasando.
 - `apps/api/src/orientation/gemini-orientation.adapter.spec.ts`: 6 pruebas pasando.
 - Total Bloque F7 acumulado: **70 pruebas enfocadas pasando en ~2-4s**.
+

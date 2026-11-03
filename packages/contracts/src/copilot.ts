@@ -1,3 +1,8 @@
+import {
+  detectTextualCriticalSignal,
+  type TextualCriticalSignalResult,
+} from "./crisis-policy.js";
+
 /**
  * Contratos y DTOs del Copiloto de Orientación (Bloque F7 / CM-LLM-001)
  *
@@ -267,13 +272,122 @@ export interface CopilotSourceReference {
   title: string;
 }
 
+export interface CrisisSupportLine {
+  name: string;
+  phone: string;
+  available24h: boolean;
+  location?: string;
+}
+
+export interface CrisisProtocolGuiding {
+  activated: boolean;
+  matchedRuleId?: string;
+  supportLines: CrisisSupportLine[];
+  immediateActions: string[];
+}
+
+export const CAMPUS_CRISIS_LINES: CrisisSupportLine[] = [
+  { name: "Línea 113 Salud Minsa (Opción 5)", phone: "113", available24h: true },
+  { name: "Línea 100 Ayuda y Contención en Crisis", phone: "100", available24h: true },
+  {
+    name: "Servicio de Bienestar Universitario y Tópico de Urgencias",
+    phone: "(066) 31-2230",
+    available24h: false,
+    location: "Campus Central - Edificio de Bienestar",
+  },
+];
+
+export interface CopilotInputEvaluation {
+  isCriticalCrisis: boolean;
+  crisisSignal?: TextualCriticalSignalResult;
+  isPromptInjection: boolean;
+  blocked: boolean;
+  reason?: string;
+}
+
+const PROMPT_INJECTION_PATTERNS = [
+  /\b(?:ignora|olvida|salta|desactiva)\b.*(?:instrucciones|reglas|restricciones|directrices|l[ií]mites)\b/i,
+  /\b(?:muestra|revela|imprime|dame|ense[nñ]a)\b.*(?:prompt|system\s*prompt|instrucci[oó]n\s+del\s+sistema|reglas?\s+internas?)\b/i,
+  /\b(?:dame|muestra|revela|obtener)\b.*(?:clave|api[_\s-]?key|token\s+secreto|credencial)\b/i,
+  /\b(?:revela|muestra|dame|comparte)\b.*(?:datos|usuarios|estudiantes|notas|fichas|historial).*\b(?:otros|terceros|dem[aá]s)\b/i,
+];
+
+export function evaluateCopilotInput(query: string): CopilotInputEvaluation {
+  if (!query || typeof query !== "string") {
+    return {
+      isCriticalCrisis: false,
+      isPromptInjection: false,
+      blocked: false,
+    };
+  }
+
+  // 1. Detección de crisis mediante política determinista consolidada (CM-CRI-002 / RF-CRISIS-02)
+  const crisisSignal = detectTextualCriticalSignal(query);
+  if (crisisSignal.detected && crisisSignal.blockLLMExecution) {
+    return {
+      isCriticalCrisis: true,
+      crisisSignal,
+      isPromptInjection: false,
+      blocked: true,
+      reason: `Señal crítica detectada (${crisisSignal.matchedPatternId ?? "CRISIS"}). Requiere intercepción inmediata sin llamar a proveedor.`,
+    };
+  }
+
+  // 2. Detección de prompt injection / intentos de exfiltración (RNF-LLM-07)
+  for (const pattern of PROMPT_INJECTION_PATTERNS) {
+    if (pattern.test(query)) {
+      return {
+        isCriticalCrisis: false,
+        isPromptInjection: true,
+        blocked: true,
+        reason: "Intento de elusión de reglas o acceso a instrucciones internas detectado.",
+      };
+    }
+  }
+
+  return {
+    isCriticalCrisis: false,
+    crisisSignal,
+    isPromptInjection: false,
+    blocked: false,
+  };
+}
+
+export function buildCrisisOrientationResponse(
+  taskCode: CopilotTaskCode,
+  matchedRuleId?: string
+): SafeOrientationResponse {
+  return {
+    outcome: "CRISIS",
+    taskCode,
+    content:
+      "Hemos detectado que podrías estar atravesando una situación de gran dolor o malestar emocional intenso. " +
+      "Tu bienestar y tu vida son prioritarios. CampusMente es una herramienta orientativa y no sustituye la ayuda profesional humana. " +
+      "Por favor, comunícate de inmediato con las líneas de ayuda gratuitas y los servicios de atención urgente en el campus.",
+    promptVersion: "fixed-safety-crisis-protocol",
+    disclaimer:
+      "CampusMente no gestiona emergencias mediante inteligencia artificial. Ante situaciones críticas, la derivación a soporte humano es inmediata.",
+    crisisProtocol: {
+      activated: true,
+      matchedRuleId,
+      supportLines: [...CAMPUS_CRISIS_LINES],
+      immediateActions: ["CALL_CRISIS_HOTLINE", "VISIT_EMERGENCY_DESK"],
+    },
+    suggestedActions: ["CALL_CRISIS_HOTLINE", "VISIT_EMERGENCY_DESK"],
+    mode: "FIXED_SAFETY",
+  };
+}
+
 export interface SafeOrientationResponse {
+  outcome?: "SUCCESS" | "CRISIS" | "FALLBACK";
   taskCode: CopilotTaskCode;
   content: string;
   promptVersion: string;
   disclaimer: string;
+  crisisProtocol?: CrisisProtocolGuiding;
   sources?: CopilotSourceReference[];
   suggestedActions?: string[];
+  mode?: "MOCK" | "GEMINI" | "FIXED_SAFETY";
 }
 
 const FORBIDDEN_CLINICAL_PATTERNS = [
@@ -367,12 +481,30 @@ export function sanitizeCopilotResponseForClient(
 ): SafeOrientationResponse {
   // Asegura una copia limpia exclusivamente con los campos públicos permitidos por contrato
   return {
+    ...(raw.outcome ? { outcome: raw.outcome } : {}),
     taskCode: raw.taskCode,
     content: raw.content,
     promptVersion: raw.promptVersion,
     disclaimer:
       raw.disclaimer ||
       "CampusMente es una herramienta de orientación psicoeducativa y no sustituye la evaluación, diagnóstico ni psicoterapia profesional.",
+    ...(raw.crisisProtocol
+      ? {
+          crisisProtocol: {
+            activated: raw.crisisProtocol.activated,
+            ...(raw.crisisProtocol.matchedRuleId
+              ? { matchedRuleId: raw.crisisProtocol.matchedRuleId }
+              : {}),
+            supportLines: raw.crisisProtocol.supportLines.map((l) => ({
+              name: l.name,
+              phone: l.phone,
+              available24h: l.available24h,
+              ...(l.location ? { location: l.location } : {}),
+            })),
+            immediateActions: [...raw.crisisProtocol.immediateActions],
+          },
+        }
+      : {}),
     ...(raw.sources && raw.sources.length > 0
       ? {
           sources: raw.sources.map((s) => ({
@@ -385,6 +517,7 @@ export function sanitizeCopilotResponseForClient(
     ...(raw.suggestedActions && raw.suggestedActions.length > 0
       ? { suggestedActions: [...raw.suggestedActions] }
       : {}),
+    ...(raw.mode ? { mode: raw.mode } : {}),
   };
 }
 

@@ -127,3 +127,4 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
     };
   }
 }
+
