@@ -1,0 +1,45 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Body,
+  HttpStatus,
+  HttpCode,
+} from "@nestjs/common";
+import { Public } from "../common/index.js";
+import { OrientationService } from "./orientation.service.js";
+import type {
+  CopilotTaskClientSummary,
+  SafeOrientationResponse,
+} from "@campusmente/contracts";
+
+@Controller("orientation")
+export class OrientationController {
+  constructor(private readonly orientationService: OrientationService) {}
+
+  /**
+   * Retorna el menú de las 6 tareas autorizadas del copiloto con límites de alcance.
+   * RF-LLM-02/CA-01, HU-LLM-02/CA-01.
+   */
+  @Get("tasks")
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async getTasks(): Promise<CopilotTaskClientSummary[]> {
+    return this.orientationService.getTasksMenu();
+  }
+
+  /**
+   * Recibe una solicitud de orientación para una tarea autorizada y valida los DTOs.
+   * RF-LLM-02/CA-02, RF-LLM-04, HU-LLM-02/CA-02, DEC-P04.
+   */
+  @Post("tasks/:taskCode")
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async handleTask(
+    @Param("taskCode") taskCode: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<SafeOrientationResponse> {
+    return this.orientationService.handleTaskRequest(taskCode, body ?? {});
+  }
+}

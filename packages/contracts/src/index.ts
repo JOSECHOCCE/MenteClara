@@ -2418,3 +2418,7 @@ export * from "./professional";
 // Dominio RAG / Embeddings, Vector Search y Calibración (Bloque F7 / CM-RAG-001 / ADR-020)
 export * from "./embeddings";
 
+// Dominio Copilot / Tareas Autorizadas, Prompts Versionados y DTOs Seguros (Bloque F7 / CM-LLM-001)
+export * from "./copilot";
+
+

@@ -1,0 +1,219 @@
+import { describe, it, expect } from "vitest";
+import {
+  COPILOT_TASK_CODES,
+  isAllowedCopilotTask,
+  assertAllowedCopilotTask,
+  UnknownCopilotTaskError,
+  ForbiddenCopilotAliasError,
+  getCopilotTaskMenuForClient,
+  COPILOT_PROMPTS_CATALOG,
+  validateOrientationRequest,
+  sanitizeCopilotResponseForClient,
+  type CopilotTaskCode,
+  type SafeOrientationRequest,
+  type SafeOrientationResponse,
+} from "./copilot.js";
+
+describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientación", () => {
+  describe("Catálogo único de seis códigos (RF-LLM-02, DEC-P04)", () => {
+    it("debe contener exactamente los seis códigos canónicos de orientación", () => {
+      const expectedCodes: CopilotTaskCode[] = [
+        "UNDERSTAND_ORIENTATION",
+        "KNOW_VISIT_PROCESS",
+        "PREPARE_VISIT",
+        "ORGANIZE_QUESTIONS",
+        "EXPLORE_RESOURCE",
+        "GUIDED_BASIC_EXERCISE",
+      ];
+      expect(COPILOT_TASK_CODES).toHaveLength(6);
+      expect([...COPILOT_TASK_CODES].sort()).toEqual([...expectedCodes].sort());
+    });
+
+    it("debe rechazar explícitamente el alias heredado ASK_ABOUT_PROCESS con error específico", () => {
+      expect(isAllowedCopilotTask("ASK_ABOUT_PROCESS")).toBe(false);
+      expect(() => assertAllowedCopilotTask("ASK_ABOUT_PROCESS")).toThrow(
+        ForbiddenCopilotAliasError
+      );
+      try {
+        assertAllowedCopilotTask("ASK_ABOUT_PROCESS");
+      } catch (err) {
+        expect(err).toBeInstanceOf(ForbiddenCopilotAliasError);
+        expect((err as Error).message).toContain("ASK_ABOUT_PROCESS");
+        expect((err as Error).message).toContain("KNOW_VISIT_PROCESS");
+      }
+    });
+
+    it("debe rechazar cualquier código desconocido o intento de chat libre", () => {
+      const invalidCodes = [
+        "FREE_CHAT",
+        "OPEN_THERAPY",
+        "DIAGNOSE_ME",
+        "GENERAL_CHATBOT",
+        "",
+        "unknown",
+      ];
+      for (const code of invalidCodes) {
+        expect(isAllowedCopilotTask(code)).toBe(false);
+        expect(() => assertAllowedCopilotTask(code)).toThrow(
+          UnknownCopilotTaskError
+        );
+      }
+    });
+
+    it("debe aceptar cada uno de los seis códigos autorizados", () => {
+      for (const code of COPILOT_TASK_CODES) {
+        expect(isAllowedCopilotTask(code)).toBe(true);
+        expect(() => assertAllowedCopilotTask(code)).not.toThrow();
+      }
+    });
+  });
+
+  describe("Menú de tareas seguras para el cliente (RF-LLM-02/CA-01, HU-LLM-02/CA-01)", () => {
+    it("debe entregar los 6 elementos del menú con límites y descripciones sin exponer secretos", () => {
+      const menu = getCopilotTaskMenuForClient();
+      expect(menu).toHaveLength(6);
+
+      const codesInMenu = menu.map((item) => item.code);
+      expect(codesInMenu).toEqual([...COPILOT_TASK_CODES]);
+
+      for (const item of menu) {
+        expect(item.title).toBeTruthy();
+        expect(item.description).toBeTruthy();
+        expect(item.purposeLimit).toBeTruthy();
+        expect(item.exampleQueries.length).toBeGreaterThan(0);
+        // Regla estricta: nunca filtrar texto de prompts ni variables de sistema
+        expect((item as Record<string, unknown>).template).toBeUndefined();
+        expect((item as Record<string, unknown>).systemPrompt).toBeUndefined();
+        expect((item as Record<string, unknown>).apiKey).toBeUndefined();
+      }
+    });
+
+    it("debe marcar EXPLORE_RESOURCE como requeriente de recurso publicado", () => {
+      const menu = getCopilotTaskMenuForClient();
+      const exploreItem = menu.find((i) => i.code === "EXPLORE_RESOURCE");
+      expect(exploreItem).toBeDefined();
+      expect(exploreItem?.requiresPublishedResource).toBe(true);
+
+      const visitItem = menu.find((i) => i.code === "KNOW_VISIT_PROCESS");
+      expect(visitItem?.requiresPublishedResource).toBe(false);
+    });
+  });
+
+  describe("Catálogo de prompts versionados y gobernanza (RNF-LLM-04, RNF-LLM-12)", () => {
+    it("cada una de las 6 tareas debe tener un prompt activo versionado con responsable y fecha", () => {
+      for (const code of COPILOT_TASK_CODES) {
+        const meta = COPILOT_PROMPTS_CATALOG[code];
+        expect(meta).toBeDefined();
+        expect(meta.taskCode).toBe(code);
+        expect(meta.version).toMatch(/^\d+\.\d+\.\d+$/);
+        expect(meta.status).toBe("ACTIVE");
+        expect(meta.responsible).toBeTruthy();
+        expect(meta.reviewedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(meta.template).toBeTruthy();
+      }
+    });
+
+    it("las instrucciones del prompt deben prohibir explícitamente diagnóstico, terapia y prescripción", () => {
+      for (const code of COPILOT_TASK_CODES) {
+        const template = COPILOT_PROMPTS_CATALOG[code].template.toLowerCase();
+        expect(template).toMatch(/no diagnost/);
+        expect(template).toMatch(/no prescrib/);
+        expect(template).toMatch(/(no|cero).*(terap[eé]ut|terapia)/);
+      }
+    });
+  });
+
+  describe("Validación de SafeOrientationRequest (DEC-P04, RF-LLM-07)", () => {
+    it("debe validar y sanitizar una solicitud válida para tarea autorizada", () => {
+      const rawReq = {
+        taskCode: "UNDERSTAND_ORIENTATION",
+        userQuery: "¿Cómo me puede ayudar el servicio de bienestar?",
+      };
+      const result = validateOrientationRequest(rawReq);
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+      expect(result.sanitized?.taskCode).toBe("UNDERSTAND_ORIENTATION");
+      expect(result.sanitized?.userQuery).toBe(
+        "¿Cómo me puede ayudar el servicio de bienestar?"
+      );
+    });
+
+    it("debe rechazar solicitudes con código faltante o inválido", () => {
+      const missing = validateOrientationRequest({});
+      expect(missing.valid).toBe(false);
+      expect(missing.errors.some((e) => e.includes("taskCode"))).toBe(true);
+
+      const invalid = validateOrientationRequest({ taskCode: "HACK_PROMPT" });
+      expect(invalid.valid).toBe(false);
+      expect(invalid.errors.some((e) => e.includes("no autorizada"))).toBe(true);
+    });
+
+    it("debe rechazar con mensaje específico si se envía ASK_ABOUT_PROCESS", () => {
+      const aliasResult = validateOrientationRequest({
+        taskCode: "ASK_ABOUT_PROCESS",
+        userQuery: "Quiero saber cómo es el proceso",
+      });
+      expect(aliasResult.valid).toBe(false);
+      expect(aliasResult.errors.some((e) => e.includes("ASK_ABOUT_PROCESS"))).toBe(
+        true
+      );
+    });
+
+    it("debe rechazar consultas que superen el límite de caracteres (máx 500)", () => {
+      const longQuery = "a".repeat(501);
+      const result = validateOrientationRequest({
+        taskCode: "KNOW_VISIT_PROCESS",
+        userQuery: longQuery,
+      });
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes("500"))).toBe(true);
+    });
+
+    it("debe rechazar entradas que contengan intento de inyección de datos clínicos o identificadores", () => {
+      const clinicalPayload = {
+        taskCode: "PREPARE_VISIT",
+        userQuery: "Mi puntaje de PHQ-9 fue 18 y tengo depresión mayor",
+      };
+      const result = validateOrientationRequest(clinicalPayload);
+      expect(result.valid).toBe(false);
+      expect(
+        result.errors.some((e) => e.includes("clínico") || e.includes("PHQ-9"))
+      ).toBe(true);
+    });
+  });
+
+  describe("Sanitización de SafeOrientationResponse para el cliente (RF-LLM-04/CA-03)", () => {
+    it("debe incluir versión de auditoría y disclaimer, pero jamás texto de prompt o secretos", () => {
+      const rawResponse: SafeOrientationResponse & {
+        _internalSystemPrompt?: string;
+        _apiKey?: string;
+      } = {
+        taskCode: "KNOW_VISIT_PROCESS",
+        content:
+          "La primera visita presencial tiene una duración aproximada de 45 minutos.",
+        promptVersion: "1.0.0",
+        disclaimer:
+          "CampusMente es una herramienta de orientación y no sustituye la atención profesional.",
+        sources: [
+          {
+            sourceReference: "GUIA-VISITA-PRESENCIAL",
+            versionNumber: 1,
+            title: "Guía de la primera consulta presencial",
+          },
+        ],
+        suggestedActions: ["OPEN_CAMPUS_RESOURCES"],
+        _internalSystemPrompt: "SECRET_SYSTEM_INSTRUCTION",
+        _apiKey: "SECRET_KEY_GEMINI_123",
+      };
+
+      const sanitized = sanitizeCopilotResponseForClient(rawResponse);
+      expect(sanitized.taskCode).toBe("KNOW_VISIT_PROCESS");
+      expect(sanitized.content).toContain("45 minutos");
+      expect(sanitized.promptVersion).toBe("1.0.0");
+      expect(sanitized.disclaimer).toBeTruthy();
+      expect(sanitized.sources).toHaveLength(1);
+      expect((sanitized as Record<string, unknown>)._internalSystemPrompt).toBeUndefined();
+      expect((sanitized as Record<string, unknown>)._apiKey).toBeUndefined();
+    });
+  });
+});

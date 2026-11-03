@@ -25,6 +25,7 @@ import { SimulatorModule } from "./simulator/index.js";
 import { QrModule } from "./qr/index.js";
 import { ProfessionalModule } from "./professional/index.js";
 import { RagModule } from "./rag/index.js";
+import { OrientationModule } from "./orientation/index.js";
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { RagModule } from "./rag/index.js";
     QrModule,
     ProfessionalModule,
     RagModule,
+    OrientationModule,
   ],
   controllers: [CsrfController],
   providers: [

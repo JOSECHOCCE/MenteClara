@@ -1,6 +1,6 @@
 # CM-LLM-001 — Fijar seis tareas y prompts versionados
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-001-six-tasks-and-orientation-dtos.md](../../evidencias/llm-001-six-tasks-and-orientation-dtos.md).
 
 ## Preparación
 

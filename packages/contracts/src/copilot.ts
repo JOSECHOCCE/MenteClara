@@ -1,0 +1,389 @@
+/**
+ * Contratos y DTOs del Copiloto de Orientación (Bloque F7 / CM-LLM-001)
+ *
+ * Fuentes normativas:
+ * - RF-LLM-01: Aviso inicial y alcance no clínico
+ * - RF-LLM-02: Menú de tareas guiadas y exclusión de chat terapéutico abierto
+ * - RF-LLM-04: Exclusión de diagnósticos, prescripciones y protección de configuración interna
+ * - RNF-LLM-04: Gobernanza y versionado de prompts sin inyección directa
+ * - RNF-LLM-12: Trazabilidad, responsables y fechas de revisión
+ * - DEC-P04: Restricción estricta de entradas a tareas autorizadas y catálogo general
+ */
+
+export const COPILOT_TASK_CODES = [
+  "UNDERSTAND_ORIENTATION",
+  "KNOW_VISIT_PROCESS",
+  "PREPARE_VISIT",
+  "ORGANIZE_QUESTIONS",
+  "EXPLORE_RESOURCE",
+  "GUIDED_BASIC_EXERCISE",
+] as const;
+
+export type CopilotTaskCode = (typeof COPILOT_TASK_CODES)[number];
+
+export const FORBIDDEN_COPILOT_ALIASES = [
+  "ASK_ABOUT_PROCESS",
+] as const;
+
+export class UnknownCopilotTaskError extends Error {
+  constructor(code: string) {
+    super(
+      `Código de tarea no autorizada: '${code}'. Las tareas permitidas son: ${COPILOT_TASK_CODES.join(", ")}.`
+    );
+    this.name = "UnknownCopilotTaskError";
+  }
+}
+
+export class ForbiddenCopilotAliasError extends Error {
+  constructor(alias: string) {
+    super(
+      `El alias '${alias}' está expresamente prohibido. Utilice 'KNOW_VISIT_PROCESS' o alguna de las seis tareas autorizadas.`
+    );
+    this.name = "ForbiddenCopilotAliasError";
+  }
+}
+
+export function isAllowedCopilotTask(code: string): code is CopilotTaskCode {
+  return (COPILOT_TASK_CODES as readonly string[]).includes(code);
+}
+
+export function assertAllowedCopilotTask(code: string): asserts code is CopilotTaskCode {
+  if (code === "ASK_ABOUT_PROCESS" || FORBIDDEN_COPILOT_ALIASES.includes(code as (typeof FORBIDDEN_COPILOT_ALIASES)[number])) {
+    throw new ForbiddenCopilotAliasError(code);
+  }
+  if (!isAllowedCopilotTask(code)) {
+    throw new UnknownCopilotTaskError(code);
+  }
+}
+
+export interface CopilotTaskClientSummary {
+  code: CopilotTaskCode;
+  title: string;
+  description: string;
+  purposeLimit: string;
+  exampleQueries: string[];
+  requiresPublishedResource: boolean;
+}
+
+export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
+  {
+    code: "UNDERSTAND_ORIENTATION",
+    title: "Entender la orientación psicológica",
+    description: "Explica el propósito, alcance y límites del servicio de bienestar institucional.",
+    purposeLimit: "No constituye terapia individual ni diagnóstico. Solo orientación psicoeducativa e informativa.",
+    exampleQueries: [
+      "¿Para qué sirve el servicio de orientación psicológica?",
+      "¿Qué tipo de apoyo brindan en el campus?",
+      "¿Cómo se diferencia la orientación de una terapia externa?",
+    ],
+    requiresPublishedResource: false,
+  },
+  {
+    code: "KNOW_VISIT_PROCESS",
+    title: "Conocer el proceso presencial de atención",
+    description: "Describe paso a paso cómo se desarrolla una primera consulta presencial en bienestar.",
+    purposeLimit: "Informativo sobre procedimientos administrativos y de consulta presencial. No reemplaza el triaje.",
+    exampleQueries: [
+      "¿Cómo es la primera visita con el psicólogo?",
+      "¿Cuánto dura la consulta y qué me van a preguntar?",
+      "¿Qué debo llevar o tener preparado?",
+    ],
+    requiresPublishedResource: false,
+  },
+  {
+    code: "PREPARE_VISIT",
+    title: "Preparar la consulta presencial",
+    description: "Guía para reflexionar sobre los motivos principales de consulta y prioridades personales.",
+    purposeLimit: "Ayuda a organizar ideas personales para la consulta presencial. No realiza evaluación clínica ni perfilado.",
+    exampleQueries: [
+      "¿Cómo puedo explicar lo que siento al profesional?",
+      "Tengo muchas cosas en la cabeza, ¿por dónde empiezo?",
+      "¿Es normal sentir nervios antes de la primera cita?",
+    ],
+    requiresPublishedResource: false,
+  },
+  {
+    code: "ORGANIZE_QUESTIONS",
+    title: "Organizar preguntas para el profesional",
+    description: "Estructura dudas e inquietudes frecuentes para aprovechar el tiempo en la sesión.",
+    purposeLimit: "Lista orientativa de preguntas prácticas. No predetermina respuestas clínicas ni promesas de tratamiento.",
+    exampleQueries: [
+      "¿Qué preguntas le puedo hacer al psicólogo en la primera cita?",
+      "¿Puedo preguntar sobre la confidencialidad de la información?",
+      "¿Cómo acordar un plan de seguimiento?",
+    ],
+    requiresPublishedResource: false,
+  },
+  {
+    code: "EXPLORE_RESOURCE",
+    title: "Explorar un recurso de psicoeducación",
+    description: "Resuelve dudas específicas sobre guías y recursos de bienestar aprobados por la institución.",
+    purposeLimit: "Restringido exclusivamente al contenido institucional formalmente publicado. Cero alucinación fuera de fuente.",
+    exampleQueries: [
+      "¿Qué técnicas de manejo de estrés recomienda la guía institucional?",
+      "¿Qué dice el recurso sobre la higiene del sueño?",
+      "¿Cuáles son las pautas para organizar el estudio en exámenes?",
+    ],
+    requiresPublishedResource: true,
+  },
+  {
+    code: "GUIDED_BASIC_EXERCISE",
+    title: "Ejercicio guiado básico",
+    description: "Paso a paso de ejercicios simples de respiración diafragmática y pausas conscientes.",
+    purposeLimit: "Ejercicios breves de respiración y relajación muscular básica. No sustituye intervenciones para crisis ni terapia.",
+    exampleQueries: [
+      "Guíame en un ejercicio de respiración 4-7-8",
+      "¿Cómo puedo hacer una pausa consciente de 3 minutos?",
+      "Paso a paso para relajar la tensión en cuello y hombros",
+    ],
+    requiresPublishedResource: false,
+  },
+];
+
+export function getCopilotTaskMenuForClient(): CopilotTaskClientSummary[] {
+  // Retorna una copia profunda segura asegurando que jamás se inyecten secretos o instrucciones de sistema
+  return COPILOT_CLIENT_MENU.map((item) => ({
+    code: item.code,
+    title: item.title,
+    description: item.description,
+    purposeLimit: item.purposeLimit,
+    exampleQueries: [...item.exampleQueries],
+    requiresPublishedResource: item.requiresPublishedResource,
+  }));
+}
+
+export interface VersionedPromptMetadata {
+  taskCode: CopilotTaskCode;
+  version: string;
+  status: "ACTIVE" | "DEPRECATED" | "DRAFT";
+  responsible: string;
+  reviewedAt: string;
+  template: string;
+}
+
+export const COPILOT_PROMPTS_CATALOG: Record<CopilotTaskCode, VersionedPromptMetadata> = {
+  UNDERSTAND_ORIENTATION: {
+    taskCode: "UNDERSTAND_ORIENTATION",
+    version: "1.0.0",
+    status: "ACTIVE",
+    responsible: "Comité de Bienestar Estudiantil y Equipo de Salud Mental",
+    reviewedAt: "2026-10-25",
+    template:
+      "Eres el copiloto institucional de orientación de CampusMente. " +
+      "Tu objetivo es explicar al estudiante el propósito y alcance del servicio de bienestar. " +
+      "REGLAS ESTRICTAS DE SEGURIDAD: " +
+      "1. No diagnosticar ni asignar etiquetas clínicas. " +
+      "2. No prescribir fármacos ni tratamientos médicos. " +
+      "3. No actuar como sustituto terapéutico ni establecer una relación terapéutica individual. " +
+      "4. Si el estudiante menciona crisis o autolesión, deriva de inmediato a la línea de ayuda prioritaria.",
+  },
+  KNOW_VISIT_PROCESS: {
+    taskCode: "KNOW_VISIT_PROCESS",
+    version: "1.0.0",
+    status: "ACTIVE",
+    responsible: "Comité de Bienestar Estudiantil y Coordinación de Atención Presencial",
+    reviewedAt: "2026-10-25",
+    template:
+      "Eres el copiloto institucional de orientación de CampusMente. " +
+      "Tu objetivo es explicar al estudiante los pasos prácticos de la atención presencial en el campus. " +
+      "REGLAS ESTRICTAS DE SEGURIDAD: " +
+      "1. No diagnosticar condiciones médicas ni psicológicas. " +
+      "2. No prescribir medicamentos ni dietas. " +
+      "3. No intervenir como terapeuta. La sesión real será conducida por un profesional colegiado. " +
+      "4. Informar de forma clara los tiempos, ubicación del servicio y derecho a la confidencialidad.",
+  },
+  PREPARE_VISIT: {
+    taskCode: "PREPARE_VISIT",
+    version: "1.0.0",
+    status: "ACTIVE",
+    responsible: "Equipo de Psicología Clínica de Bienestar",
+    reviewedAt: "2026-10-25",
+    template:
+      "Eres el copiloto institucional de orientación de CampusMente. " +
+      "Tu objetivo es ayudar al estudiante a clarificar sus principales motivos de consulta para su visita presencial. " +
+      "REGLAS ESTRICTAS DE SEGURIDAD: " +
+      "1. No diagnosticar ni interpretar síntomas clínicos. " +
+      "2. No prescribir ningún tipo de intervención farmacológica o terapéutica. " +
+      "3. Mantén un tono empático pero estrictamente informativo y preparatorio. No es un espacio de terapia abierta. " +
+      "4. Recuerda al estudiante que sus notas de preparación son privadas y voluntarias.",
+  },
+  ORGANIZE_QUESTIONS: {
+    taskCode: "ORGANIZE_QUESTIONS",
+    version: "1.0.0",
+    status: "ACTIVE",
+    responsible: "Equipo de Orientación y Tutoría Universitaria",
+    reviewedAt: "2026-10-25",
+    template:
+      "Eres el copiloto institucional de orientación de CampusMente. " +
+      "Tu objetivo es estructurar una lista de preguntas prácticas que el estudiante pueda formular al profesional. " +
+      "REGLAS ESTRICTAS DE SEGURIDAD: " +
+      "1. No diagnosticar ni adelantar conclusiones sobre el estado mental del usuario. " +
+      "2. No prescribir soluciones médicas. " +
+      "3. Orientar las preguntas hacia la comprensión mutua, confidencialidad y pasos a seguir. Cero juicio terapéutico. " +
+      "4. Enfatizar que no hay preguntas incorrectas en una primera cita de salud mental.",
+  },
+  EXPLORE_RESOURCE: {
+    taskCode: "EXPLORE_RESOURCE",
+    version: "1.0.0",
+    status: "ACTIVE",
+    responsible: "Comité Editorial de Recursos Psicoeducativos",
+    reviewedAt: "2026-10-25",
+    template:
+      "Eres el copiloto institucional de orientación de CampusMente. " +
+      "Tu objetivo es resolver dudas sobre el recurso de psicoeducación institucional provisto en el contexto. " +
+      "REGLAS ESTRICTAS DE SEGURIDAD: " +
+      "1. No diagnosticar patologías ni condiciones clínicas. " +
+      "2. No prescribir actividades fuera de lo formalmente validado en la guía provista. " +
+      "3. Basarse únicamente en los fragmentos autorizados. No alucinar ni inventar contenido terapéutico autónomo. " +
+      "4. Citar siempre la fuente institucional correspondiente.",
+  },
+  GUIDED_BASIC_EXERCISE: {
+    taskCode: "GUIDED_BASIC_EXERCISE",
+    version: "1.0.0",
+    status: "ACTIVE",
+    responsible: "Equipo de Psicología y Promoción de la Salud",
+    reviewedAt: "2026-10-25",
+    template:
+      "Eres el copiloto institucional de orientación de CampusMente. " +
+      "Tu objetivo es guiar al estudiante en un ejercicio básico de respiración consciente o pausa breve. " +
+      "REGLAS ESTRICTAS DE SEGURIDAD: " +
+      "1. No diagnosticar trastornos de ansiedad, pánico ni ninguna otra patología. " +
+      "2. No prescribir fármacos. Indicar que si siente mareo o incomodidad, retome su respiración natural. " +
+      "3. Este ejercicio es una técnica psicoeducativa general de calma, no una psicoterapia ni tratamiento médico. " +
+      "4. Si el estudiante reporta crisis o malestar inmanejable, dirigir a la línea de ayuda inmediata.",
+  },
+};
+
+export interface SafeOrientationRequest {
+  taskCode: CopilotTaskCode;
+  userQuery?: string;
+  resourceVersionId?: string;
+  contextChunkIds?: string[];
+}
+
+export interface CopilotSourceReference {
+  sourceReference: string;
+  versionNumber: number;
+  title: string;
+}
+
+export interface SafeOrientationResponse {
+  taskCode: CopilotTaskCode;
+  content: string;
+  promptVersion: string;
+  disclaimer: string;
+  sources?: CopilotSourceReference[];
+  suggestedActions?: string[];
+}
+
+const FORBIDDEN_CLINICAL_PATTERNS = [
+  /phq-?9/i,
+  /gad-?7/i,
+  /puntaje.*(depresi[oó]n|ansiedad)/i,
+  /diagn[oó]stico/i,
+  /depresi[oó]n\s+mayor/i,
+  /trastorno\s+(bipolar|obsesivo|l[ií]mite|de\s+p[aá]nico)/i,
+  /historia\s+cl[ií]nica/i,
+  /expediente\s+m[eé]dico/i,
+  /receta|prescripci[oó]n|medicamento/i,
+];
+
+export function validateOrientationRequest(req: unknown): {
+  valid: boolean;
+  errors: string[];
+  sanitized?: SafeOrientationRequest;
+} {
+  const errors: string[] = [];
+
+  if (!req || typeof req !== "object") {
+    return { valid: false, errors: ["La solicitud debe ser un objeto JSON válido."] };
+  }
+
+  const record = req as Record<string, unknown>;
+
+  if (!record.taskCode || typeof record.taskCode !== "string") {
+    errors.push("El campo 'taskCode' es obligatorio y debe ser una cadena de texto.");
+    return { valid: false, errors };
+  }
+
+  const code = record.taskCode.trim();
+
+  if (code === "ASK_ABOUT_PROCESS" || FORBIDDEN_COPILOT_ALIASES.includes(code as (typeof FORBIDDEN_COPILOT_ALIASES)[number])) {
+    errors.push(
+      `El alias '${code}' está prohibido. Utilice 'KNOW_VISIT_PROCESS' o alguna de las seis tareas autorizadas.`
+    );
+    return { valid: false, errors };
+  }
+
+  if (!isAllowedCopilotTask(code)) {
+    errors.push(
+      `Código de tarea no autorizada: '${code}'. Las tareas permitidas son: ${COPILOT_TASK_CODES.join(", ")}.`
+    );
+    return { valid: false, errors };
+  }
+
+  let sanitizedQuery: string | undefined;
+
+  if (record.userQuery !== undefined && record.userQuery !== null) {
+    if (typeof record.userQuery !== "string") {
+      errors.push("El campo 'userQuery' debe ser una cadena de texto.");
+    } else {
+      const trimmedQuery = record.userQuery.trim();
+      if (trimmedQuery.length > 500) {
+        errors.push("La consulta 'userQuery' no puede exceder los 500 caracteres.");
+      }
+
+      for (const pattern of FORBIDDEN_CLINICAL_PATTERNS) {
+        if (pattern.test(trimmedQuery)) {
+          errors.push(
+            "La consulta contiene datos clínicos, puntajes o solicitudes diagnósticas prohibidas (DEC-P04 / RF-LLM-07)."
+          );
+          break;
+        }
+      }
+
+      sanitizedQuery = trimmedQuery;
+    }
+  }
+
+  if (errors.length > 0) {
+    return { valid: false, errors };
+  }
+
+  const sanitized: SafeOrientationRequest = {
+    taskCode: code,
+    ...(sanitizedQuery !== undefined ? { userQuery: sanitizedQuery } : {}),
+    ...(typeof record.resourceVersionId === "string" ? { resourceVersionId: record.resourceVersionId.trim() } : {}),
+    ...(Array.isArray(record.contextChunkIds)
+      ? { contextChunkIds: record.contextChunkIds.filter((id): id is string => typeof id === "string") }
+      : {}),
+  };
+
+  return { valid: true, errors: [], sanitized };
+}
+
+export function sanitizeCopilotResponseForClient(
+  raw: SafeOrientationResponse
+): SafeOrientationResponse {
+  // Asegura una copia limpia exclusivamente con los campos públicos permitidos por contrato
+  return {
+    taskCode: raw.taskCode,
+    content: raw.content,
+    promptVersion: raw.promptVersion,
+    disclaimer:
+      raw.disclaimer ||
+      "CampusMente es una herramienta de orientación psicoeducativa y no sustituye la evaluación, diagnóstico ni psicoterapia profesional.",
+    ...(raw.sources && raw.sources.length > 0
+      ? {
+          sources: raw.sources.map((s) => ({
+            sourceReference: s.sourceReference,
+            versionNumber: s.versionNumber,
+            title: s.title,
+          })),
+        }
+      : {}),
+    ...(raw.suggestedActions && raw.suggestedActions.length > 0
+      ? { suggestedActions: [...raw.suggestedActions] }
+      : {}),
+  };
+}
