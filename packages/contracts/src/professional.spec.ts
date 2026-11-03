@@ -13,10 +13,13 @@ import {
   assertConsultResponseHasNoSecrets,
   assertAdminAuthorizedForAudit,
   assertAuditLogHasNoSensitiveData,
+  assertCanMarkPassAttended,
+  assertNoClinicalNotesOrDiagnosis,
   PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
   type ProfessionalProfileDto,
   type ProfessionalQrPassConsultResponseDto,
   type MinimizedQrPassAuditDto,
+  type MarkPassAttendedResponseDto,
 } from "./professional";
 
 describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () => {
@@ -387,6 +390,123 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
       expect(() =>
         assertAuditLogHasNoSensitiveData(contaminatedProjection),
       ).toThrow(/AUDIT_SENSITIVE_DATA_LEAK/);
+    });
+  });
+
+  describe("assertCanMarkPassAttended (CM-PSY-005 / S4 / RF-PSY-06, HU-PSY-04)", () => {
+    const passId = "pass-test-1234";
+    const psychologistA = "prof-1111-1111-1111-111111111111";
+    const psychologistB = "prof-2222-2222-2222-222222222222";
+    const issuedAt = new Date("2026-11-01T10:00:00.000Z");
+    const expiresAt = new Date("2026-11-08T10:00:00.000Z");
+    const consultTime = new Date("2026-11-03T11:00:00.000Z");
+    const attendTime = new Date("2026-11-03T11:30:00.000Z");
+
+    const validConsultedPass = {
+      id: passId,
+      status: QrPassStatus.CONSULTED,
+      boundProfessionalId: psychologistA,
+      consultedAt: consultTime,
+      expiresAt,
+    };
+
+    it("permite marcar atención si el pase fue consultado y está vinculado al mismo psicólogo (S4)", () => {
+      expect(() =>
+        assertCanMarkPassAttended(validConsultedPass, psychologistA, attendTime),
+      ).not.toThrow();
+    });
+
+    it("deniega si el pase no existe o es nulo (PASS_NOT_FOUND)", () => {
+      expect(() =>
+        assertCanMarkPassAttended(null as any, psychologistA, attendTime),
+      ).toThrow(/PASS_NOT_FOUND/);
+    });
+
+    it("otro profesional no marca: deniega con NOT_BOUND_PROFESSIONAL si intenta marcar otro psicólogo (S4 / RF-PSY-06)", () => {
+      expect(() =>
+        assertCanMarkPassAttended(validConsultedPass, psychologistB, attendTime),
+      ).toThrow(/NOT_BOUND_PROFESSIONAL/);
+    });
+
+    it("deniega con NOT_BOUND_PROFESSIONAL si el pase no tiene profesional vinculado", () => {
+      const unboundPass = {
+        ...validConsultedPass,
+        boundProfessionalId: null,
+      };
+
+      expect(() =>
+        assertCanMarkPassAttended(unboundPass, psychologistA, attendTime),
+      ).toThrow(/NOT_BOUND_PROFESSIONAL/);
+    });
+
+    it("deniega con PASS_NOT_CONSULTED si el pase sigue en estado ACTIVE y nunca fue consultado", () => {
+      const activeUnconsultedPass = {
+        ...validConsultedPass,
+        status: QrPassStatus.ACTIVE,
+      };
+
+      expect(() =>
+        assertCanMarkPassAttended(activeUnconsultedPass, psychologistA, attendTime),
+      ).toThrow(/PASS_NOT_CONSULTED/);
+    });
+
+    it("deniega con QR_PASS_REVOKED si el pase fue revocado por el estudiante", () => {
+      const revokedPass = {
+        ...validConsultedPass,
+        status: QrPassStatus.REVOKED,
+        revokedAt: new Date("2026-11-03T11:15:00.000Z"),
+      };
+
+      expect(() =>
+        assertCanMarkPassAttended(revokedPass, psychologistA, attendTime),
+      ).toThrow(/QR_PASS_REVOKED/);
+    });
+
+    it("deniega con QR_PASS_EXPIRED si el pase caducó por tiempo (now >= expiresAt)", () => {
+      const expiredNow = new Date("2026-11-08T10:00:00.000Z");
+
+      expect(() =>
+        assertCanMarkPassAttended(validConsultedPass, psychologistA, expiredNow),
+      ).toThrow(/QR_PASS_EXPIRED/);
+    });
+  });
+
+  describe("assertNoClinicalNotesOrDiagnosis (CM-PSY-005 / S4 / RF-PSY-06/CA-02, HU-PSY-04/CA-01)", () => {
+    it("permite un payload vacío o sin campos clínicos", () => {
+      expect(() => assertNoClinicalNotesOrDiagnosis({})).not.toThrow();
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ confirmed: true }),
+      ).not.toThrow();
+    });
+
+    it("rechaza si el payload contiene el campo 'notes' o 'notas' (RF-PSY-06/CA-02)", () => {
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ notes: "Paciente muestra mejoría" }),
+      ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
+
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ notas: "Sesión completada" }),
+      ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
+    });
+
+    it("rechaza si el payload contiene el campo 'diagnosis' o 'diagnostico' (RF-PSY-06/CA-02)", () => {
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ diagnosis: "F41.1 Ansiedad generalizada" }),
+      ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
+
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ diagnostico: "Depresión leve" }),
+      ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
+    });
+
+    it("rechaza si el payload contiene 'clinicalNotes', 'evaluation' u 'observaciones'", () => {
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ clinicalNotes: "Detalle clínico" }),
+      ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
+
+      expect(() =>
+        assertNoClinicalNotesOrDiagnosis({ evaluation: "Evaluación psicométrica" }),
+      ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
     });
   });
 });

@@ -25,6 +25,7 @@ describe("ProfessionalController (CM-PSY-001 / S1)", () => {
       getProfile: vi.fn(),
       checkAccess: vi.fn(),
       consultPass: vi.fn(),
+      markAttended: vi.fn(),
     };
 
     controller = new ProfessionalController(mockService);
@@ -84,6 +85,33 @@ describe("ProfessionalController (CM-PSY-001 / S1)", () => {
       consultDto,
     );
     expect(result).toEqual(mockConsultResponse);
+  });
+
+  it("POST /professional/qr-passes/:id/attend delega en markAttended con el id del psicólogo, id del pase y body (CM-PSY-005 / S4)", async () => {
+    const passId = "pass-1234-5678-9012-345678901234";
+    const attendDto = { confirmed: true };
+    const mockAttendResponse = {
+      passId,
+      status: "CONSULTED" as any,
+      consultedAt: new Date("2026-11-03T11:00:00.000Z"),
+      attendedAt: new Date("2026-11-03T11:30:00.000Z"),
+      warningNotice: "Aviso confidencial",
+    };
+
+    mockService.markAttended.mockResolvedValue(mockAttendResponse);
+
+    const result = await controller.markAttended(
+      mockPsychologist,
+      passId,
+      attendDto,
+    );
+
+    expect(mockService.markAttended).toHaveBeenCalledWith(
+      mockPsychologist.id,
+      passId,
+      attendDto,
+    );
+    expect(result).toEqual(mockAttendResponse);
   });
 });
 

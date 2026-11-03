@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
   GoneException,
+  BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
@@ -22,12 +23,18 @@ import {
   assertConsultResponseHasNoSecrets,
   assertAdminAuthorizedForAudit,
   assertAuditLogHasNoSensitiveData,
+  assertCanMarkPassAttended,
+  assertNoClinicalNotesOrDiagnosis,
   PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
   type ProfessionalQrPassConsultResponseDto,
   type MinimizedQrPassAuditDto,
   type QrPassConsultAuditCategory,
+  type MarkPassAttendedResponseDto,
 } from "@campusmente/contracts";
-import type { ConsultQrPassDto } from "./dto/professional.dto.js";
+import type {
+  ConsultQrPassDto,
+  MarkPassAttendedDto,
+} from "./dto/professional.dto.js";
 
 /**
  * Servicio de Dominio Profesional (Bloque F6 / CM-PSY-001)
@@ -361,6 +368,93 @@ export class ProfessionalService {
     });
 
     return minimizedLogs;
+  }
+
+  /**
+   * Marca la atención operativa de un pase QR vinculado (CM-PSY-005 / S4 / RF-PSY-04, RF-PSY-06, HU-PSY-04 / DOC-22 §117).
+   * - Solo el profesional vinculado puede marcar la atención (403).
+   * - Precondición: El pase debe haber sido consultado previamente (status === CONSULTED) (400).
+   * - Idempotencia / prevenir duplicado de marca: Si ya tiene attendedAt, devuelve la fecha existente sin sobreescribirla.
+   * - Invariante S4: Conserva status CONSULTED y no lo invalida; permite reaperturas continuadas.
+   * - Estricta prohibición: No solicita ni almacena notas clínicas ni diagnósticos (RF-PSY-06/CA-02).
+   * - Auditoría append-only QR_PASS_ATTENDED.
+   */
+  async markAttended(
+    psychologistId: string,
+    passId: string,
+    dto: MarkPassAttendedDto = {},
+    now: Date = new Date(),
+  ): Promise<MarkPassAttendedResponseDto> {
+    // 1. Validar ausencia de notas clínicas o diagnósticos (RF-PSY-06/CA-02, S4)
+    try {
+      assertNoClinicalNotesOrDiagnosis(dto as unknown as Record<string, unknown>);
+    } catch (error: any) {
+      throw new BadRequestException(
+        error?.message || "No se permite enviar notas clínicas ni diagnósticos.",
+      );
+    }
+
+    // 2. Buscar pase QR en base de datos
+    const pass = await this.prisma.qrPass.findUnique({
+      where: { id: passId },
+    });
+
+    if (!pass) {
+      throw new NotFoundException("Pase QR no encontrado.");
+    }
+
+    // 3. Validar con reglas puras de dominio
+    try {
+      assertCanMarkPassAttended(pass, psychologistId, now);
+    } catch (error: any) {
+      const msg = error?.message || "";
+      if (msg.includes("QR_PASS_REVOKED") || msg.includes("QR_PASS_EXPIRED")) {
+        throw new GoneException(msg);
+      }
+      if (msg.includes("NOT_BOUND_PROFESSIONAL")) {
+        throw new ForbiddenException(msg);
+      }
+      if (msg.includes("PASS_NOT_CONSULTED")) {
+        throw new BadRequestException(msg);
+      }
+      throw new BadRequestException(msg);
+    }
+
+    let effectiveAttendedAt = pass.attendedAt;
+
+    // 4. Idempotencia y prevención de duplicado de marca (DOC-22 §41)
+    if (!effectiveAttendedAt) {
+      const updated = await this.prisma.qrPass.update({
+        where: { id: passId },
+        data: {
+          attendedAt: now,
+        },
+      });
+      effectiveAttendedAt = updated.attendedAt;
+
+      // Registrar evento inmutable de auditoría (RF-PSY-06, S4)
+      await this.auditService.record({
+        action: AuditAction.QR_PASS_ATTENDED,
+        entityType: "QrPass",
+        entityId: passId,
+        actorId: psychologistId,
+        actorRole: UserRole.PSYCHOLOGIST,
+        outcome: AuditOutcome.SUCCESS,
+        metadata: {
+          category: "ATTENDED",
+          passId,
+          attendedAt: effectiveAttendedAt,
+        },
+      });
+    }
+
+    return {
+      passId: pass.id,
+      status: pass.status as QrPassStatus, // S4: conserva CONSULTED
+      consultedAt: pass.consultedAt ?? now,
+      attendedAt: effectiveAttendedAt!,
+      warningNotice: PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
+    };
   }
 }
 

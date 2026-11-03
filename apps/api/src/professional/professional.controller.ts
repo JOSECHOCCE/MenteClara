@@ -2,9 +2,11 @@ import {
   Controller,
   Get,
   Post,
+  Param,
   Body,
   HttpStatus,
   HttpCode,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { Roles, CurrentUser, ZodValidationPipe } from "../common/index.js";
 import {
@@ -13,11 +15,14 @@ import {
   type ProfessionalProfileDto,
   type ProfessionalAccessCheckDto,
   type ProfessionalQrPassConsultResponseDto,
+  type MarkPassAttendedResponseDto,
 } from "@campusmente/contracts";
 import { ProfessionalService } from "./professional.service.js";
 import {
   consultQrPassDtoSchema,
   type ConsultQrPassDto,
+  markPassAttendedDtoSchema,
+  type MarkPassAttendedDto,
 } from "./dto/professional.dto.js";
 
 /**
@@ -65,6 +70,22 @@ export class ProfessionalController {
     @Body(new ZodValidationPipe(consultQrPassDtoSchema)) body: ConsultQrPassDto,
   ): Promise<ProfessionalQrPassConsultResponseDto> {
     return this.professionalService.consultPass(user.id, body);
+  }
+
+  /**
+   * Marca la atención operativa del pase QR por el profesional vinculado (CM-PSY-005 / S4 / RF-PSY-06).
+   * POST /professional/qr-passes/:id/attend
+   * POST /professional/qr-passes/:id/mark-attended
+   */
+  @Post(["qr-passes/:id/attend", "qr-passes/:id/mark-attended"])
+  @HttpCode(HttpStatus.OK)
+  async markAttended(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id", new ParseUUIDPipe({ version: "4" })) id: string,
+    @Body(new ZodValidationPipe(markPassAttendedDtoSchema))
+    body: MarkPassAttendedDto,
+  ): Promise<MarkPassAttendedResponseDto> {
+    return this.professionalService.markAttended(user.id, id, body);
   }
 }
 

@@ -245,3 +245,102 @@ export function assertAuditLogHasNoSensitiveData(
   checkObject(logRecord);
 }
 
+/**
+ * Respuesta canónica del marcado de atención operativa de un pase QR (CM-PSY-005 / S4 / RF-PSY-06)
+ */
+export interface MarkPassAttendedResponseDto {
+  passId: string;
+  status: QrPassStatus;
+  consultedAt: Date | string;
+  attendedAt: Date | string;
+  warningNotice: string;
+}
+
+/**
+ * Valida si un pase QR puede ser marcado como atendido por el profesional (CM-PSY-005 / S4 / RF-PSY-06 / DOC-22 §117).
+ * - Exclusividad: Solo el profesional que consultó y vinculó el pase puede marcar la atención (403).
+ * - Precondición: El pase debe haber sido consultado previamente (status === CONSULTED) (400).
+ * - No terminal: Marcar atención fija attendedAt pero conserva status CONSULTED y permite reaperturas (S4).
+ * - Validez temporal: Rechaza pases revocados o caducados (410).
+ */
+export function assertCanMarkPassAttended(
+  pass: {
+    id: string;
+    status: QrPassStatus | string;
+    expiresAt: Date | string;
+    boundProfessionalId?: string | null;
+    revokedAt?: Date | string | null;
+    consultedAt?: Date | string | null;
+  },
+  professionalId: string,
+  now: Date | string = new Date(),
+): void {
+  if (!pass || !pass.id) {
+    throw new Error("PASS_NOT_FOUND: El pase QR no existe o no fue especificado.");
+  }
+
+  // 1. Validar vinculación exclusiva (S4: otro profesional no marca)
+  if (!pass.boundProfessionalId || pass.boundProfessionalId !== professionalId) {
+    throw new Error(
+      "NOT_BOUND_PROFESSIONAL: Solo el profesional vinculado puede registrar la atención del pase QR (S4, RF-PSY-06).",
+    );
+  }
+
+  // 2. Validar que no haya sido revocado
+  if (pass.status === QrPassStatus.REVOKED || pass.revokedAt) {
+    throw new Error(
+      "QR_PASS_REVOKED: No se puede marcar atención en un pase QR que ha sido revocado (410 Gone).",
+    );
+  }
+
+  // 3. Validar vigencia temporal estricta
+  const expiryDate = new Date(pass.expiresAt);
+  const nowDate = new Date(now);
+  if (nowDate.getTime() >= expiryDate.getTime()) {
+    throw new Error(
+      "QR_PASS_EXPIRED: No se puede marcar atención en un pase QR expirado (410 Gone).",
+    );
+  }
+
+  // 4. Validar que el pase esté en estado CONSULTED (no puede estar en ACTIVE sin consultar)
+  if (pass.status !== QrPassStatus.CONSULTED) {
+    throw new Error(
+      `PASS_NOT_CONSULTED: El pase debe estar en estado CONSULTED para marcar atención (estado actual: ${pass.status}).`,
+    );
+  }
+}
+
+/**
+ * Garantiza que la solicitud de marcado de atención no reciba ni persista notas clínicas ni diagnósticos (RF-PSY-06/CA-02, S4).
+ */
+export function assertNoClinicalNotesOrDiagnosis(
+  payload: Record<string, unknown>,
+): void {
+  if (!payload || typeof payload !== "object") return;
+
+  const forbiddenKeys = [
+    "notes",
+    "notas",
+    "clinicalnotes",
+    "clinical_notes",
+    "diagnosis",
+    "diagnostico",
+    "eval",
+    "evaluation",
+    "observation",
+    "observaciones",
+    "treatment",
+    "tratamiento",
+  ];
+
+  for (const key of Object.keys(payload)) {
+    const lower = key.toLowerCase();
+    if (forbiddenKeys.some((f) => lower.includes(f))) {
+      throw new Error(
+        `CLINICAL_DATA_FORBIDDEN: No se permite solicitar ni almacenar notas clínicas ni diagnósticos en el marcado de atención (RF-PSY-06/CA-02, S4). Clave prohibida: '${key}'.`,
+      );
+    }
+  }
+}
+
+

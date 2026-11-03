@@ -17,3 +17,16 @@ export const consultQrPassDtoSchema = z
   .strict();
 
 export type ConsultQrPassDto = z.infer<typeof consultQrPassDtoSchema>;
+
+/**
+ * Esquema de validación estricto para marcar atención de pase QR (CM-PSY-005 / S4 / RF-PSY-06).
+ * Estrictamente prohibido incluir campos de notas clínicas o diagnóstico (RF-PSY-06/CA-02).
+ */
+export const markPassAttendedDtoSchema = z
+  .object({
+    confirmed: z.boolean().optional(),
+  })
+  .strict();
+
+export type MarkPassAttendedDto = z.infer<typeof markPassAttendedDtoSchema>;
+

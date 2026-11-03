@@ -583,5 +583,171 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
       );
     });
   });
+
+  describe("markAttended (CM-PSY-005 / S4 / RF-PSY-04, RF-PSY-06, HU-PSY-04)", () => {
+    const passId = "pass-1111-2222-3333-444444444444";
+    const studentId = "stud-5555-5555-5555-555555555555";
+    const psychologistA = "prof-1111-1111-1111-111111111111";
+    const psychologistB = "prof-8888-8888-8888-888888888888";
+    const issuedAt = new Date("2026-11-01T10:00:00.000Z");
+    const expiresAt = new Date("2026-11-08T10:00:00.000Z");
+    const consultedAt = new Date("2026-11-03T11:00:00.000Z");
+    const attendNow = new Date("2026-11-03T11:30:00.000Z");
+
+    const consultedPassRecord = {
+      id: passId,
+      userId: studentId,
+      status: QrPassStatus.CONSULTED,
+      tokenHash: "sample-token-hash-sha256",
+      boundProfessionalId: psychologistA,
+      consultedAt,
+      attendedAt: null,
+      revokedAt: null,
+      issuedAt,
+      expiresAt,
+    };
+
+    it("marca atención exitosamente fijando attendedAt y conservando estado CONSULTED (S4 / RF-PSY-06, HU-PSY-04)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(consultedPassRecord);
+      mockPrisma.qrPass.update.mockResolvedValue({
+        ...consultedPassRecord,
+        attendedAt: attendNow,
+      });
+
+      const response = await service.markAttended(
+        psychologistA,
+        passId,
+        {},
+        attendNow,
+      );
+
+      expect(mockPrisma.qrPass.findUnique).toHaveBeenCalledWith({
+        where: { id: passId },
+      });
+
+      expect(mockPrisma.qrPass.update).toHaveBeenCalledWith({
+        where: { id: passId },
+        data: { attendedAt: attendNow },
+      });
+
+      expect(response.passId).toBe(passId);
+      expect(response.status).toBe(QrPassStatus.CONSULTED); // S4: conserva CONSULTED
+      expect(response.consultedAt).toEqual(consultedAt);
+      expect(response.attendedAt).toEqual(attendNow);
+      expect(response.warningNotice).toBe(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_ATTENDED,
+          entityType: "QrPass",
+          entityId: passId,
+          actorId: psychologistA,
+          actorRole: UserRole.PSYCHOLOGIST,
+          outcome: AuditOutcome.SUCCESS,
+          metadata: expect.objectContaining({
+            category: "ATTENDED",
+            passId,
+          }),
+        }),
+      );
+    });
+
+    it("idempotencia / prevenir duplicado de marca: si el pase ya tiene attendedAt, devuelve la marca previa sin sobreescribir la fecha (DOC-22 §41)", async () => {
+      const priorAttendedAt = new Date("2026-11-03T11:15:00.000Z");
+      const alreadyAttendedPass = {
+        ...consultedPassRecord,
+        attendedAt: priorAttendedAt,
+      };
+
+      mockPrisma.qrPass.findUnique.mockResolvedValue(alreadyAttendedPass);
+
+      const laterTime = new Date("2026-11-03T11:45:00.000Z");
+      const response = await service.markAttended(
+        psychologistA,
+        passId,
+        {},
+        laterTime,
+      );
+
+      expect(mockPrisma.qrPass.update).not.toHaveBeenCalled();
+      expect(response.attendedAt).toEqual(priorAttendedAt);
+      expect(response.status).toBe(QrPassStatus.CONSULTED);
+    });
+
+    it("otro profesional no marca: deniega con 403 Forbidden si un psicólogo distinto al vinculado intenta marcar atención (S4 / RF-PSY-06)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(consultedPassRecord);
+
+      await expect(
+        service.markAttended(psychologistB, passId, {}, attendNow),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockPrisma.qrPass.update).not.toHaveBeenCalled();
+    });
+
+    it("deniega con 400 BadRequest si el pase aún no ha sido consultado (status ACTIVE)", async () => {
+      const activeUnconsultedPass = {
+        ...consultedPassRecord,
+        status: QrPassStatus.ACTIVE,
+        consultedAt: null,
+      };
+
+      mockPrisma.qrPass.findUnique.mockResolvedValue(activeUnconsultedPass);
+
+      await expect(
+        service.markAttended(psychologistA, passId, {}, attendNow),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("deniega con 410 Gone si el pase fue revocado (S4)", async () => {
+      const revokedPass = {
+        ...consultedPassRecord,
+        status: QrPassStatus.REVOKED,
+        revokedAt: new Date("2026-11-03T11:20:00.000Z"),
+      };
+
+      mockPrisma.qrPass.findUnique.mockResolvedValue(revokedPass);
+
+      await expect(
+        service.markAttended(psychologistA, passId, {}, attendNow),
+      ).rejects.toThrow(GoneException);
+    });
+
+    it("deniega con 410 Gone si el pase ha expirado (S4)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(consultedPassRecord);
+      const expiredNow = new Date("2026-11-08T10:00:00.000Z");
+
+      await expect(
+        service.markAttended(psychologistA, passId, {}, expiredNow),
+      ).rejects.toThrow(GoneException);
+    });
+
+    it("deniega con 404 NotFound si el pase no existe", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.markAttended(
+          psychologistA,
+          "non-existent-pass-uuid",
+          {},
+          attendNow,
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("rechaza si el payload contiene notas clínicas o diagnóstico (RF-PSY-06/CA-02, S4)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(consultedPassRecord);
+
+      await expect(
+        service.markAttended(
+          psychologistA,
+          passId,
+          { notes: "Paciente atendido con éxito" } as any,
+          attendNow,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.qrPass.update).not.toHaveBeenCalled();
+    });
+  });
 });
 
