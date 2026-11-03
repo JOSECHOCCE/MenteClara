@@ -1,6 +1,6 @@
 # CM-LLM-004 — Validar salidas, acciones y fuentes
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-004-output-validation-actions-and-sources.md](../../evidencias/llm-004-output-validation-actions-and-sources.md).
 
 ## Preparación
 

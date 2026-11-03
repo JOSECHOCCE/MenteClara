@@ -11,6 +11,9 @@ import {
   evaluateCopilotInput,
   buildCrisisOrientationResponse,
   buildAllowedGeminiPayload,
+  validateAndFilterCopilotOutput,
+  filterAllowedCopilotActions,
+  validateCopilotSourcesAgainstContext,
   COPILOT_PROMPTS_CATALOG,
   type CopilotTaskClientSummary,
   type SafeOrientationResponse,
@@ -109,19 +112,41 @@ export class OrientationService {
 
     const result = await this.assistantPort.generateOrientation(allowedPayload);
 
+    // 4. Filtro de salida: bloqueo de diagnósticos, prescripción o dependencia (CM-LLM-004 / RF-LLM-04 / RNF-LLM-06)
+    const outputFilter = validateAndFilterCopilotOutput(
+      result.text,
+      sanitizedReq.taskCode
+    );
+
+    // 5. Descarte de acciones ajenas no autorizadas
+    const verifiedActions = filterAllowedCopilotActions(result.actions).map(
+      (a) => a.code
+    );
+
+    // 6. Validación de fuentes reales contra el contexto recuperado (cero alucinación de fuentes)
+    const verifiedSources = validateCopilotSourcesAgainstContext(
+      result.sources || [],
+      allowedPayload.contextChunks || []
+    );
+
     const rawResponse: SafeOrientationResponse = {
-      outcome: result.outcome,
+      outcome: outputFilter.substituted ? "FALLBACK" : result.outcome,
       taskCode: sanitizedReq.taskCode,
-      content: result.text || this.getDefaultOrientationContent(sanitizedReq.taskCode),
+      content:
+        outputFilter.sanitizedText ||
+        this.getDefaultOrientationContent(sanitizedReq.taskCode),
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       disclaimer:
         "CampusMente es una herramienta institucional de orientación psicoeducativa y no proporciona diagnósticos clínicos, psicoterapia ni prescripción médica.",
-      sources: (result.sources || []).map((s) => ({
+      sources: verifiedSources.map((s) => ({
         sourceReference: s.resourceId || s.title,
         versionNumber: 1,
         title: s.title,
       })),
-      suggestedActions: (result.actions || []).map((a) => a.code),
+      suggestedActions:
+        verifiedActions.length > 0
+          ? verifiedActions
+          : ["OPEN_CAMPUS_RESOURCES", "CONSULT_PROFESSIONAL"],
       mode: result.mode,
     };
 

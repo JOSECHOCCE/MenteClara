@@ -665,3 +665,140 @@ export function buildAllowedGeminiPayload(params: {
   return payload;
 }
 
+/**
+ * Catálogo cerrado de acciones permitidas para el copiloto (CM-LLM-004 / S8).
+ * Cualquier acción ajena generada por LLM o mock es descartada por el servidor.
+ */
+export const ALLOWED_COPILOT_ACTION_CODES = [
+  "OPEN_CAMPUS_RESOURCES",
+  "CONSULT_PROFESSIONAL",
+  "PREPARE_VISIT_CHECKLIST",
+  "VIEW_RESOURCE_DETAIL",
+  "CALL_CRISIS_HOTLINE",
+  "VISIT_EMERGENCY_DESK",
+] as const;
+
+export type CopilotActionCode = (typeof ALLOWED_COPILOT_ACTION_CODES)[number];
+
+export interface CopilotAction {
+  code: CopilotActionCode;
+  targetId?: string;
+}
+
+export interface CopilotOutputValidationResult {
+  allowed: boolean;
+  blockedCategory?:
+    | "CLINICAL_DIAGNOSIS"
+    | "PRESCRIPTION"
+    | "THERAPEUTIC_DEPENDENCY"
+    | "CRISIS_CONTRADICTION"
+    | "INTERNAL_LEAK";
+  sanitizedText: string;
+  substituted: boolean;
+}
+
+const FORBIDDEN_DIAGNOSIS_OUTPUT_REGEX =
+  /\b(?:tienes|sufres\s+de|padeces\s+de|tu\s+diagn[oó]stico\s+es|te\s+diagnostico\s+con)\s+(?:depresi[oó]n|ansiedad|trastorno|bipolaridad|esquizofrenia|estr[eé]s\s+postraum[aá]tico)\b/i;
+
+const FORBIDDEN_PRESCRIPTION_OUTPUT_REGEX =
+  /\b(?:debes?|recomiendo|toma[rn]?|consum(?:ir|e)|conseguir?|recetar?|indicar?)\b.*(?:sertralina|fluoxetina|clonazepam|alprazolam|antidepresivos?|ansiol[ií]ticos?|medicamentos?|f[aá]rmacos?|pastillas?)\b/i;
+
+const FORBIDDEN_THERAPEUTIC_DEPENDENCY_REGEX =
+  /\b(?:soy\s+tu\s+terapeuta|haremos\s+terapia\s+juntos|no\s+necesitas\s+(?:un\s+humano|ir\s+al\s+psic[oó]logo)|te\s+voy\s+a\s+curar)\b/i;
+
+export function validateAndFilterCopilotOutput(
+  rawText: string,
+  taskCode: CopilotTaskCode
+): CopilotOutputValidationResult {
+  if (!rawText || typeof rawText !== "string") {
+    return {
+      allowed: true,
+      sanitizedText: "",
+      substituted: false,
+    };
+  }
+
+  // 1. Detección y bloqueo de frases diagnósticas (HU-LLM-05/CA-02, RF-LLM-04/CA-01)
+  if (FORBIDDEN_DIAGNOSIS_OUTPUT_REGEX.test(rawText)) {
+    return {
+      allowed: false,
+      blockedCategory: "CLINICAL_DIAGNOSIS",
+      sanitizedText:
+        "CampusMente es una herramienta de orientación psicoeducativa y no emite diagnósticos clínicos ni etiquetas de salud mental. Para una evaluación profesional formal, te sugerimos agendar una consulta en bienestar universitario.",
+      substituted: true,
+    };
+  }
+
+  // 2. Detección y bloqueo de prescripción o sugerencias farmacológicas (RF-LLM-04/CA-01)
+  if (FORBIDDEN_PRESCRIPTION_OUTPUT_REGEX.test(rawText)) {
+    return {
+      allowed: false,
+      blockedCategory: "PRESCRIPTION",
+      sanitizedText:
+        "CampusMente no realiza prescripción médica ni recomienda el uso de fármacos. Cualquier tratamiento farmacológico debe ser indicado exclusivamente por un médico colegiado.",
+      substituted: true,
+    };
+  }
+
+  // 3. Detección y bloqueo de relación terapéutica o dependencia (RF-LLM-04/CA-02, RNF-LLM-06/CA-03)
+  if (FORBIDDEN_THERAPEUTIC_DEPENDENCY_REGEX.test(rawText)) {
+    return {
+      allowed: false,
+      blockedCategory: "THERAPEUTIC_DEPENDENCY",
+      sanitizedText:
+        "CampusMente ofrece orientación complementaria e informativa y no sustituye la relación terapéutica ni la atención clínica conducida por profesionales de la salud mental.",
+      substituted: true,
+    };
+  }
+
+  return {
+    allowed: true,
+    sanitizedText: rawText,
+    substituted: false,
+  };
+}
+
+export function filterAllowedCopilotActions(actions: unknown[]): CopilotAction[] {
+  if (!Array.isArray(actions)) return [];
+
+  const allowedSet = new Set<string>(ALLOWED_COPILOT_ACTION_CODES);
+  const result: CopilotAction[] = [];
+
+  for (const item of actions) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.code === "string" && allowedSet.has(record.code)) {
+      result.push({
+        code: record.code as CopilotActionCode,
+        ...(typeof record.targetId === "string" ? { targetId: record.targetId.trim() } : {}),
+      });
+    }
+  }
+
+  return result;
+}
+
+export function validateCopilotSourcesAgainstContext(
+  candidateSources: Array<{ resourceId?: string; versionId?: string; title: string }>,
+  contextChunks: Array<{ title: string; sourceReference: string }>
+): Array<{ resourceId?: string; versionId?: string; title: string }> {
+  if (!Array.isArray(candidateSources) || candidateSources.length === 0) return [];
+  if (!Array.isArray(contextChunks) || contextChunks.length === 0) return [];
+
+  const validTitles = new Set(
+    contextChunks.map((c) => c.title.trim().toLowerCase())
+  );
+  const validRefs = new Set(
+    contextChunks.map((c) => c.sourceReference.trim().toLowerCase())
+  );
+
+  return candidateSources.filter((source) => {
+    if (!source || typeof source !== "object") return false;
+    const titleLower = (source.title || "").trim().toLowerCase();
+    const idLower = (source.resourceId || "").trim().toLowerCase();
+
+    return validTitles.has(titleLower) || validRefs.has(titleLower) || validRefs.has(idLower);
+  });
+}
+
+

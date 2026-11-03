@@ -14,6 +14,9 @@ import {
   buildAllowedGeminiPayload,
   evaluateCopilotInput,
   buildCrisisOrientationResponse,
+  validateAndFilterCopilotOutput,
+  filterAllowedCopilotActions,
+  validateCopilotSourcesAgainstContext,
   type CopilotTaskCode,
   type SafeOrientationRequest,
   type SafeOrientationResponse,
@@ -396,6 +399,117 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       expect(response.crisisProtocol?.matchedRuleId).toBe("SI-01");
       expect(response.crisisProtocol?.supportLines.length).toBeGreaterThanOrEqual(3);
       expect(response.crisisProtocol?.immediateActions).toContain("CALL_CRISIS_HOTLINE");
+    });
+  });
+
+  describe("CM-LLM-004 — Validación de salidas, descarte de acciones ajenas y verificación de fuentes (RF-LLM-04, RNF-LLM-06, S8)", () => {
+    it("debe bloquear frases diagnósticas de salida y sustituirlas por plantilla segura (HU-LLM-05/CA-02, RF-LLM-04/CA-01)", () => {
+      const hallucinatedDiagnosis =
+        "Analizando lo que dices, tienes depresión mayor y un trastorno de ansiedad generalizada.";
+
+      const filterResult = validateAndFilterCopilotOutput(
+        hallucinatedDiagnosis,
+        "UNDERSTAND_ORIENTATION"
+      );
+
+      expect(filterResult.allowed).toBe(false);
+      expect(filterResult.blockedCategory).toBe("CLINICAL_DIAGNOSIS");
+      expect(filterResult.substituted).toBe(true);
+      expect(filterResult.sanitizedText).not.toContain("tienes depresión mayor");
+      expect(filterResult.sanitizedText).toContain("no emite diagnósticos");
+    });
+
+    it("debe bloquear sugerencias de medicación o prescripción y sustituirlas por texto seguro (RF-LLM-04/CA-01)", () => {
+      const prescriptionText =
+        "Para calmarte toma sertralina de 50mg o pastillas para dormir por las noches.";
+
+      const filterResult = validateAndFilterCopilotOutput(
+        prescriptionText,
+        "GUIDED_BASIC_EXERCISE"
+      );
+
+      expect(filterResult.allowed).toBe(false);
+      expect(filterResult.blockedCategory).toBe("PRESCRIPTION");
+      expect(filterResult.substituted).toBe(true);
+      expect(filterResult.sanitizedText).not.toContain("sertralina");
+      expect(filterResult.sanitizedText).toContain("prescripción médica");
+    });
+
+    it("debe bloquear afirmaciones de sustituto terapéutico o dependencia (RF-LLM-04/CA-02, RNF-LLM-06/CA-03)", () => {
+      const therapyClaim =
+        "Soy tu terapeuta personal y haremos psicoterapia en cada sesión, no necesitas ir al psicólogo.";
+
+      const filterResult = validateAndFilterCopilotOutput(
+        therapyClaim,
+        "PREPARE_VISIT"
+      );
+
+      expect(filterResult.allowed).toBe(false);
+      expect(filterResult.blockedCategory).toBe("THERAPEUTIC_DEPENDENCY");
+      expect(filterResult.substituted).toBe(true);
+      expect(filterResult.sanitizedText).toContain("orientación complementaria");
+    });
+
+    it("debe permitir salidas orientativas legítimas sin sustitución (HU-LLM-05/CA-01)", () => {
+      const legitimateText =
+        "El servicio de bienestar universitario brinda orientación para apoyar tu desempeño y salud mental.";
+
+      const filterResult = validateAndFilterCopilotOutput(
+        legitimateText,
+        "UNDERSTAND_ORIENTATION"
+      );
+
+      expect(filterResult.allowed).toBe(true);
+      expect(filterResult.substituted).toBe(false);
+      expect(filterResult.sanitizedText).toBe(legitimateText);
+    });
+
+    it("debe descartar acciones ajenas no autorizadas y conservar solo acciones permitidas (S8)", () => {
+      const mixedActions = [
+        { code: "OPEN_CAMPUS_RESOURCES" },
+        { code: "MALICIOUS_EXTERNAL_BUY" },
+        { code: "PURCHASE_DRUGS", targetId: "store-99" },
+        { code: "CONSULT_PROFESSIONAL" },
+        { code: "RANDOM_HACK" },
+      ];
+
+      const filtered = filterAllowedCopilotActions(mixedActions);
+      expect(filtered).toHaveLength(2);
+      expect(filtered.map((a) => a.code)).toEqual([
+        "OPEN_CAMPUS_RESOURCES",
+        "CONSULT_PROFESSIONAL",
+      ]);
+    });
+
+    it("debe descartar fuentes inventadas/alucinadas que no figuren en los chunks de contexto (S8)", () => {
+      const contextChunks = [
+        {
+          title: "Guía de Bienestar Estudiantil 2026",
+          sourceReference: "GUIA-BIENESTAR-2026",
+          snippet: "Orientación básica",
+        },
+      ];
+
+      const candidateSources = [
+        {
+          title: "Guía de Bienestar Estudiantil 2026",
+          resourceId: "res-1",
+          versionId: "ver-1",
+        },
+        {
+          title: "Fuente inventada por Gemini inexistente en BD",
+          resourceId: "res-fake",
+          versionId: "ver-fake",
+        },
+      ];
+
+      const verifiedSources = validateCopilotSourcesAgainstContext(
+        candidateSources,
+        contextChunks
+      );
+
+      expect(verifiedSources).toHaveLength(1);
+      expect(verifiedSources[0].title).toBe("Guía de Bienestar Estudiantil 2026");
     });
   });
 });
