@@ -3,7 +3,6 @@ import {
   Inject,
   BadRequestException,
   NotFoundException,
-  ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
@@ -14,13 +13,13 @@ import {
   assertNoMixedEmbeddings,
   buildChunkDedupKey,
   buildJobDedupKey,
+  canIndexVersion,
   computeSyntheticEmbedding,
   filterActivePublishedChunks,
-  getEmbeddingModelConfig,
+  mapToRetrievedChunkDto,
   splitTextIntoChunks,
-  type ChunkStatus,
-  type EmbeddingJobStatus,
   type EmbeddingJobType,
+  type RetrievedChunkDto,
 } from "@campusmente/contracts";
 
 export interface EnqueueJobInput {
@@ -95,10 +94,11 @@ export class RagService {
       throw new NotFoundException(`Versión de contenido asociada al job '${jobId}' no encontrada.`);
     }
 
-    // Guardrail: Solo contenido formalmente aprobado o publicado puede indexarse
-    if (job.version.status !== "APPROVED" && job.version.status !== "PUBLISHED") {
+    // Guardrail CM-RAG-003: Solo contenido formalmente PUBLISHED vigente puede indexarse
+    // Borradores, revisiones, APPROVED sin publicar o ARCHIVED no indexan
+    if (!canIndexVersion(job.version.status, job.version.publishedAt, job.version.archivedAt)) {
       throw new BadRequestException(
-        `Solo versiones en estado APPROVED o PUBLISHED pueden indexarse. Estado actual: ${job.version.status}`,
+        `Solo versiones formalmente en estado PUBLISHED con fecha de publicación y no archivadas pueden indexarse. Estado actual: ${job.version.status}`,
       );
     }
 
@@ -123,11 +123,10 @@ export class RagService {
 
       // 2. Transacción atómica de persistencia de chunks con dedupKey
       await this.prisma.$transaction(async (tx) => {
-        // En caso de reindexación (REPLACE), marcar chunks previos de este modelo como STALE
+        // En caso de reindexación (REPLACE o nueva versión), marcar chunks previos de este recurso como STALE
         await tx.contentChunk.updateMany({
           where: {
-            contentVersionId: job.version.id,
-            modelId: job.modelId,
+            contentResourceId: job.version.contentResourceId,
             status: "ACTIVE",
           },
           data: { status: "STALE" },
@@ -247,7 +246,7 @@ export class RagService {
     modelId?: string;
     dimension?: number;
     category?: string;
-  }) {
+  }): Promise<RetrievedChunkDto[]> {
     const modelId = query.modelId || DEFAULT_EMBEDDING_MODEL;
     const dimension = query.dimension || DEFAULT_EMBEDDING_DIMENSION;
 
@@ -269,6 +268,10 @@ export class RagService {
       },
     });
 
+    for (const chunk of rawChunks) {
+      assertNoMixedEmbeddings(modelId, chunk.modelId, dimension, chunk.dimension);
+    }
+
     // Mapear y aplicar filtro en tiempo de servicio para excluir versiones archivadas o no publicadas
     const mapped = rawChunks.map((chunk) => ({
       chunk,
@@ -280,7 +283,7 @@ export class RagService {
     }));
 
     const validItems = filterActivePublishedChunks(mapped);
-    return validItems.map((item) => item.chunk);
+    return validItems.map((item) => mapToRetrievedChunkDto(item.chunk));
   }
 }
 

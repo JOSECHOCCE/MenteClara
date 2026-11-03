@@ -13,6 +13,8 @@ import {
   EmbeddingDimensionMismatchError,
   EmbeddingPayloadProhibitedError,
   filterActivePublishedChunks,
+  canIndexVersion,
+  mapToRetrievedChunkDto,
   getEmbeddingModelConfig,
   splitTextIntoChunks,
   validateEmbeddingRequestDto,
@@ -297,6 +299,55 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
       const validChunks = filterActivePublishedChunks(chunks, now);
       expect(validChunks).toHaveLength(1);
       expect(validChunks[0].id).toBe("chunk-1");
+    });
+  });
+
+  describe("Criterios de Elegibilidad de Indexación y Trazabilidad (CM-RAG-003 / S3)", () => {
+    it("canIndexVersion solo permite indexar versiones PUBLISHED con publishedAt y no archivadas", () => {
+      // 1. Borradores (DRAFT) denegados
+      expect(canIndexVersion("DRAFT", null, null)).toBe(false);
+
+      // 2. En revisión (IN_REVIEW) denegados
+      expect(canIndexVersion("IN_REVIEW", null, null)).toBe(false);
+
+      // 3. APPROVED sin publicar denegado
+      expect(canIndexVersion("APPROVED", null, null)).toBe(false);
+      expect(canIndexVersion("APPROVED", new Date(), null)).toBe(false);
+
+      // 4. ARCHIVED denegado
+      expect(canIndexVersion("ARCHIVED", new Date(), new Date())).toBe(false);
+      expect(canIndexVersion("PUBLISHED", new Date(), new Date())).toBe(false);
+
+      // 5. Solo PUBLISHED legítimo vigente permitido
+      expect(canIndexVersion("PUBLISHED", new Date(), null)).toBe(true);
+    });
+
+    it("mapToRetrievedChunkDto preserva estrictamente la fuente y versión interna para auditoría", () => {
+      const mockChunk = {
+        id: "chunk-uuid-1",
+        contentResourceId: "res-uuid-1",
+        contentVersionId: "ver-uuid-1",
+        chunkIndex: 0,
+        text: "Técnica de respiración diafragmática",
+        modelId: "text-embedding-004",
+        dimension: 768,
+        version: {
+          title: "Guía de Regulación Emocional",
+          versionNumber: 2,
+          sourceReference: "Dirección de Bienestar UNSCH (2026), Manual de Primeros Auxilios Psicológicos",
+          resource: {
+            category: "ANXIETY",
+          },
+        },
+      };
+
+      const dto = mapToRetrievedChunkDto(mockChunk, 0.88);
+      expect(dto.chunkId).toBe("chunk-uuid-1");
+      expect(dto.title).toBe("Guía de Regulación Emocional");
+      expect(dto.versionNumber).toBe(2);
+      expect(dto.sourceReference).toContain("Dirección de Bienestar UNSCH");
+      expect(dto.category).toBe("ANXIETY");
+      expect(dto.similarity).toBe(0.88);
     });
   });
 });

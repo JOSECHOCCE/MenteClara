@@ -32,3 +32,4 @@
 - **Resultado pass/fail**: 100% éxito (0 fallos).
 - **Typecheck**: 100% limpio en todo el monorepo (`tsc --noEmit` exit code 0).
 - **Límites arquitectónicos**: OK (`node scripts/check-boundaries.mjs`).
+

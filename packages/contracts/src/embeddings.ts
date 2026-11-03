@@ -446,3 +446,79 @@ export function filterActivePublishedChunks<
     return true;
   });
 }
+
+// ------------------------------------------------------------------------------
+// Criterios de Aceptación CM-RAG-003: Control de Estados de Indexación y Trazabilidad
+// ------------------------------------------------------------------------------
+
+/**
+ * Determina si una versión de contenido es elegible para indexación RAG.
+ * Criterio CM-RAG-003: "Borrador/APPROVED sin publicar/archivado no indexa".
+ * Solo versiones formalmente en estado PUBLISHED y con fecha de publicación registrada son elegibles.
+ */
+export function canIndexVersion(
+  status: string,
+  publishedAt?: Date | string | null,
+  archivedAt?: Date | string | null,
+): boolean {
+  if (status !== "PUBLISHED") return false;
+  if (!publishedAt) return false;
+  if (archivedAt != null) return false;
+  return true;
+}
+
+export interface RetrievedChunkDto {
+  chunkId: string;
+  contentResourceId: string;
+  contentVersionId: string;
+  chunkIndex: number;
+  text: string;
+  title: string;
+  versionNumber: number;
+  sourceReference: string;
+  category: string;
+  modelId: string;
+  dimension: number;
+  similarity?: number;
+}
+
+/**
+ * Mapea un fragmento físico a su DTO de recuperación enriquecido con metadatos de procedencia.
+ * Criterios RF-LLM-03/CA-02, RF-CONT-07/CA-02 y RNF-LLM-05/CA-02:
+ * "Cada fragmento recuperado está asociado a versión y fuente interna (sourceReference)".
+ */
+export function mapToRetrievedChunkDto(
+  chunk: {
+    id: string;
+    contentResourceId: string;
+    contentVersionId: string;
+    chunkIndex: number;
+    text: string;
+    modelId: string;
+    dimension: number;
+    version: {
+      title: string;
+      versionNumber: number;
+      sourceReference: string;
+      resource?: {
+        category: string;
+      };
+    };
+  },
+  similarity?: number,
+): RetrievedChunkDto {
+  return {
+    chunkId: chunk.id,
+    contentResourceId: chunk.contentResourceId,
+    contentVersionId: chunk.contentVersionId,
+    chunkIndex: chunk.chunkIndex,
+    text: chunk.text,
+    title: chunk.version.title,
+    versionNumber: chunk.version.versionNumber,
+    sourceReference: chunk.version.sourceReference,
+    category: chunk.version.resource?.category || "GENERAL",
+    modelId: chunk.modelId,
+    dimension: chunk.dimension,
+    similarity,
+  };
+}
