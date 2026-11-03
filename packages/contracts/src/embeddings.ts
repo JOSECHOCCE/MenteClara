@@ -522,3 +522,89 @@ export function mapToRetrievedChunkDto(
     similarity,
   };
 }
+
+// ------------------------------------------------------------------------------
+// Criterios de Aceptación CM-RAG-004: Retrieval Semántico Calibrado y Fallback
+// ------------------------------------------------------------------------------
+
+export const DEFAULT_SIMILARITY_THRESHOLD = 0.65 as const;
+export const DEFAULT_TOP_K = 4 as const;
+
+export const RAG_INSUFFICIENT_CONTEXT_FALLBACK = {
+  hasSufficientContext: false,
+  fallbackNotice:
+    "No encontramos información institucional suficiente en la biblioteca aprobada para responder a esta consulta con certeza. Te sugerimos revisar los recursos generales de bienestar o acudir a la Unidad de Bienestar Universitario para orientación personalizada.",
+  suggestedActions: ["OPEN_CAMPUS_RESOURCES", "CONSULT_PROFESSIONAL"] as const,
+} as const;
+
+export interface RetrievalResultDto {
+  hasSufficientContext: boolean;
+  chunks: RetrievedChunkDto[];
+  fallbackNotice: string | null;
+  suggestedActions: readonly string[];
+  topScore?: number;
+}
+
+/**
+ * Ordena y filtra fragmentos candidatos calculando su similitud de coseno contra el vector de la consulta.
+ * Si ningún fragmento supera el umbral calibrado (DEFAULT_SIMILARITY_THRESHOLD = 0.65),
+ * activa automáticamente el límite seguro de insuficiencia de contexto sin inventar información clínica.
+ */
+export function rankChunksBySimilarity(
+  queryVector: number[],
+  candidates: Array<RetrievedChunkDto & { embedding: number[] }>,
+  options?: { threshold?: number; topK?: number },
+): RetrievalResultDto {
+  const threshold = options?.threshold ?? DEFAULT_SIMILARITY_THRESHOLD;
+  const topK = options?.topK ?? DEFAULT_TOP_K;
+
+  if (candidates.length === 0) {
+    return {
+      hasSufficientContext: false,
+      chunks: [],
+      fallbackNotice: RAG_INSUFFICIENT_CONTEXT_FALLBACK.fallbackNotice,
+      suggestedActions: RAG_INSUFFICIENT_CONTEXT_FALLBACK.suggestedActions,
+      topScore: 0,
+    };
+  }
+
+  // Calcular similitudes
+  const scored = candidates.map((cand) => {
+    const similarity = cosineSimilarity(queryVector, cand.embedding);
+    return {
+      ...cand,
+      similarity,
+    };
+  });
+
+  // Ordenar descendente por similitud
+  scored.sort((a, b) => b.similarity - a.similarity);
+
+  const topScore = scored[0]?.similarity ?? 0;
+
+  // Filtrar aquellos que superan el umbral calibrado
+  const qualified = scored.filter((item) => item.similarity >= threshold);
+
+  if (qualified.length === 0) {
+    return {
+      hasSufficientContext: false,
+      chunks: [],
+      fallbackNotice: RAG_INSUFFICIENT_CONTEXT_FALLBACK.fallbackNotice,
+      suggestedActions: RAG_INSUFFICIENT_CONTEXT_FALLBACK.suggestedActions,
+      topScore,
+    };
+  }
+
+  const selectedChunks = qualified.slice(0, topK).map((item) => {
+    const { embedding: _, ...rest } = item;
+    return rest;
+  });
+
+  return {
+    hasSufficientContext: true,
+    chunks: selectedChunks,
+    fallbackNotice: null,
+    suggestedActions: [],
+    topScore,
+  };
+}

@@ -8,6 +8,9 @@ import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
   DEFAULT_EMBEDDING_DIMENSION,
   DEFAULT_EMBEDDING_MODEL,
+  DEFAULT_SIMILARITY_THRESHOLD,
+  DEFAULT_TOP_K,
+  RAG_INSUFFICIENT_CONTEXT_FALLBACK,
   assertEmbeddingDimensionCompatible,
   assertEmbeddingsPayloadAllowed,
   assertNoMixedEmbeddings,
@@ -17,8 +20,10 @@ import {
   computeSyntheticEmbedding,
   filterActivePublishedChunks,
   mapToRetrievedChunkDto,
+  rankChunksBySimilarity,
   splitTextIntoChunks,
   type EmbeddingJobType,
+  type RetrievalResultDto,
   type RetrievedChunkDto,
 } from "@campusmente/contracts";
 
@@ -284,6 +289,92 @@ export class RagService {
 
     const validItems = filterActivePublishedChunks(mapped);
     return validItems.map((item) => mapToRetrievedChunkDto(item.chunk));
+  }
+
+  /**
+   * Realiza la búsqueda semántica calibrada en base a los fragmentos activos publicados.
+   * Criterio CM-RAG-004:
+   * 1. Valida privacidad de la consulta (assertEmbeddingsPayloadAllowed).
+   * 2. Genera vector de la consulta.
+   * 3. Recupera chunks candidatos asegurando que versiones archivadas o no publicadas queden excluidas.
+   * 4. Ordena por similitud y filtra por umbral calibrado (DEFAULT_SIMILARITY_THRESHOLD = 0.65).
+   * 5. Si no hay fragmentos suficientes que superen el umbral, activa fallback seguro sin inventar información clínica.
+   */
+  async retrieveContext(query: {
+    text: string;
+    category?: string;
+    topK?: number;
+    threshold?: number;
+    modelId?: string;
+    dimension?: number;
+  }): Promise<RetrievalResultDto> {
+    assertEmbeddingsPayloadAllowed(query.text);
+
+    const modelId = query.modelId || DEFAULT_EMBEDDING_MODEL;
+    const dimension = query.dimension || DEFAULT_EMBEDDING_DIMENSION;
+    assertEmbeddingDimensionCompatible(modelId, dimension);
+
+    // 1. Obtener chunks físicos con sus embeddings
+    const rawChunks = await this.prisma.contentChunk.findMany({
+      where: {
+        status: "ACTIVE",
+        modelId,
+        dimension,
+        ...(query.category ? { resource: { category: query.category } } : {}),
+      },
+      include: {
+        version: {
+          include: { resource: true },
+        },
+      },
+    });
+
+    for (const chunk of rawChunks) {
+      assertNoMixedEmbeddings(modelId, chunk.modelId, dimension, chunk.dimension);
+    }
+
+    // 2. Filtro estricto en tiempo de servicio (excluye archivados, no publicados o fuera de vigencia)
+    const mapped = rawChunks.map((chunk) => ({
+      chunk,
+      status: chunk.status,
+      versionStatus: chunk.version.status,
+      validFrom: chunk.version.validFrom,
+      validTo: chunk.version.validTo,
+      archivedAt: chunk.version.archivedAt,
+    }));
+
+    const validItems = filterActivePublishedChunks(mapped);
+
+    if (validItems.length === 0) {
+      return {
+        hasSufficientContext: false,
+        chunks: [],
+        fallbackNotice: RAG_INSUFFICIENT_CONTEXT_FALLBACK.fallbackNotice,
+        suggestedActions: RAG_INSUFFICIENT_CONTEXT_FALLBACK.suggestedActions,
+        topScore: 0,
+      };
+    }
+
+    // 3. Generar vector de la consulta
+    const queryVector = computeSyntheticEmbedding(query.text, dimension);
+
+    // 4. Preparar candidatos con su vector
+    const candidates = validItems.map((item) => {
+      const dto = mapToRetrievedChunkDto(item.chunk);
+      const embedding = Array.isArray(item.chunk.embeddingJson)
+        ? (item.chunk.embeddingJson as number[])
+        : [];
+      return {
+        ...dto,
+        embedding,
+      };
+    });
+
+    // 5. Ranking y calibración
+    return rankChunksBySimilarity(queryVector, candidates, {
+      threshold: query.threshold ?? DEFAULT_SIMILARITY_THRESHOLD,
+      topK: query.topK ?? DEFAULT_TOP_K,
+    });
   }
 }
 

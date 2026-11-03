@@ -7,7 +7,9 @@ import {
 import {
   EmbeddingDimensionMismatchError,
   EmbeddingPayloadProhibitedError,
+  computeSyntheticEmbedding,
 } from "@campusmente/contracts";
+import { SYNTHETIC_EMBEDDING_CORPUS } from "../../../../tests/fixtures/embedding-corpus.fixture.js";
 
 describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-002 / S2)", () => {
   let service: RagService;
@@ -505,6 +507,94 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
       await expect(service.processIndexJob(job.id)).rejects.toThrow(
         EmbeddingPayloadProhibitedError,
       );
+    });
+  });
+
+  describe("Búsqueda Semántica Calibrada y Fallback de Contexto (CM-RAG-004 / S4)", () => {
+    beforeEach(async () => {
+      // Indexar las 5 guías aprobadas del corpus sintético
+      for (const entry of SYNTHETIC_EMBEDDING_CORPUS) {
+        const versionId = `ver-${entry.id}`;
+        versionsTable.set(versionId, {
+          id: versionId,
+          contentResourceId: `res-${entry.id}`,
+          versionNumber: 1,
+          title: entry.title,
+          sourceReference: `Guía Oficial de Bienestar Universitario UNSCH (2026) - ${entry.id}`,
+          bodyMarkdown: entry.text,
+          status: "PUBLISHED",
+          publishedAt: new Date("2026-10-01Z"),
+          validFrom: new Date("2026-10-01Z"),
+          validTo: null,
+          archivedAt: null,
+          resource: { category: entry.category },
+        });
+
+        const job = await service.enqueueJob({
+          contentVersionId: versionId,
+          jobType: "INDEX",
+        });
+        await service.processIndexJob(job.id);
+      }
+    });
+
+    it("recupera contexto relevante con hasSufficientContext: true y cita de fuente interna (RF-LLM-03/CA-01)", async () => {
+      // Consulta relevante sobre respiración
+      const text = SYNTHETIC_EMBEDDING_CORPUS[0].text;
+      const result = await service.retrieveContext({
+        text,
+        topK: 2,
+      });
+
+      expect(result.hasSufficientContext).toBe(true);
+      expect(result.chunks.length).toBeGreaterThanOrEqual(1);
+      expect(result.fallbackNotice).toBeNull();
+
+      const topChunk = result.chunks[0];
+      expect(topChunk.sourceReference).toContain("UNSCH");
+      expect(topChunk.versionNumber).toBe(1);
+      expect(topChunk.title).toContain("respiración");
+      expect(result.topScore).toBeGreaterThanOrEqual(0.65);
+    });
+
+    it("activa fallback seguro de contexto insuficiente cuando la consulta es ajena y no supera el umbral (HU-LLM-04/CA-02)", async () => {
+      // Consulta ajena al ámbito de bienestar/psicoeducación
+      const result = await service.retrieveContext({
+        text: "horario de atención de caja central para pago de duplicado de carné de biblioteca universitaria",
+        threshold: 0.99, // forzado para asegurar que no alcance suficiencia
+      });
+
+      expect(result.hasSufficientContext).toBe(false);
+      expect(result.chunks).toHaveLength(0);
+      expect(result.fallbackNotice).toContain("No encontramos información institucional suficiente");
+      expect(result.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
+      expect(result.suggestedActions).toContain("CONSULT_PROFESSIONAL");
+    });
+
+    it("excluye de la búsqueda los fragmentos de recursos retirados aunque el job de archivado tenga atraso", async () => {
+      // Retirar/archivar la guía de sueño
+      const sleepVersion = versionsTable.get("ver-CORPUS-03");
+      expect(sleepVersion).toBeDefined();
+
+      sleepVersion.status = "ARCHIVED";
+      sleepVersion.archivedAt = new Date("2026-11-02Z");
+
+      // Consultar sobre el texto de sueño
+      const result = await service.retrieveContext({
+        text: SYNTHETIC_EMBEDDING_CORPUS[2].text,
+      });
+
+      // El fragmento de la guía archivada no debe aparecer en los resultados
+      const foundArchived = result.chunks.some((c) => c.contentVersionId === "ver-CORPUS-03");
+      expect(foundArchived).toBe(false);
+    });
+
+    it("prohíbe consultas que contengan marcadores clínicos o datos privados de alumnos", async () => {
+      await expect(
+        service.retrieveContext({
+          text: "Mi puntaje en el test PHQ-9 fue de 20 puntos",
+        }),
+      ).rejects.toThrow(EmbeddingPayloadProhibitedError);
     });
   });
 });

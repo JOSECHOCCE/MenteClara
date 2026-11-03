@@ -15,6 +15,9 @@ import {
   filterActivePublishedChunks,
   canIndexVersion,
   mapToRetrievedChunkDto,
+  rankChunksBySimilarity,
+  DEFAULT_SIMILARITY_THRESHOLD,
+  RAG_INSUFFICIENT_CONTEXT_FALLBACK,
   getEmbeddingModelConfig,
   splitTextIntoChunks,
   validateEmbeddingRequestDto,
@@ -348,6 +351,91 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
       expect(dto.sourceReference).toContain("Dirección de Bienestar UNSCH");
       expect(dto.category).toBe("ANXIETY");
       expect(dto.similarity).toBe(0.88);
+    });
+  });
+
+  describe("Retrieval Semántico Calibrado y Fallback (CM-RAG-004 / S4)", () => {
+    it("rankChunksBySimilarity devuelve fragmentos ordenados cuando superan el umbral (0.65)", () => {
+      const text = "ejercicios de respiración profunda y relajación diafragmática";
+      const queryVec = computeSyntheticEmbedding(text);
+      const doc1Vec = computeSyntheticEmbedding(text); // Similitud 1.0 (relevante)
+      const doc2Vec = computeSyntheticEmbedding("procedimiento para trámite de duplicado de carné universitario"); // Irrelevante
+
+      const candidates = [
+        {
+          chunkId: "c-1",
+          contentResourceId: "r-1",
+          contentVersionId: "v-1",
+          chunkIndex: 0,
+          text: "Fragmento relevante sobre respiración",
+          title: "Guía de Respiración",
+          versionNumber: 1,
+          sourceReference: "Bienestar UNSCH",
+          category: "ANXIETY",
+          modelId: "text-embedding-004",
+          dimension: 768,
+          embedding: doc1Vec,
+        },
+        {
+          chunkId: "c-2",
+          contentResourceId: "r-2",
+          contentVersionId: "v-2",
+          chunkIndex: 0,
+          text: "Fragmento ajeno sobre carné",
+          title: "Trámites",
+          versionNumber: 1,
+          sourceReference: "Secretaría General",
+          category: "SYSTEM_HELP",
+          modelId: "text-embedding-004",
+          dimension: 768,
+          embedding: doc2Vec,
+        },
+      ];
+
+      const result = rankChunksBySimilarity(queryVec, candidates, { threshold: DEFAULT_SIMILARITY_THRESHOLD, topK: 2 });
+      expect(result.hasSufficientContext).toBe(true);
+      expect(result.chunks.length).toBe(1); // Solo c-1 supera 0.65
+      expect(result.fallbackNotice).toBeNull();
+      expect(result.chunks[0].chunkId).toBe("c-1");
+      expect(result.chunks[0].title).toBe("Guía de Respiración");
+    });
+
+    it("activa fallback de contexto insuficiente cuando ningún fragmento supera el umbral", () => {
+      const queryVec = computeSyntheticEmbedding("consulta totalmente ajena");
+      const docVec = computeSyntheticEmbedding("otro tema diferente");
+
+      // Forzar umbral muy alto para simular insuficiencia
+      const candidates = [
+        {
+          chunkId: "c-1",
+          contentResourceId: "r-1",
+          contentVersionId: "v-1",
+          chunkIndex: 0,
+          text: "Texto",
+          title: "Título",
+          versionNumber: 1,
+          sourceReference: "Fuente",
+          category: "STRESS",
+          modelId: "text-embedding-004",
+          dimension: 768,
+          embedding: docVec,
+        },
+      ];
+
+      const result = rankChunksBySimilarity(queryVec, candidates, { threshold: 0.999 });
+      expect(result.hasSufficientContext).toBe(false);
+      expect(result.chunks).toHaveLength(0);
+      expect(result.fallbackNotice).toContain("No encontramos información institucional suficiente");
+      expect(result.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
+    });
+
+    it("activa fallback de contexto insuficiente si el catálogo de candidatos está vacío", () => {
+      const queryVec = computeSyntheticEmbedding("cualquier consulta");
+      const result = rankChunksBySimilarity(queryVec, []);
+
+      expect(result.hasSufficientContext).toBe(false);
+      expect(result.chunks).toHaveLength(0);
+      expect(result.fallbackNotice).toBe(RAG_INSUFFICIENT_CONTEXT_FALLBACK.fallbackNotice);
     });
   });
 });
