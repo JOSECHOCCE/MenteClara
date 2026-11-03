@@ -18,6 +18,7 @@ export const ApiEnvSchema = z
       .default("demo-session-secret-at-least-16-chars"),
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
     GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().default("gemini-1.5-flash"),
     EMBEDDING_PROVIDER: z.enum(["google", "synthetic"]).default("google"),
     EMBEDDING_MODEL: z.string().default("text-embedding-004"),
     EMBEDDING_DIMENSION: z.coerce.number().int().default(768),

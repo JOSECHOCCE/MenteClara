@@ -36,3 +36,4 @@
 - **Resultado pass/fail**: 44/44 pasando (100% éxito, 0 fallos).
 - **Typecheck**: 100% limpio en contracts y api (`tsc --noEmit` exit code 0).
 - **Límites arquitectónicos**: OK (`node scripts/check-boundaries.mjs`).
+

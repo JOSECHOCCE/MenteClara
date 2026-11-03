@@ -1,6 +1,6 @@
 # CM-LLM-002 — Crear puerto proveedor y payload permitido
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-002-gemini-provider-port-and-allowed-payload.md](../../evidencias/llm-002-gemini-provider-port-and-allowed-payload.md).
 
 ## Preparación
 

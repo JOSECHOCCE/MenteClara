@@ -9,9 +9,13 @@ import {
   COPILOT_PROMPTS_CATALOG,
   validateOrientationRequest,
   sanitizeCopilotResponseForClient,
+  assertSafeGeminiPayload,
+  ProhibitedPayloadError,
+  buildAllowedGeminiPayload,
   type CopilotTaskCode,
   type SafeOrientationRequest,
   type SafeOrientationResponse,
+  type AllowedGeminiPayload,
 } from "./copilot.js";
 
 describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientación", () => {
@@ -214,6 +218,119 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       expect(sanitized.sources).toHaveLength(1);
       expect((sanitized as Record<string, unknown>)._internalSystemPrompt).toBeUndefined();
       expect((sanitized as Record<string, unknown>)._apiKey).toBeUndefined();
+    });
+  });
+
+  describe("CM-LLM-002 — Whitelist estricta y protección contra fugas hacia Gemini (RF-LLM-07, DEC-P04)", () => {
+    it("debe aceptar un AllowedGeminiPayload legítimo con whitelist estricta", () => {
+      const validPayload = {
+        taskCode: "UNDERSTAND_ORIENTATION" as const,
+        systemInstruction: "Instrucción de prueba aprobada sin secretos.",
+        userQuery: "¿Qué servicios ofrece bienestar?",
+        contextChunks: [
+          {
+            title: "Guía de bienvenida",
+            snippet: "Bienestar ofrece orientación y apoyo estudiantil.",
+            sourceReference: "GUIA-01",
+          },
+        ],
+        model: "gemini-1.5-flash",
+      };
+
+      expect(() => assertSafeGeminiPayload(validPayload)).not.toThrow();
+    });
+
+    it("debe rechazar y lanzar ProhibitedPayloadError si se intenta serializar User o PII", () => {
+      const payloadWithUser = {
+        taskCode: "UNDERSTAND_ORIENTATION" as const,
+        systemInstruction: "Instrucción",
+        userQuery: "Hola",
+        model: "gemini-1.5-flash",
+        user: { id: "user-123", email: "estudiante@universidad.edu.pe", name: "Juan Perez" },
+      };
+
+      expect(() => assertSafeGeminiPayload(payloadWithUser)).toThrow(ProhibitedPayloadError);
+
+      const payloadWithStudentId = {
+        taskCode: "UNDERSTAND_ORIENTATION" as const,
+        systemInstruction: "Instrucción",
+        userQuery: "Hola",
+        model: "gemini-1.5-flash",
+        studentId: "202410294",
+      };
+
+      expect(() => assertSafeGeminiPayload(payloadWithStudentId)).toThrow(ProhibitedPayloadError);
+    });
+
+    it("debe rechazar y lanzar ProhibitedPayloadError si se intenta serializar Assessment, puntajes o diagnósticos", () => {
+      const payloadWithScores = {
+        taskCode: "PREPARE_VISIT" as const,
+        systemInstruction: "Instrucción",
+        userQuery: "Quiero preparar mi cita",
+        model: "gemini-1.5-flash",
+        phq9Score: 18,
+        gad7Score: 15,
+        diagnosis: "Depresión moderada",
+      };
+
+      expect(() => assertSafeGeminiPayload(payloadWithScores)).toThrow(ProhibitedPayloadError);
+    });
+
+    it("debe rechazar y lanzar ProhibitedPayloadError si se intenta serializar Ficha de preparación o Pase QR", () => {
+      const payloadWithSheet = {
+        taskCode: "PREPARE_VISIT" as const,
+        systemInstruction: "Instrucción",
+        userQuery: "Mi consulta",
+        model: "gemini-1.5-flash",
+        preparationSheet: { concerns: "Mucho estrés por cálculo" },
+      };
+
+      expect(() => assertSafeGeminiPayload(payloadWithSheet)).toThrow(ProhibitedPayloadError);
+
+      const payloadWithQr = {
+        taskCode: "PREPARE_VISIT" as const,
+        systemInstruction: "Instrucción",
+        userQuery: "Mi consulta",
+        model: "gemini-1.5-flash",
+        qrToken: "opaque-qr-token-abc",
+      };
+
+      expect(() => assertSafeGeminiPayload(payloadWithQr)).toThrow(ProhibitedPayloadError);
+    });
+
+    it("debe rechazar campos ajenos no reconocidos por la whitelist estricta", () => {
+      const payloadWithExtra = {
+        taskCode: "UNDERSTAND_ORIENTATION" as const,
+        systemInstruction: "Instrucción",
+        userQuery: "Consulta",
+        model: "gemini-1.5-flash",
+        arbitraryUncheckedField: "valor sospechoso",
+      };
+
+      expect(() => assertSafeGeminiPayload(payloadWithExtra)).toThrow(ProhibitedPayloadError);
+    });
+
+    it("buildAllowedGeminiPayload debe sanitizar y construir exclusivamente campos permitidos", () => {
+      const built = buildAllowedGeminiPayload({
+        taskCode: "KNOW_VISIT_PROCESS",
+        systemInstruction: "Instrucción oficial",
+        userQuery: "¿Cuánto dura la visita?",
+        model: "gemini-1.5-flash",
+        contextChunks: [
+          {
+            title: "Proceso presencial",
+            snippet: "Dura 45 minutos",
+            sourceReference: "DOC-PROC",
+          },
+        ],
+      });
+
+      expect(built.taskCode).toBe("KNOW_VISIT_PROCESS");
+      expect(built.userQuery).toBe("¿Cuánto dura la visita?");
+      expect(built.model).toBe("gemini-1.5-flash");
+      expect(built.contextChunks).toHaveLength(1);
+      expect((built as Record<string, unknown>).user).toBeUndefined();
+      expect((built as Record<string, unknown>).phq9Score).toBeUndefined();
     });
   });
 });

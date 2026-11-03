@@ -387,3 +387,148 @@ export function sanitizeCopilotResponseForClient(
       : {}),
   };
 }
+
+/**
+ * Payload estrictamente permitido para transmisión hacia el adaptador de Gemini (CM-LLM-002 / DEC-P04).
+ * Whitelist exclusiva: solo transfiere contexto general publicado, instrucciones y consulta sanitizada.
+ * Jamás incluye User, Assessment, Ficha de preparación, Token ni datos de Crisis.
+ */
+export interface AllowedGeminiPayload {
+  taskCode: CopilotTaskCode;
+  systemInstruction: string;
+  userQuery: string;
+  contextChunks?: Array<{
+    title: string;
+    snippet: string;
+    sourceReference: string;
+  }>;
+  model: string;
+}
+
+export interface OrientationProviderResult {
+  outcome: "SUCCESS" | "FALLBACK" | "ERROR";
+  taskCode: CopilotTaskCode;
+  text: string;
+  sources: Array<{ resourceId?: string; versionId?: string; title: string }>;
+  actions: Array<{ code: string; targetId?: string }>;
+  mode: "MOCK" | "GEMINI";
+  model: string;
+}
+
+export class ProhibitedPayloadError extends Error {
+  constructor(reason: string) {
+    super(`[Seguridad Gemini] Payload prohibido detectado: ${reason}. (RF-LLM-07, DEC-P04)`);
+    this.name = "ProhibitedPayloadError";
+  }
+}
+
+const ALLOWED_GEMINI_PAYLOAD_KEYS = new Set([
+  "taskCode",
+  "systemInstruction",
+  "userQuery",
+  "contextChunks",
+  "model",
+]);
+
+const PROHIBITED_PAYLOAD_FIELD_REGEX =
+  /user|student|email|phq|gad|score|answer|diagnos|sheet|ficha|token|qr|crisis/i;
+
+export function assertSafeGeminiPayload(
+  payload: unknown
+): asserts payload is AllowedGeminiPayload {
+  if (!payload || typeof payload !== "object") {
+    throw new ProhibitedPayloadError("El payload debe ser un objeto no nulo.");
+  }
+
+  const record = payload as Record<string, unknown>;
+
+  // 1. Validar que ninguna clave ajena a la whitelist esté presente
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_GEMINI_PAYLOAD_KEYS.has(key)) {
+      if (PROHIBITED_PAYLOAD_FIELD_REGEX.test(key)) {
+        throw new ProhibitedPayloadError(
+          `Campo prohibido sensible detectado: '${key}'. Está prohibido serializar User, Assessment, Ficha, QR o Crisis.`
+        );
+      }
+      throw new ProhibitedPayloadError(
+        `Campo ajeno no permitido en la whitelist: '${key}'. Solo se autorizan: ${Array.from(
+          ALLOWED_GEMINI_PAYLOAD_KEYS
+        ).join(", ")}.`
+      );
+    }
+  }
+
+  // 2. Validar taskCode autorizado
+  if (typeof record.taskCode !== "string" || !isAllowedCopilotTask(record.taskCode)) {
+    throw new ProhibitedPayloadError(
+      `Código de tarea inválido o ausente en payload: '${String(record.taskCode)}'.`
+    );
+  }
+
+  // 3. Validar systemInstruction
+  if (typeof record.systemInstruction !== "string" || record.systemInstruction.trim() === "") {
+    throw new ProhibitedPayloadError("systemInstruction es requerida y debe ser texto no vacío.");
+  }
+
+  // 4. Validar userQuery
+  if (typeof record.userQuery !== "string") {
+    throw new ProhibitedPayloadError("userQuery es requerida y debe ser texto.");
+  }
+
+  // 5. Validar model
+  if (typeof record.model !== "string" || record.model.trim() === "") {
+    throw new ProhibitedPayloadError("model es requerido y debe ser una cadena no vacía.");
+  }
+
+  // 6. Validar contextChunks si existen
+  if (record.contextChunks !== undefined) {
+    if (!Array.isArray(record.contextChunks)) {
+      throw new ProhibitedPayloadError("contextChunks debe ser un arreglo de fragmentos.");
+    }
+    for (const chunk of record.contextChunks) {
+      if (!chunk || typeof chunk !== "object") {
+        throw new ProhibitedPayloadError("Cada fragmento en contextChunks debe ser un objeto.");
+      }
+      const c = chunk as Record<string, unknown>;
+      if (typeof c.title !== "string" || typeof c.snippet !== "string" || typeof c.sourceReference !== "string") {
+        throw new ProhibitedPayloadError(
+          "Cada fragmento en contextChunks debe contener title, snippet y sourceReference en texto."
+        );
+      }
+    }
+  }
+}
+
+export function buildAllowedGeminiPayload(params: {
+  taskCode: CopilotTaskCode;
+  systemInstruction: string;
+  userQuery: string;
+  contextChunks?: Array<{
+    title: string;
+    snippet: string;
+    sourceReference: string;
+  }>;
+  model?: string;
+}): AllowedGeminiPayload {
+  assertAllowedCopilotTask(params.taskCode);
+
+  const payload: AllowedGeminiPayload = {
+    taskCode: params.taskCode,
+    systemInstruction: params.systemInstruction.trim(),
+    userQuery: params.userQuery.trim(),
+    model: params.model || "gemini-1.5-flash",
+    ...(params.contextChunks && params.contextChunks.length > 0
+      ? {
+          contextChunks: params.contextChunks.map((c) => ({
+            title: c.title.trim(),
+            snippet: c.snippet.trim(),
+            sourceReference: c.sourceReference.trim(),
+          })),
+        }
+      : {}),
+  };
+
+  assertSafeGeminiPayload(payload);
+  return payload;
+}
+

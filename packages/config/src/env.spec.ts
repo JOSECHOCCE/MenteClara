@@ -84,6 +84,17 @@ describe("@campusmente/config - Validación de Entorno", () => {
     expect(parsed.EMBEDDING_PROVIDER).toBe("google");
     expect(parsed.EMBEDDING_MODEL).toBe("text-embedding-004");
     expect(parsed.EMBEDDING_DIMENSION).toBe(768);
+    expect(parsed.GEMINI_MODEL).toBe("gemini-1.5-flash");
+  });
+
+  it("debe garantizar que GEMINI_API_KEY jamás se expone al entorno público del frontend (web build sin key / RNF-PRI-06)", () => {
+    const rawWebEnv = {
+      GEMINI_API_KEY: "secret-key-that-must-never-reach-client",
+      NEXT_PUBLIC_API_URL: "http://localhost:4000",
+    };
+    const parsedWeb = validateWebEnv(rawWebEnv);
+    expect((parsedWeb as Record<string, unknown>).GEMINI_API_KEY).toBeUndefined();
+    expect(parsedWeb).not.toHaveProperty("GEMINI_API_KEY");
   });
 
   it("debe permitir configurar el proveedor sintético determinista de embeddings para CI/testing", () => {
