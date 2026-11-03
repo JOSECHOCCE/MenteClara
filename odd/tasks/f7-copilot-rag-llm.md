@@ -22,7 +22,7 @@ Branch: `feature/f7-copilot-rag-llm`
 
 ## Tasks
 
-- [ ] **CM-RAG-001**: Elegir y registrar modelo de embeddings (linked `S1`, route `inline`, commit pending)
+- [x] **CM-RAG-001**: Elegir y registrar modelo de embeddings (linked `S1`, route `inline`, commit `3184635`, evidence: `docs/evidencias/rag-001-embedding-model-decision.md`)
 - [ ] **CM-RAG-002**: Indexar recursos de psicoeducación con pgvector (linked `S2`, route `inline`, commit pending)
 - [ ] **CM-RAG-003**: Excluir borradores y recursos no aprobados del índice (linked `S3`, route `inline`, commit pending)
 - [ ] **CM-RAG-004**: Búsqueda semántica calibrada y fallback de contexto (linked `S4`, route `inline`, commit pending)
@@ -41,4 +41,5 @@ Branch: `feature/f7-copilot-rag-llm`
 ## Log
 
 - **L1 (Original):** "continuemos con el bloque 7" -> Autorización explícita para iniciar el bloque F7 (RAG y Seis Tareas del Copiloto — Backend) con ejecución estricta tarea por tarea bajo TDD.
+- **L2 (CM-RAG-001):** Decisión y registro formal de ADR-020 para modelo de embeddings. Adoptado Google text-embedding-004 (768 dimensiones fijas) como modelo primario de producción y el adaptador sintético determinista synthetic-hash-768 (etiquetado isMock: true) para pruebas y CI sin llamadas externas. Implementado catálogo de modelos, compatibilidad exacta de dimensiones (assertEmbeddingDimensionCompatible), guardrails estrictos de privacidad (assertEmbeddingsPayloadAllowed que bloquea con EmbeddingPayloadProhibitedError cualquier texto o metadata con evaluaciones PHQ-9/GAD-7, diagnósticos, notas de consulta y datos personales de estudiantes), corpus sintético de calibración reproducible en tests/fixtures/embedding-corpus.fixture.ts, y validación estricta de variables de entorno en packages/config. 16 nuevas pruebas pasando (14 en contracts + 2 en config), 1002 pruebas acumuladas monorepo-wide.
 
