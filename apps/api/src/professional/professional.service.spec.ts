@@ -75,6 +75,7 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
 
     mockAudit = {
       record: vi.fn().mockResolvedValue(undefined),
+      findRecentEvents: vi.fn().mockResolvedValue([]),
     };
 
     service = new ProfessionalService(mockPrisma, mockAudit);
@@ -387,6 +388,199 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
           consultNow,
         ),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it("intento con token desconocido registra auditoría técnica sin FK inventada (entityId null) y sin almacenar el token (HU-PSY-03/CA-02, S3)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.consultPass(
+          psychologistA,
+          { token: "invalid-token-12345678" },
+          consultNow,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_CONSULT_FAILED,
+          entityType: "QrPass",
+          actorId: psychologistA,
+          actorRole: UserRole.PSYCHOLOGIST,
+          outcome: AuditOutcome.FAILED,
+          metadata: expect.objectContaining({
+            category: "NOT_FOUND",
+          }),
+        }),
+      );
+
+      // Verificar que no se inventó una FK falsa y que el token crudo no se filtró en la auditoría
+      const auditCall = mockAudit.record.mock.calls.find(
+        (call: any[]) => call[0].action === AuditAction.QR_PASS_CONSULT_FAILED,
+      );
+      expect(auditCall[0].entityId).toBeFalsy(); // Sin FK inventada (null o undefined)
+      expect(JSON.stringify(auditCall[0])).not.toContain("invalid-token-12345678");
+    });
+
+    it("intento con pase revocado registra auditoría con category REVOKED y outcome DENIED (S3)", async () => {
+      const revokedPass = {
+        ...activePassRecord,
+        status: QrPassStatus.REVOKED,
+        revokedAt: new Date("2026-11-02T08:00:00.000Z"),
+      };
+      mockPrisma.qrPass.findUnique.mockResolvedValue(revokedPass);
+
+      await expect(
+        service.consultPass(psychologistA, { token: rawToken }, consultNow),
+      ).rejects.toThrow(GoneException);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_CONSULT_FAILED,
+          entityId: passId,
+          outcome: AuditOutcome.DENIED,
+          metadata: expect.objectContaining({
+            category: "REVOKED",
+          }),
+        }),
+      );
+    });
+
+    it("intento con pase expirado registra auditoría con category EXPIRED y outcome DENIED (S3)", async () => {
+      mockPrisma.qrPass.findUnique.mockResolvedValue(activePassRecord);
+      const expiredNow = new Date("2026-11-08T10:00:00.000Z");
+
+      await expect(
+        service.consultPass(psychologistA, { token: rawToken }, expiredNow),
+      ).rejects.toThrow(GoneException);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_CONSULT_FAILED,
+          entityId: passId,
+          outcome: AuditOutcome.DENIED,
+          metadata: expect.objectContaining({
+            category: "EXPIRED",
+          }),
+        }),
+      );
+    });
+
+    it("intento con pase vinculado a otro profesional registra auditoría con category ALREADY_BOUND (S3)", async () => {
+      const alreadyBoundPass = {
+        ...activePassRecord,
+        status: QrPassStatus.CONSULTED,
+        boundProfessionalId: psychologistA,
+      };
+      mockPrisma.qrPass.findUnique.mockResolvedValue(alreadyBoundPass);
+
+      await expect(
+        service.consultPass(psychologistB, { token: rawToken }, consultNow),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_CONSULT_FAILED,
+          entityId: passId,
+          outcome: AuditOutcome.DENIED,
+          metadata: expect.objectContaining({
+            category: "ALREADY_BOUND",
+          }),
+        }),
+      );
+    });
+
+    it("conflicto de concurrencia en updateMany registra auditoría con category CONFLICT (S3)", async () => {
+      mockPrisma.qrPass.findUnique
+        .mockResolvedValueOnce(activePassRecord)
+        .mockResolvedValueOnce({
+          ...activePassRecord,
+          boundProfessionalId: psychologistA,
+          status: QrPassStatus.CONSULTED,
+        });
+
+      mockPrisma.qrPass.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.consultPass(psychologistB, { token: rawToken }, consultNow),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.QR_PASS_CONSULT_FAILED,
+          entityId: passId,
+          outcome: AuditOutcome.DENIED,
+          metadata: expect.objectContaining({
+            category: "CONFLICT",
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("getQrPassAuditLogs (CM-PSY-004 / S3 / RF-PSY-05/CA-02, RNF-AUD-03)", () => {
+    const mockRawAuditEvents = [
+      {
+        id: "evt-1111",
+        action: AuditAction.QR_PASS_CONSULTED,
+        entityType: "QrPass",
+        entityId: "pass-1234",
+        actorId: "prof-1111-1111-1111-111111111111",
+        actorRole: UserRole.PSYCHOLOGIST,
+        outcome: AuditOutcome.SUCCESS,
+        metadata: { category: "SUCCESS", passId: "pass-1234" },
+        createdAt: new Date("2026-11-03T14:00:00.000Z"),
+      },
+      {
+        id: "evt-2222",
+        action: AuditAction.QR_PASS_CONSULT_FAILED,
+        entityType: "QrPass",
+        entityId: null, // Sin FK inventada
+        actorId: "prof-1111-1111-1111-111111111111",
+        actorRole: UserRole.PSYCHOLOGIST,
+        outcome: AuditOutcome.FAILED,
+        metadata: { category: "NOT_FOUND" },
+        createdAt: new Date("2026-11-03T14:05:00.000Z"),
+      },
+    ];
+
+    it("permite a un usuario ADMIN activo obtener los registros de auditoría minimizados (RF-PSY-05/CA-02)", async () => {
+      mockAudit.findRecentEvents.mockResolvedValue(mockRawAuditEvents);
+
+      const logs = await service.getQrPassAuditLogs(adminUser);
+
+      expect(logs).toHaveLength(2);
+      expect(logs[0].id).toBe("evt-1111");
+      expect(logs[0].action).toBe(AuditAction.QR_PASS_CONSULTED);
+      expect(logs[0].category).toBe("SUCCESS");
+      expect(logs[0].entityId).toBe("pass-1234");
+
+      expect(logs[1].id).toBe("evt-2222");
+      expect(logs[1].entityId).toBeNull(); // Sin FK inventada
+      expect(logs[1].category).toBe("NOT_FOUND");
+    });
+
+    it("deniega acceso con 403 Forbidden a un psicólogo que no tiene rol ADMIN (RF-PSY-05/CA-02)", async () => {
+      await expect(service.getQrPassAuditLogs(activePsychologist)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it("deniega acceso con 403 Forbidden a un estudiante (RF-PSY-05/CA-02)", async () => {
+      await expect(service.getQrPassAuditLogs(studentUser)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it("deniega acceso con 403 Forbidden a un admin con cuenta suspendida", async () => {
+      const suspendedAdmin: AuthenticatedUser = {
+        ...adminUser,
+        status: AccountStatus.SUSPENDED,
+      };
+
+      await expect(service.getQrPassAuditLogs(suspendedAdmin)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 });

@@ -560,6 +560,7 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(AuditAction.ACCOUNT_SUSPENDED).toBe("ACCOUNT_SUSPENDED");
       expect(AuditAction.QR_PASS_CREATED).toBe("QR_PASS_CREATED");
       expect(AuditAction.QR_PASS_CONSULTED).toBe("QR_PASS_CONSULTED");
+      expect(AuditAction.QR_PASS_CONSULT_FAILED).toBe("QR_PASS_CONSULT_FAILED");
       expect(AuditAction.QR_PASS_REVOKED).toBe("QR_PASS_REVOKED");
       expect(AuditAction.CONTENT_PUBLISHED).toBe("CONTENT_PUBLISHED");
       expect(AuditAction.RULE_CONFIGURATION_UPDATED).toBe(

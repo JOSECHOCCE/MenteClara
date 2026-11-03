@@ -20,8 +20,12 @@ import {
   hashQrToken,
   assertCanConsultQrPass,
   assertConsultResponseHasNoSecrets,
+  assertAdminAuthorizedForAudit,
+  assertAuditLogHasNoSensitiveData,
   PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
   type ProfessionalQrPassConsultResponseDto,
+  type MinimizedQrPassAuditDto,
+  type QrPassConsultAuditCategory,
 } from "@campusmente/contracts";
 import type { ConsultQrPassDto } from "./dto/professional.dto.js";
 
@@ -153,6 +157,20 @@ export class ProfessionalService {
     });
 
     if (!pass) {
+      // CM-PSY-004 / S3 / HU-PSY-03/CA-02: Intento con token desconocido registra auditoría técnica
+      // sin FK inventada (entityId: undefined/null), sin guardar el token crudo ni revelar si existió.
+      await this.auditService.record({
+        action: AuditAction.QR_PASS_CONSULT_FAILED,
+        entityType: "QrPass",
+        actorId: psychologistId,
+        actorRole: UserRole.PSYCHOLOGIST,
+        outcome: AuditOutcome.FAILED,
+        metadata: {
+          category: "NOT_FOUND",
+          reason: "INVALID_OR_NOT_FOUND",
+        },
+      });
+
       throw new NotFoundException("Pase QR no encontrado o inválido.");
     }
 
@@ -160,6 +178,33 @@ export class ProfessionalService {
       assertCanConsultQrPass(pass, psychologistId, now);
     } catch (error: any) {
       const msg = error?.message || "";
+      let category: QrPassConsultAuditCategory = "CONFLICT";
+      let reason = msg;
+
+      if (msg.includes("QR_PASS_REVOKED")) {
+        category = "REVOKED";
+        reason = "QR_PASS_REVOKED";
+      } else if (msg.includes("QR_PASS_EXPIRED")) {
+        category = "EXPIRED";
+        reason = "QR_PASS_EXPIRED";
+      } else if (msg.includes("BOUND_TO_ANOTHER_PROFESSIONAL")) {
+        category = "ALREADY_BOUND";
+        reason = "BOUND_TO_ANOTHER_PROFESSIONAL";
+      }
+
+      await this.auditService.record({
+        action: AuditAction.QR_PASS_CONSULT_FAILED,
+        entityType: "QrPass",
+        entityId: pass.id,
+        actorId: psychologistId,
+        actorRole: UserRole.PSYCHOLOGIST,
+        outcome: AuditOutcome.DENIED,
+        metadata: {
+          category,
+          reason,
+        },
+      });
+
       if (msg.includes("QR_PASS_REVOKED") || msg.includes("QR_PASS_EXPIRED")) {
         throw new GoneException(msg);
       }
@@ -193,6 +238,19 @@ export class ProfessionalService {
         });
 
         if (updateResult.count === 0) {
+          await this.auditService.record({
+            action: AuditAction.QR_PASS_CONSULT_FAILED,
+            entityType: "QrPass",
+            entityId: pass.id,
+            actorId: psychologistId,
+            actorRole: UserRole.PSYCHOLOGIST,
+            outcome: AuditOutcome.DENIED,
+            metadata: {
+              category: "CONFLICT",
+              reason: "CONCURRENT_BINDING_CONFLICT",
+            },
+          });
+
           // Concurrencia: otro psicólogo ganó la carrera
           const reloaded = await tx.qrPass.findUnique({
             where: { id: pass.id },
@@ -221,7 +279,7 @@ export class ProfessionalService {
       });
     }
 
-    // Registrar evento de auditoría
+    // Registrar evento de auditoría exitoso (RF-PSY-05/CA-01, HU-PSY-03/CA-01)
     await this.auditService.record({
       action: AuditAction.QR_PASS_CONSULTED,
       entityType: "QrPass",
@@ -230,6 +288,7 @@ export class ProfessionalService {
       actorRole: UserRole.PSYCHOLOGIST,
       outcome: AuditOutcome.SUCCESS,
       metadata: {
+        category: "SUCCESS",
         passId: pass.id,
         boundProfessionalId: psychologistId,
         reopened: pass.boundProfessionalId === psychologistId,
@@ -251,6 +310,57 @@ export class ProfessionalService {
     );
 
     return response;
+  }
+
+  /**
+   * Obtiene los registros de auditoría minimizados de consultas de pases QR para administración (CM-PSY-004 / S3 / RF-PSY-05/CA-02, RNF-AUD-03).
+   * - Solo administradores autorizados activos pueden acceder.
+   * - Registros minimizados (actor, outcome, category, timestamps, sin contenido personal).
+   * - Validado con assertAuditLogHasNoSensitiveData.
+   */
+  async getQrPassAuditLogs(
+    adminUser: AuthenticatedUser,
+    options?: { limit?: number },
+  ): Promise<MinimizedQrPassAuditDto[]> {
+    try {
+      assertAdminAuthorizedForAudit(adminUser);
+    } catch (error: any) {
+      throw new ForbiddenException(
+        error?.message || "Acceso denegado: Se requiere rol de Administrador.",
+      );
+    }
+
+    const rawEvents = await this.auditService.findRecentEvents({
+      entityType: "QrPass",
+      limit: options?.limit ?? 50,
+    });
+
+    const minimizedLogs: MinimizedQrPassAuditDto[] = rawEvents.map((evt: any) => {
+      const meta = (evt.metadata as Record<string, unknown>) ?? {};
+      const category =
+        (meta.category as string) ??
+        (evt.outcome === "SUCCESS" ? "SUCCESS" : "FAILED");
+
+      const record: MinimizedQrPassAuditDto = {
+        id: evt.id,
+        action: evt.action,
+        entityType: evt.entityType,
+        entityId: evt.entityId ?? null,
+        actorId: evt.actorId ?? null,
+        actorRole: evt.actorRole ?? null,
+        outcome: evt.outcome,
+        category,
+        createdAt: evt.createdAt,
+      };
+
+      assertAuditLogHasNoSensitiveData(
+        record as unknown as Record<string, unknown>,
+      );
+
+      return record;
+    });
+
+    return minimizedLogs;
   }
 }
 

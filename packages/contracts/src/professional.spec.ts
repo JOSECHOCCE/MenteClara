@@ -11,9 +11,12 @@ import {
   assertProfessionalNotSuspended,
   assertCanConsultQrPass,
   assertConsultResponseHasNoSecrets,
+  assertAdminAuthorizedForAudit,
+  assertAuditLogHasNoSensitiveData,
   PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
   type ProfessionalProfileDto,
   type ProfessionalQrPassConsultResponseDto,
+  type MinimizedQrPassAuditDto,
 } from "./professional";
 
 describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () => {
@@ -245,6 +248,145 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
     it("PROFESSIONAL_QR_CONSULT_WARNING_NOTICE contiene la advertencia legal de la Ley N° 30947", () => {
       expect(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE).toContain("Ley N° 30947");
       expect(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE).toContain("No constituye diagnóstico");
+    });
+  });
+
+  describe("assertAdminAuthorizedForAudit (CM-PSY-004 / S3 / RF-PSY-05/CA-02)", () => {
+    it("permite a un usuario con rol ADMIN activo consultar registros de auditoría", () => {
+      expect(() => assertAdminAuthorizedForAudit(adminOnlyUser)).not.toThrow();
+    });
+
+    it("deniega acceso si el usuario es null o indefinido (AUTHENTICATION_REQUIRED)", () => {
+      expect(() => assertAdminAuthorizedForAudit(null)).toThrow(
+        /AUTHENTICATION_REQUIRED/,
+      );
+      expect(() => assertAdminAuthorizedForAudit(undefined)).toThrow(
+        /AUTHENTICATION_REQUIRED/,
+      );
+    });
+
+    it("deniega acceso si la cuenta administradora está inactiva o suspendida (ACCOUNT_INACTIVE)", () => {
+      const inactiveAdmin: AuthenticatedUser = {
+        id: "admin-inact",
+        email: "admin@unsch.edu.pe",
+        role: UserRole.ADMIN,
+        roles: [UserRole.ADMIN],
+        status: AccountStatus.SUSPENDED,
+      };
+
+      expect(() => assertAdminAuthorizedForAudit(inactiveAdmin)).toThrow(
+        /ACCOUNT_INACTIVE/,
+      );
+    });
+
+    it("deniega acceso a estudiantes con UNAUTHORIZED_ROLE (RF-PSY-05/CA-02)", () => {
+      expect(() => assertAdminAuthorizedForAudit(studentUser)).toThrow(
+        /UNAUTHORIZED_ROLE/,
+      );
+    });
+
+    it("deniega acceso a psicólogos que no tengan rol ADMIN con UNAUTHORIZED_ROLE (RF-PSY-05/CA-02)", () => {
+      expect(() => assertAdminAuthorizedForAudit(activePsychologist)).toThrow(
+        /UNAUTHORIZED_ROLE/,
+      );
+    });
+  });
+
+  describe("assertAuditLogHasNoSensitiveData (CM-PSY-004 / S3 / RNF-AUD-03, HU-PSY-03)", () => {
+    it("permite un log de auditoría minimizado conforme con metadata de solo categoría técnica", () => {
+      const validAuditEntry: MinimizedQrPassAuditDto = {
+        id: "evt-1234-5678",
+        action: "QR_PASS_CONSULTED",
+        entityType: "QrPass",
+        entityId: "pass-uuid-1111",
+        actorId: "prof-uuid-2222",
+        actorRole: "PSYCHOLOGIST",
+        outcome: "SUCCESS",
+        category: "SUCCESS",
+        createdAt: new Date(),
+      };
+
+      expect(() =>
+        assertAuditLogHasNoSensitiveData(
+          validAuditEntry as unknown as Record<string, unknown>,
+        ),
+      ).not.toThrow();
+    });
+
+    it("permite un log de intento fallido sin FK inventada (entityId: null)", () => {
+      const validFailedEntry: MinimizedQrPassAuditDto = {
+        id: "evt-5555-6666",
+        action: "QR_PASS_CONSULT_FAILED",
+        entityType: "QrPass",
+        entityId: null, // Sin FK inventada
+        actorId: "prof-uuid-2222",
+        actorRole: "PSYCHOLOGIST",
+        outcome: "FAILED",
+        category: "NOT_FOUND",
+        createdAt: new Date(),
+      };
+
+      expect(() =>
+        assertAuditLogHasNoSensitiveData(
+          validFailedEntry as unknown as Record<string, unknown>,
+        ),
+      ).not.toThrow();
+    });
+
+    it("rechaza si el log contiene la clave 'token' o 'tokenHash'", () => {
+      const contaminatedToken = {
+        id: "evt-bad",
+        action: "QR_PASS_CONSULT_FAILED",
+        token: "secret-token-value",
+      };
+
+      expect(() => assertAuditLogHasNoSensitiveData(contaminatedToken)).toThrow(
+        /AUDIT_SENSITIVE_DATA_LEAK/,
+      );
+
+      const contaminatedHash = {
+        id: "evt-bad",
+        action: "QR_PASS_CONSULT_FAILED",
+        metadata: { tokenHash: "abc123sha256" },
+      };
+
+      expect(() => assertAuditLogHasNoSensitiveData(contaminatedHash)).toThrow(
+        /AUDIT_SENSITIVE_DATA_LEAK/,
+      );
+    });
+
+    it("rechaza si el log contiene secretos criptográficos (ciphertext, keyId, nonce, tag)", () => {
+      const contaminatedCrypto = {
+        id: "evt-crypto",
+        action: "QR_PASS_CONSULTED",
+        metadata: { ciphertext: "encrypted-stuff" },
+      };
+
+      expect(() => assertAuditLogHasNoSensitiveData(contaminatedCrypto)).toThrow(
+        /AUDIT_SENSITIVE_DATA_LEAK/,
+      );
+    });
+
+    it("rechaza si el log contiene proyecciones o datos clínicos (answers, questions, concerns, projection)", () => {
+      const contaminatedClinical = {
+        id: "evt-clinical",
+        action: "QR_PASS_CONSULTED",
+        metadata: { answers: [1, 2, 3] },
+      };
+
+      expect(() => assertAuditLogHasNoSensitiveData(contaminatedClinical)).toThrow(
+        /AUDIT_SENSITIVE_DATA_LEAK/,
+      );
+
+      const contaminatedProjection = {
+        id: "evt-clinical-2",
+        action: "QR_PASS_CONSULTED",
+        metadata: { projection: { concerns: "ansiedad" } },
+      };
+
+      expect(() =>
+        assertAuditLogHasNoSensitiveData(contaminatedProjection),
+      ).toThrow(/AUDIT_SENSITIVE_DATA_LEAK/);
     });
   });
 });

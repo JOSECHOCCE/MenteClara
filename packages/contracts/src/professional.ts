@@ -139,3 +139,109 @@ export function assertConsultResponseHasNoSecrets(
     );
   }
 }
+
+/**
+ * Categorías cerradas de auditoría para consulta de pases QR (CM-PSY-004 / S3 / RNF-AUD-03)
+ */
+export type QrPassConsultAuditCategory =
+  | "SUCCESS"
+  | "NOT_FOUND"
+  | "REVOKED"
+  | "EXPIRED"
+  | "ALREADY_BOUND"
+  | "CONFLICT";
+
+/**
+ * Registro de auditoría minimizado visible únicamente para administradores autorizados (RF-PSY-05/CA-02, RNF-AUD-03)
+ */
+export interface MinimizedQrPassAuditDto {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  actorId: string | null;
+  actorRole: string | null;
+  outcome: string;
+  category: QrPassConsultAuditCategory | string;
+  createdAt: Date | string;
+}
+
+/**
+ * Valida que el usuario tenga rol de Administrador activo para acceder a auditoría de pases QR (RF-PSY-05/CA-02)
+ */
+export function assertAdminAuthorizedForAudit(
+  user: AuthenticatedUser | undefined | null,
+): void {
+  if (!user || !user.id) {
+    throw new Error(
+      "AUTHENTICATION_REQUIRED: Se requiere autenticación para acceder a los registros de auditoría.",
+    );
+  }
+
+  if (user.status !== AccountStatus.ACTIVE) {
+    throw new Error(
+      `ACCOUNT_INACTIVE: La cuenta administradora no está activa (estado actual: ${user.status}).`,
+    );
+  }
+
+  const userRoles = Array.isArray(user.roles) ? user.roles : [user.role];
+  const hasAdminRole = userRoles.includes(UserRole.ADMIN);
+
+  if (!hasAdminRole) {
+    throw new Error(
+      "UNAUTHORIZED_ROLE: Se requiere rol de Administrador para consultar registros de auditoría (RF-PSY-05/CA-02).",
+    );
+  }
+}
+
+/**
+ * Garantiza que un registro de auditoría minimizado no contenga tokens crudos, hashes ni datos personales o clínicos (RNF-AUD-03, S3)
+ */
+export function assertAuditLogHasNoSensitiveData(
+  logRecord: Record<string, unknown>,
+): void {
+  const sensitiveKeys = [
+    "token",
+    "tokenhash",
+    "token_hash",
+    "ciphertext",
+    "keyid",
+    "key_id",
+    "nonce",
+    "tag",
+    "answers",
+    "respuestas",
+    "phq9",
+    "gad7",
+    "rawscore",
+    "projection",
+    "concerns",
+    "questions",
+    "clinicalnotes",
+  ];
+
+  const checkObject = (obj: unknown, path: string = "") => {
+    if (!obj || typeof obj !== "object") return;
+
+    for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+      const lowerKey = key.toLowerCase();
+      if (sensitiveKeys.some((s) => lowerKey.includes(s))) {
+        throw new Error(
+          `AUDIT_SENSITIVE_DATA_LEAK: El registro de auditoría contiene la clave prohibida '${key}' en '${path}'.`,
+        );
+      }
+      if (typeof value === "string") {
+        if (value.startsWith("ey") && value.split(".").length === 3) {
+          throw new Error(
+            `AUDIT_SENSITIVE_DATA_LEAK: El registro de auditoría contiene un posible token JWT en '${key}'.`,
+          );
+        }
+      } else if (value && typeof value === "object") {
+        checkObject(value, path ? `${path}.${key}` : key);
+      }
+    }
+  };
+
+  checkObject(logRecord);
+}
+
