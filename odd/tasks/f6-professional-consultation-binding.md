@@ -12,8 +12,8 @@ Branch: `feature/f6-professional-consultation-binding`
 
 ## Tasks
 
-- [x] **CM-PSY-001**: Preparar acceso y panel profesional (linked `S1`, route `inline`, commit `2fd3401`, evidence: `docs/evidencias/psy-001-professional-access-panel.md`)
-- [ ] **CM-PSY-003**: Consultar y vincular primer psicólogo atómicamente (linked `S2`, route `inline`, commit `pending`)
+- [x] **CM-PSY-001**: Preparar acceso y panel profesional (linked `S1`, route `inline`, commit `ecdb2e5`, evidence: `docs/evidencias/psy-001-professional-access-panel.md`)
+- [x] **CM-PSY-003**: Consultar y vincular primer psicólogo atómicamente (linked `S2`, route `inline`, commit `b6aafa1`, evidence: `docs/evidencias/psy-003-atomic-first-psychologist-binding.md`)
 - [ ] **CM-PSY-004**: Auditar consultas e intentos sin FK inventada (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-PSY-005**: Mostrar resumen consentido y marcar atención (linked `S4`, route `inline`, commit `pending`)
 - [ ] **CM-PSY-006**: Verificar flujo QR profesional de extremo a extremo (linked `S5`, route `inline`, commit `pending`)
@@ -22,3 +22,4 @@ Branch: `feature/f6-professional-consultation-binding`
 
 - **L1 (Original):** "adelante" -> Autorización explícita para iniciar el bloque F6 (Consulta Profesional y Vinculación — Backend) con ejecución estricta tarea por tarea.
 - **L2 (CM-PSY-001):** Implementado control de acceso profesional y panel en servidor con endpoints GET /professional/profile y GET /professional/status protegidos con @Roles(UserRole.PSYCHOLOGIST). Denegación estricta 403 Forbidden a estudiantes y administradores sin rol psicólogo, bloqueo a cuentas suspendidas, corte inmediato de sesión activa si el rol o estado es revocado en base de datos, y registro de auditoría inmutable PROFESSIONAL_ACCESS_VERIFIED. 20 nuevas pruebas pasando (10 en contracts + 10 en api), 919 acumuladas en el monorepo.
+- **L3 (CM-PSY-003):** Implementada consulta y vinculación atómica al primer psicólogo (POST /professional/qr-passes/consult). Transacción atómica Prisma updateMany garantizando exclusividad y resolviendo concurrencia (segundo competidor recibe 403 Forbidden BOUND_TO_ANOTHER_PROFESSIONAL). Idempotencia y reapertura legítima sin mutación para el mismo profesional. Rechazo 410 Gone ante pases revocados o expirados. Cero exposición de secretos o datos clínicos crudos en proyección (assertConsultResponseHasNoSecrets). 17 nuevas pruebas pasando (9 en contracts + 8 en api), acumulando 936 en el monorepo.

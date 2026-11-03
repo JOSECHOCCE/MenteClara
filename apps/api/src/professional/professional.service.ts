@@ -3,6 +3,7 @@ import {
   Inject,
   ForbiddenException,
   NotFoundException,
+  GoneException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
@@ -15,7 +16,14 @@ import {
   assertProfessionalAuthorized,
   AuditAction,
   AuditOutcome,
+  QrPassStatus,
+  hashQrToken,
+  assertCanConsultQrPass,
+  assertConsultResponseHasNoSecrets,
+  PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
+  type ProfessionalQrPassConsultResponseDto,
 } from "@campusmente/contracts";
+import type { ConsultQrPassDto } from "./dto/professional.dto.js";
 
 /**
  * Servicio de Dominio Profesional (Bloque F6 / CM-PSY-001)
@@ -121,4 +129,128 @@ export class ProfessionalService {
       status: user.status as AccountStatus,
     };
   }
+
+  /**
+   * Consulta y vincula atómicamente un pase QR al primer profesional de la salud que lo escanea (CM-PSY-003 / S2 / RNF-REL-07).
+   * - Búsqueda por tokenHash timing-safe (SHA-256).
+   * - Si ya está vinculado al mismo psicólogo: reapertura legítima e idempotente sin mutar DB.
+   * - Si ya está vinculado a otro psicólogo: 403 Forbidden (RNF-REL-07).
+   * - Si está expirado o revocado: 410 Gone.
+   * - Primer acceso: transacción atómica Prisma updateMany con verificación de concurrencia.
+   * - Proyección segura sin secretos ni datos clínicos crudos.
+   * - Auditoría append-only QR_PASS_CONSULTED.
+   */
+  async consultPass(
+    psychologistId: string,
+    dto: ConsultQrPassDto,
+    now: Date = new Date(),
+  ): Promise<ProfessionalQrPassConsultResponseDto> {
+    const tokenHash = hashQrToken(dto.token);
+
+    const pass = await this.prisma.qrPass.findUnique({
+      where: { tokenHash },
+      include: { preview: true },
+    });
+
+    if (!pass) {
+      throw new NotFoundException("Pase QR no encontrado o inválido.");
+    }
+
+    try {
+      assertCanConsultQrPass(pass, psychologistId, now);
+    } catch (error: any) {
+      const msg = error?.message || "";
+      if (msg.includes("QR_PASS_REVOKED") || msg.includes("QR_PASS_EXPIRED")) {
+        throw new GoneException(msg);
+      }
+      if (msg.includes("BOUND_TO_ANOTHER_PROFESSIONAL")) {
+        throw new ForbiddenException(msg);
+      }
+      throw new ForbiddenException(
+        msg || "No está autorizado para consultar este pase QR.",
+      );
+    }
+
+    let effectivePass = pass;
+
+    // Si ya está vinculado a este mismo psicólogo, permitimos reapertura sin mutar DB
+    if (pass.boundProfessionalId === psychologistId) {
+      effectivePass = pass;
+    } else {
+      // Primer acceso: vincular atómicamente al psicólogo
+      effectivePass = await this.prisma.$transaction(async (tx: any) => {
+        const updateResult = await tx.qrPass.updateMany({
+          where: {
+            id: pass.id,
+            boundProfessionalId: null,
+            status: QrPassStatus.ACTIVE,
+          },
+          data: {
+            boundProfessionalId: psychologistId,
+            status: QrPassStatus.CONSULTED,
+            consultedAt: now,
+          },
+        });
+
+        if (updateResult.count === 0) {
+          // Concurrencia: otro psicólogo ganó la carrera
+          const reloaded = await tx.qrPass.findUnique({
+            where: { id: pass.id },
+          });
+
+          if (
+            reloaded?.boundProfessionalId &&
+            reloaded.boundProfessionalId !== psychologistId
+          ) {
+            throw new ForbiddenException(
+              "BOUND_TO_ANOTHER_PROFESSIONAL: Este pase ya ha sido vinculado a otro profesional de la salud (RNF-REL-07).",
+            );
+          }
+
+          throw new ForbiddenException(
+            "El pase QR ya no se encuentra disponible para vinculación.",
+          );
+        }
+
+        const freshPass = await tx.qrPass.findUnique({
+          where: { id: pass.id },
+          include: { preview: true },
+        });
+
+        return freshPass ?? pass;
+      });
+    }
+
+    // Registrar evento de auditoría
+    await this.auditService.record({
+      action: AuditAction.QR_PASS_CONSULTED,
+      entityType: "QrPass",
+      entityId: pass.id,
+      actorId: psychologistId,
+      actorRole: UserRole.PSYCHOLOGIST,
+      outcome: AuditOutcome.SUCCESS,
+      metadata: {
+        passId: pass.id,
+        boundProfessionalId: psychologistId,
+        reopened: pass.boundProfessionalId === psychologistId,
+      },
+    });
+
+    const response: ProfessionalQrPassConsultResponseDto = {
+      passId: effectivePass.id,
+      status: effectivePass.status as QrPassStatus,
+      consultedAt: effectivePass.consultedAt ?? now,
+      attendedAt: effectivePass.attendedAt ?? null,
+      projection: (effectivePass.preview?.projection as any) ?? {},
+      sharedFields: (effectivePass.preview?.selectedFields as any) ?? [],
+      warningNotice: PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
+    };
+
+    assertConsultResponseHasNoSecrets(
+      response as unknown as Record<string, unknown>,
+    );
+
+    return response;
+  }
 }
+
