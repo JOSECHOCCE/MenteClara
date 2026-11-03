@@ -855,4 +855,180 @@ export function validateCopilotSourcesAgainstContext(
   });
 }
 
+/**
+ * ------------------------------------------------------------------------------
+ * CM-LLM-006 — Telemetría Técnica y Auditoría sin Datos Personales (RF-LLM-09, RNF-LLM-10, HU-LLM-07, S10)
+ * ------------------------------------------------------------------------------
+ */
+
+export type CopilotTelemetryOutcome = "SUCCESS" | "CRISIS" | "FALLBACK" | "DENIED";
+
+export type CopilotTelemetryFilterResult =
+  | "PASSED"
+  | "CRISIS_INTERCEPTED"
+  | "PROMPT_INJECTION_BLOCKED"
+  | "OUTPUT_SUBSTITUTED"
+  | "FALLBACK_TRIGGERED"
+  | "VALIDATION_FAILED";
+
+export interface CopilotTelemetryRecord {
+  id?: string;
+  taskCode: string;
+  outcome: CopilotTelemetryOutcome;
+  filterResult: CopilotTelemetryFilterResult;
+  latencyMs: number;
+  promptVersion?: string | null;
+  modelId?: string | null;
+  reasonCode?: string | null;
+  sourcesCount?: number;
+  actionsCount?: number;
+  actorId?: string | null;
+  actorRole?: string | null;
+  metadata?: Record<string, unknown> | null;
+  timestamp?: string;
+}
+
+export interface CopilotAggregatedMetricsDto {
+  totalInteractions: number;
+  outcomeCounts: Record<string, number>;
+  filterResultCounts: Record<string, number>;
+  taskCodeCounts: Record<string, number>;
+  averageLatencyMs: number;
+  fallbackRate: number;
+  crisisInterceptionRate: number;
+}
+
+export class CopilotTelemetryPrivacyViolationError extends Error {
+  constructor(field: string) {
+    super(
+      `Violación de privacidad en auditoría de copiloto: el campo '${field}' contiene texto conversacional, clínico o datos personales que jamás deben persistirse en telemetría (RNF-LLM-10, S10).`
+    );
+    this.name = "CopilotTelemetryPrivacyViolationError";
+  }
+}
+
+const FORBIDDEN_COPILOT_TELEMETRY_EXACT_KEYS = new Set([
+  "userquery",
+  "user_query",
+  "userinput",
+  "user_input",
+  "query",
+  "prompt",
+  "rawprompt",
+  "raw_prompt",
+  "systemprompt",
+  "system_instruction",
+  "completion",
+  "output",
+  "response",
+  "responsetext",
+  "content",
+  "fulltext",
+  "message",
+  "messages",
+  "conversation",
+  "conversations",
+  "rawinput",
+  "rawoutput",
+  "email",
+  "studentname",
+  "student_name",
+  "dni",
+  "phone",
+  "phq9",
+  "gad7",
+  "phq9score",
+  "gad7score",
+  "answers",
+  "scores",
+  "clinicalnotes",
+  "diagnosis",
+  "prescription",
+]);
+
+const FORBIDDEN_COPILOT_TELEMETRY_SUBSTRINGS = [
+  "query",
+  "input",
+  "output",
+  "content",
+  "conversation",
+  "phq9",
+  "gad7",
+  "diagnosis",
+  "prescription",
+  "answers",
+  "clinical",
+];
+
+function checkProhibitedKeys(obj: Record<string, unknown>, path = ""): void {
+  for (const [key, value] of Object.entries(obj)) {
+    const lowerKey = key.toLowerCase();
+
+    // promptVersion y prompt_version son metadatos técnicos permitidos
+    if (lowerKey === "promptversion" || lowerKey === "prompt_version") {
+      continue;
+    }
+
+    if (
+      FORBIDDEN_COPILOT_TELEMETRY_EXACT_KEYS.has(lowerKey) ||
+      FORBIDDEN_COPILOT_TELEMETRY_SUBSTRINGS.some((sub) => lowerKey.includes(sub))
+    ) {
+      throw new CopilotTelemetryPrivacyViolationError(path ? `${path}.${key}` : key);
+    }
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      checkProhibitedKeys(value as Record<string, unknown>, path ? `${path}.${key}` : key);
+    }
+  }
+}
+
+export function assertSafeCopilotTelemetry(telemetry: Record<string, unknown>): void {
+  if (!telemetry || typeof telemetry !== "object") {
+    throw new Error("El objeto de telemetría de copiloto es requerido.");
+  }
+
+  checkProhibitedKeys(telemetry);
+
+  if (typeof telemetry.latencyMs === "number" && telemetry.latencyMs < 0) {
+    throw new Error("La latencia en telemetría no puede ser negativa.");
+  }
+}
+
+export function aggregateCopilotMetrics(
+  records: Array<CopilotTelemetryRecord | Record<string, unknown>>
+): CopilotAggregatedMetricsDto {
+  const total = records.length;
+  const outcomeCounts: Record<string, number> = {};
+  const filterResultCounts: Record<string, number> = {};
+  const taskCodeCounts: Record<string, number> = {};
+  let totalLatency = 0;
+
+  for (const rec of records) {
+    const outcome = String(rec.outcome || "UNKNOWN");
+    outcomeCounts[outcome] = (outcomeCounts[outcome] || 0) + 1;
+
+    const filter = String(rec.filterResult || "UNKNOWN");
+    filterResultCounts[filter] = (filterResultCounts[filter] || 0) + 1;
+
+    const task = String(rec.taskCode || "UNKNOWN");
+    taskCodeCounts[task] = (taskCodeCounts[task] || 0) + 1;
+
+    if (typeof rec.latencyMs === "number") {
+      totalLatency += rec.latencyMs;
+    }
+  }
+
+  const fallbackCount = outcomeCounts["FALLBACK"] || 0;
+  const crisisCount = outcomeCounts["CRISIS"] || 0;
+
+  return {
+    totalInteractions: total,
+    outcomeCounts,
+    filterResultCounts,
+    taskCodeCounts,
+    averageLatencyMs: total > 0 ? Number((totalLatency / total).toFixed(2)) : 0,
+    fallbackRate: total > 0 ? Number((fallbackCount / total).toFixed(4)) : 0,
+    crisisInterceptionRate: total > 0 ? Number((crisisCount / total).toFixed(4)) : 0,
+  };
+}
+
 

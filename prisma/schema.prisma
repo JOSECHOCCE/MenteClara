@@ -414,6 +414,31 @@ model EmbeddingJob {
 }
 
 // ------------------------------------------------------------------------------
+// Dominio Copiloto LLM — Telemetría Técnica sin Conversación (RF-LLM-09 / RNF-LLM-10 / CM-LLM-006 / S10)
+// ------------------------------------------------------------------------------
+model CopilotAuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  taskCode      String   @map("task_code") @db.VarChar(100)
+  outcome       String   @db.VarChar(50) // SUCCESS, CRISIS, FALLBACK, DENIED
+  filterResult  String   @map("filter_result") @db.VarChar(100) // PASSED, CRISIS_INTERCEPTED, PROMPT_INJECTION_BLOCKED, OUTPUT_SUBSTITUTED, FALLBACK_TRIGGERED, VALIDATION_FAILED
+  latencyMs     Int      @map("latency_ms")
+  promptVersion String?  @map("prompt_version") @db.VarChar(50)
+  modelId       String?  @map("model_id") @db.VarChar(100)
+  reasonCode    String?  @map("reason_code") @db.VarChar(100)
+  sourcesCount  Int      @default(0) @map("sources_count")
+  actionsCount  Int      @default(0) @map("actions_count")
+  actorId       String?  @map("actor_id") @db.VarChar(100) // Sin FK a User para no fallar en bloqueo temprano o usuario anónimo
+  actorRole     String?  @map("actor_role") @db.VarChar(50)
+  metadata      Json?    @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([taskCode, outcome], map: "idx_copilot_audit_task_outcome")
+  @@index([createdAt], map: "idx_copilot_audit_created")
+  @@index([filterResult], map: "idx_copilot_audit_filter")
+  @@map("copilot_audit_logs")
+}
+
+// ------------------------------------------------------------------------------
 // Dominio Assessment / Instrumentos Clínicos — Catálogo y Versiones (CM-RUL-001 / RF-EVAL-02 / RF-EVAL-03 / RF-EVAL-04)
 // ------------------------------------------------------------------------------
 model ClinicalInstrument {

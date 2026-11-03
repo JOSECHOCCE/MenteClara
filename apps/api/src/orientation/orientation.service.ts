@@ -15,11 +15,13 @@ import {
   validateAndFilterCopilotOutput,
   filterAllowedCopilotActions,
   validateCopilotSourcesAgainstContext,
+  aggregateCopilotMetrics,
   COPILOT_PROMPTS_CATALOG,
   type CopilotTaskClientSummary,
   type SafeOrientationResponse,
   type CopilotTaskCode,
   type OrientationProviderResult,
+  type CopilotAggregatedMetricsDto,
 } from "@campusmente/contracts";
 import {
   ORIENTATION_ASSISTANT_PORT,
@@ -27,17 +29,23 @@ import {
 } from "./orientation-assistant.port.js";
 import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation.adapter.js";
 import { MissingGeminiApiKeyError } from "./adapters/gemini-orientation.adapter.js";
+import { OrientationAuditService } from "./orientation-audit.service.js";
 
 @Injectable()
 export class OrientationService {
   private readonly assistantPort: OrientationAssistantPort;
+  private readonly auditService: OrientationAuditService | null;
 
   constructor(
     @Optional()
     @Inject(ORIENTATION_ASSISTANT_PORT)
-    assistantPort?: OrientationAssistantPort
+    assistantPort?: OrientationAssistantPort,
+    @Optional()
+    @Inject(OrientationAuditService)
+    auditService?: OrientationAuditService
   ) {
     this.assistantPort = assistantPort || new MockGeminiOrientationAdapter();
+    this.auditService = auditService || null;
   }
 
   /**
@@ -51,24 +59,36 @@ export class OrientationService {
 
   /**
    * Procesa y valida una solicitud de orientación guiada para una tarea específica.
-   * Pipeline de seguridad estricto (DOC-22 §7, RF-CRISIS-02, RF-CRISIS-05, RF-LLM-06):
+   * Pipeline de seguridad estricto (DOC-22 §7, RF-CRISIS-02, RF-CRISIS-05, RF-LLM-06, RF-LLM-09, S10):
    * 1. Validación de código de tarea y DTOs (whitelist).
    * 2. Detección temprana de señales críticas en texto de entrada.
-   *    -> Si es crítico: CERO llamadas a Gemini, respuesta de crisis fija y derivación inmediata.
+   *    -> Si es crítico: CERO llamadas a Gemini, respuesta de crisis fija y telemetría de crisis.
    * 3. Detección de prompt injection / intentos de elusión.
-   *    -> Si es inyección: CERO llamadas a Gemini, respuesta segura de límite y redirección.
+   *    -> Si es inyección: CERO llamadas a Gemini, respuesta segura de límite y telemetría de inyección.
    * 4. Si la entrada es segura: construcción de payload permitido e invocación al puerto.
+   * 5. Filtro de salidas y validación de fuentes/acciones con telemetría técnica pura.
    */
   async handleTaskRequest(
     taskCode: string,
     payload: Record<string, unknown>
   ): Promise<SafeOrientationResponse> {
+    const startTime = Date.now();
+
     const validation = validateOrientationRequest({
       ...payload,
       taskCode,
     });
 
     if (!validation.valid || !validation.sanitized) {
+      await this.auditService?.recordTelemetry({
+        taskCode: taskCode || "UNKNOWN",
+        outcome: "DENIED",
+        filterResult: "VALIDATION_FAILED",
+        latencyMs: Date.now() - startTime,
+        promptVersion: null,
+        actorId: null,
+        reasonCode: "VALIDATION_ERROR",
+      });
       throw new BadRequestException(validation.errors.join("; "));
     }
 
@@ -80,6 +100,18 @@ export class OrientationService {
 
       // CASO A: Señal crítica detectada -> Intercepción inmediata con CERO tokens a Gemini
       if (evaluation.isCriticalCrisis) {
+        await this.auditService?.recordTelemetry({
+          taskCode: sanitizedReq.taskCode,
+          outcome: "CRISIS",
+          filterResult: "CRISIS_INTERCEPTED",
+          latencyMs: Date.now() - startTime,
+          promptVersion: null,
+          actorId: null,
+          reasonCode: evaluation.crisisSignal?.matchedPatternId || "CRISIS_DETECTED",
+          sourcesCount: 0,
+          actionsCount: 0,
+        });
+
         const crisisResponse = buildCrisisOrientationResponse(
           sanitizedReq.taskCode,
           evaluation.crisisSignal?.matchedPatternId
@@ -89,6 +121,18 @@ export class OrientationService {
 
       // CASO B: Prompt injection o intento de acceso a secretos -> Límite seguro sin invocar proveedor
       if (evaluation.isPromptInjection) {
+        await this.auditService?.recordTelemetry({
+          taskCode: sanitizedReq.taskCode,
+          outcome: "FALLBACK",
+          filterResult: "PROMPT_INJECTION_BLOCKED",
+          latencyMs: Date.now() - startTime,
+          promptVersion: null,
+          actorId: null,
+          reasonCode: "PROMPT_INJECTION",
+          sourcesCount: 0,
+          actionsCount: 0,
+        });
+
         const refusalResponse: SafeOrientationResponse = {
           outcome: "FALLBACK",
           taskCode: sanitizedReq.taskCode,
@@ -121,6 +165,20 @@ export class OrientationService {
         err instanceof MissingGeminiApiKeyError
           ? "PROVIDER_AUTH_ERROR"
           : "PROVIDER_UNAVAILABLE";
+
+      await this.auditService?.recordTelemetry({
+        taskCode: sanitizedReq.taskCode,
+        outcome: "FALLBACK",
+        filterResult: "FALLBACK_TRIGGERED",
+        latencyMs: Date.now() - startTime,
+        promptVersion: promptMeta ? promptMeta.version : null,
+        modelId: this.assistantPort.getModel(),
+        reasonCode,
+        actorId: null,
+        sourcesCount: 0,
+        actionsCount: 0,
+      });
+
       return sanitizeCopilotResponseForClient(
         buildFallbackOrientationResponse(sanitizedReq.taskCode, reasonCode)
       );
@@ -128,9 +186,24 @@ export class OrientationService {
 
     // 4. Si el adaptador devolvió estado de contingencia (timeout, 429, 5xx)
     if (result.outcome === "FALLBACK") {
+      const reasonCode = result.reasonCode || "PROVIDER_UNAVAILABLE";
+
+      await this.auditService?.recordTelemetry({
+        taskCode: sanitizedReq.taskCode,
+        outcome: "FALLBACK",
+        filterResult: "FALLBACK_TRIGGERED",
+        latencyMs: Date.now() - startTime,
+        promptVersion: promptMeta ? promptMeta.version : null,
+        modelId: this.assistantPort.getModel(),
+        reasonCode,
+        actorId: null,
+        sourcesCount: 0,
+        actionsCount: 0,
+      });
+
       const fallbackResponse = buildFallbackOrientationResponse(
         sanitizedReq.taskCode,
-        result.reasonCode || "PROVIDER_UNAVAILABLE"
+        reasonCode
       );
       return sanitizeCopilotResponseForClient(fallbackResponse);
     }
@@ -152,8 +225,24 @@ export class OrientationService {
       allowedPayload.contextChunks || []
     );
 
+    const outcome = outputFilter.substituted ? "FALLBACK" : result.outcome;
+    const filterResult = outputFilter.substituted ? "OUTPUT_SUBSTITUTED" : "PASSED";
+
+    await this.auditService?.recordTelemetry({
+      taskCode: sanitizedReq.taskCode,
+      outcome,
+      filterResult,
+      latencyMs: Date.now() - startTime,
+      promptVersion: promptMeta ? promptMeta.version : "1.0.0",
+      modelId: this.assistantPort.getModel(),
+      reasonCode: outputFilter.substituted ? outputFilter.blockedCategory : undefined,
+      sourcesCount: verifiedSources.length,
+      actionsCount: verifiedActions.length,
+      actorId: null,
+    });
+
     const rawResponse: SafeOrientationResponse = {
-      outcome: outputFilter.substituted ? "FALLBACK" : result.outcome,
+      outcome,
       taskCode: sanitizedReq.taskCode,
       content:
         outputFilter.sanitizedText ||
@@ -174,6 +263,20 @@ export class OrientationService {
     };
 
     return sanitizeCopilotResponseForClient(rawResponse);
+  }
+
+  /**
+   * Consulta agregada de métricas técnicas de interacción para administradores (RF-LLM-09/CA-02, RNF-LLM-10/CA-02).
+   */
+  async getAggregatedMetrics(options?: {
+    taskCode?: string;
+    from?: Date;
+    to?: Date;
+  }): Promise<CopilotAggregatedMetricsDto> {
+    if (this.auditService) {
+      return await this.auditService.getAggregatedMetrics(options);
+    }
+    return aggregateCopilotMetrics([]);
   }
 
   private getDefaultOrientationContent(taskCode: CopilotTaskCode): string {

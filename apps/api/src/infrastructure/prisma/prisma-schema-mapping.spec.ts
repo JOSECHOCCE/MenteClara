@@ -38,4 +38,30 @@ describe("Prisma Session physical mapping", () => {
     expect(jobDedup?.dbName).toBe("dedup_key");
     expect(jobDedup?.isUnique).toBe(true);
   });
+
+  it("mapea CopilotAuditLog a copilot_audit_logs sin FK obligatoria de usuario ni campos de texto conversacional (S10, RNF-LLM-10)", () => {
+    const copilotAudit = Prisma.dmmf.datamodel.models.find(
+      (model) => model.name === "CopilotAuditLog",
+    );
+
+    expect(copilotAudit).toBeDefined();
+    expect(copilotAudit?.dbName).toBe("copilot_audit_logs");
+
+    const actorIdField = copilotAudit?.fields.find((f) => f.name === "actorId");
+    expect(actorIdField?.dbName).toBe("actor_id");
+    expect(actorIdField?.isRequired).toBe(false);
+    expect(actorIdField?.relationName).toBeUndefined(); // Sin FK a tabla User
+
+    const latencyField = copilotAudit?.fields.find((f) => f.name === "latencyMs");
+    expect(latencyField?.dbName).toBe("latency_ms");
+
+    const filterResultField = copilotAudit?.fields.find((f) => f.name === "filterResult");
+    expect(filterResultField?.dbName).toBe("filter_result");
+
+    // Prohibición terminante de columnas para texto completo de preguntas/respuestas
+    const forbiddenColumns = ["userQuery", "userInput", "prompt", "completion", "output", "response", "content", "fullText"];
+    for (const col of forbiddenColumns) {
+      expect(copilotAudit?.fields.some((f) => f.name === col)).toBe(false);
+    }
+  });
 });

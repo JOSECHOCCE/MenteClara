@@ -35,6 +35,21 @@ describe("OrientationController (CM-LLM-001)", () => {
     });
   });
 
+  describe("GET /orientation/metrics (RF-LLM-09/CA-02, RNF-LLM-10/CA-02)", () => {
+    it("debe retornar métricas consolidadas sin exponer conversaciones privadas", async () => {
+      const metrics = await controller.getMetrics();
+
+      expect(metrics).toBeDefined();
+      expect(typeof metrics.totalInteractions).toBe("number");
+      expect(typeof metrics.averageLatencyMs).toBe("number");
+      expect(metrics.outcomeCounts).toBeDefined();
+
+      // Cero exposición de datos personales o consultas de estudiantes
+      expect((metrics as any).userQuery).toBeUndefined();
+      expect((metrics as any).conversations).toBeUndefined();
+    });
+  });
+
   describe("POST /orientation/tasks/:taskCode (RF-LLM-02/CA-02, HU-LLM-02/CA-02)", () => {
     it("debe procesar exitosamente una solicitud para una tarea autorizada", async () => {
       const response = await controller.handleTask("UNDERSTAND_ORIENTATION", {

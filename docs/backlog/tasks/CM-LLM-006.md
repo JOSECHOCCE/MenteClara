@@ -1,6 +1,6 @@
 # CM-LLM-006 — Registrar telemetría técnica sin conversación
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-006-technical-telemetry-without-conversation.md](../../evidencias/llm-006-technical-telemetry-without-conversation.md).
 
 ## Preparación
 

@@ -12,6 +12,7 @@ import { OrientationService } from "./orientation.service.js";
 import type {
   CopilotTaskClientSummary,
   SafeOrientationResponse,
+  CopilotAggregatedMetricsDto,
 } from "@campusmente/contracts";
 
 @Controller("orientation")
@@ -27,6 +28,16 @@ export class OrientationController {
   @HttpCode(HttpStatus.OK)
   async getTasks(): Promise<CopilotTaskClientSummary[]> {
     return this.orientationService.getTasksMenu();
+  }
+
+  /**
+   * Retorna métricas técnicas consolidadas de uso del copiloto para administradores (RF-LLM-09/CA-02, RNF-LLM-10).
+   * Solo entrega totales, tasas de fallos/bloqueos y latencia promedio; jamás conversaciones privadas ni PII.
+   */
+  @Get("metrics")
+  @HttpCode(HttpStatus.OK)
+  async getMetrics(): Promise<CopilotAggregatedMetricsDto> {
+    return this.orientationService.getAggregatedMetrics();
   }
 
   /**

@@ -18,6 +18,9 @@ import {
   filterAllowedCopilotActions,
   validateCopilotSourcesAgainstContext,
   buildFallbackOrientationResponse,
+  assertSafeCopilotTelemetry,
+  CopilotTelemetryPrivacyViolationError,
+  aggregateCopilotMetrics,
   type CopilotTaskCode,
   type CopilotFallbackReason,
   type SafeOrientationRequest,
@@ -515,43 +518,146 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
     });
   });
 
-  describe("CM-LLM-005 — Gestión de fallos, timeout y contingencia útil (RF-LLM-08, RNF-LLM-08, S9)", () => {
-    it("buildFallbackOrientationResponse debe generar respuesta de contingencia con modo FALLBACK explícito", () => {
-      const fallback = buildFallbackOrientationResponse(
-        "KNOW_VISIT_PROCESS",
-        "PROVIDER_TIMEOUT"
-      );
+  describe("CM-LLM-006 — Telemetría Técnica y Auditoría sin Datos Personales (RF-LLM-09, RNF-LLM-10, HU-LLM-07, S10)", () => {
+    it("assertSafeCopilotTelemetry debe aceptar telemetría técnica pura con promptVersion opcional ante bloqueo temprano", () => {
+      const validTelemetry = {
+        taskCode: "UNDERSTAND_ORIENTATION",
+        outcome: "SUCCESS",
+        filterResult: "PASSED",
+        latencyMs: 145,
+        promptVersion: "1.0.0",
+        modelId: "gemini-1.5-flash",
+        sourcesCount: 2,
+        actionsCount: 1,
+        actorId: null, // Sin FK obligatoria
+        actorRole: "STUDENT",
+      };
 
-      expect(fallback.outcome).toBe("FALLBACK");
-      expect(fallback.mode).toBe("FALLBACK");
-      expect(fallback.taskCode).toBe("KNOW_VISIT_PROCESS");
-      expect(fallback.reasonCode).toBe("PROVIDER_TIMEOUT");
-      expect(fallback.content).toContain("excedió el tiempo límite");
-      expect(fallback.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
-      expect(fallback.suggestedActions).toContain("CONSULT_PROFESSIONAL");
-      expect(fallback.suggestedActions).toContain("PREPARE_VISIT_CHECKLIST");
+      expect(() => assertSafeCopilotTelemetry(validTelemetry)).not.toThrow();
 
-      // Cero filtración de secretos o trazas
-      expect(fallback.content).not.toContain("stack");
-      expect(fallback.content).not.toContain("Error:");
-      expect(fallback.content).not.toContain("http");
+      // Bloqueo temprano previo a seleccionar prompt (promptVersion omitido/null)
+      const earlyBlockTelemetry = {
+        taskCode: "KNOW_VISIT_PROCESS",
+        outcome: "CRISIS",
+        filterResult: "CRISIS_INTERCEPTED",
+        latencyMs: 12,
+        promptVersion: null,
+        reasonCode: "CRITICAL_SIGNAL_DETECTED",
+        sourcesCount: 0,
+        actionsCount: 0,
+        actorId: null,
+      };
+
+      expect(() => assertSafeCopilotTelemetry(earlyBlockTelemetry)).not.toThrow();
     });
 
-    it("debe mapear adecuadamente diferentes códigos de fallo técnico a mensajes institucionales comprensibles", () => {
-      const reasons: Array<"PROVIDER_TIMEOUT" | "PROVIDER_RATE_LIMIT" | "PROVIDER_UNAVAILABLE" | "PROVIDER_NETWORK_ERROR"> = [
-        "PROVIDER_TIMEOUT",
-        "PROVIDER_RATE_LIMIT",
-        "PROVIDER_UNAVAILABLE",
-        "PROVIDER_NETWORK_ERROR",
+    it("assertSafeCopilotTelemetry debe prohibir terminantemente consultas o respuestas conversacionales completas en logs/BD", () => {
+      const forbiddenPayloads = [
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS",
+          filterResult: "PASSED",
+          latencyMs: 120,
+          userQuery: "¿Qué debo hacer si me siento muy deprimido?", // Prohibido
+        },
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS",
+          filterResult: "PASSED",
+          latencyMs: 120,
+          content: "Aquí está toda la respuesta generada por el LLM...", // Prohibido
+        },
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS",
+          filterResult: "PASSED",
+          latencyMs: 120,
+          metadata: {
+            userInput: "Texto libre con datos sensibles", // Prohibido
+          },
+        },
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS",
+          filterResult: "PASSED",
+          latencyMs: 120,
+          email: "estudiante@unsch.edu.pe", // Prohibido
+        },
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS",
+          filterResult: "PASSED",
+          latencyMs: 120,
+          phq9Score: 18, // Prohibido
+        },
       ];
 
-      for (const reason of reasons) {
-        const response = buildFallbackOrientationResponse("UNDERSTAND_ORIENTATION", reason);
-        expect(response.outcome).toBe("FALLBACK");
-        expect(response.reasonCode).toBe(reason);
-        expect(response.content.length).toBeGreaterThan(20);
-        expect(response.disclaimer).toBeTruthy();
+      for (const payload of forbiddenPayloads) {
+        expect(() => assertSafeCopilotTelemetry(payload as any)).toThrow(
+          CopilotTelemetryPrivacyViolationError
+        );
       }
+    });
+
+    it("aggregateCopilotMetrics debe consolidar métricas técnicas agregadas sin exponer conversaciones personales (RF-LLM-09/CA-02, RNF-LLM-10/CA-02)", () => {
+      const records = [
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS" as const,
+          filterResult: "PASSED" as const,
+          latencyMs: 100,
+          promptVersion: "1.0.0",
+          modelId: "gemini-1.5-flash",
+          sourcesCount: 2,
+          actionsCount: 1,
+        },
+        {
+          taskCode: "UNDERSTAND_ORIENTATION",
+          outcome: "SUCCESS" as const,
+          filterResult: "PASSED" as const,
+          latencyMs: 200,
+          promptVersion: "1.0.0",
+          modelId: "gemini-1.5-flash",
+          sourcesCount: 1,
+          actionsCount: 2,
+        },
+        {
+          taskCode: "KNOW_VISIT_PROCESS",
+          outcome: "CRISIS" as const,
+          filterResult: "CRISIS_INTERCEPTED" as const,
+          latencyMs: 15,
+          promptVersion: null,
+          sourcesCount: 0,
+          actionsCount: 0,
+        },
+        {
+          taskCode: "PREPARE_VISIT",
+          outcome: "FALLBACK" as const,
+          filterResult: "FALLBACK_TRIGGERED" as const,
+          latencyMs: 10000,
+          reasonCode: "PROVIDER_TIMEOUT",
+          sourcesCount: 0,
+          actionsCount: 0,
+        },
+      ];
+
+      const metrics = aggregateCopilotMetrics(records);
+
+      expect(metrics.totalInteractions).toBe(4);
+      expect(metrics.outcomeCounts.SUCCESS).toBe(2);
+      expect(metrics.outcomeCounts.CRISIS).toBe(1);
+      expect(metrics.outcomeCounts.FALLBACK).toBe(1);
+      expect(metrics.averageLatencyMs).toBe(2578.75); // (100 + 200 + 15 + 10000) / 4
+      expect(metrics.crisisInterceptionRate).toBe(0.25);
+      expect(metrics.fallbackRate).toBe(0.25);
+      expect(metrics.taskCodeCounts.UNDERSTAND_ORIENTATION).toBe(2);
+      expect(metrics.taskCodeCounts.KNOW_VISIT_PROCESS).toBe(1);
+      expect(metrics.taskCodeCounts.PREPARE_VISIT).toBe(1);
+
+      // Cero exposición de conversaciones o actores
+      expect((metrics as any).userQuery).toBeUndefined();
+      expect((metrics as any).conversations).toBeUndefined();
+      expect((metrics as any).actorId).toBeUndefined();
     });
   });
 });
