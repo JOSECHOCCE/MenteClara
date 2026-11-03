@@ -839,6 +839,7 @@ export enum AuditAction {
   QR_PASS_CREATED = "QR_PASS_CREATED",
   QR_PASS_CONSULTED = "QR_PASS_CONSULTED",
   QR_PASS_REVOKED = "QR_PASS_REVOKED",
+  PROFESSIONAL_ACCESS_VERIFIED = "PROFESSIONAL_ACCESS_VERIFIED",
   CONTENT_PUBLISHED = "CONTENT_PUBLISHED",
   CONTENT_ARCHIVED = "CONTENT_ARCHIVED",
   RULE_CONFIGURATION_UPDATED = "RULE_CONFIGURATION_UPDATED",
@@ -2408,4 +2409,7 @@ export * from "./qr-pass";
 
 // Dominio QR / Criptografía Simétrica y Token Opaco (Bloque F5 / CM-QRP-003)
 export * from "./qr-crypto";
+
+// Dominio Professional / Consulta y Vinculación Profesional (Bloque F6 / CM-PSY-001)
+export * from "./professional";
 

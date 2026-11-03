@@ -1,0 +1,24 @@
+# Bloque F6 — Consulta Profesional y Vinculación
+Feature: Control de acceso profesional, consulta y vinculación atómica de pases QR, auditoría minimizada y registro de atención operativa (Backend).
+Branch: `feature/f6-professional-consultation-binding`
+
+## Specs
+
+- S1: "Student/admin sin rol no acceden API/panel; rol quitado corta sesión ya existente (RF-PSY-01, RF-PSY-07, HU-PSY-01)."
+- S2: "Dos psicólogos concurrentes solo uno recibe datos; mismo reabre; distinto403; revocado/expirado410; nunca campos extra (RF-PSY-03, RF-PSY-04, RF-PSY-07, RNF-REL-07, HU-PSY-02)."
+- S3: "Consulta exitosa/fallida registra categoría; ningún log contiene ficha/token; admin ve solo auditoría minimizada (RF-PSY-05, RNF-AUD-03, HU-PSY-03)."
+- S4: "Marcar conserva CONSULTED/reapertura; otro profesional no marca; no crea notas ni diagnóstico (RF-PSY-04, RF-PSY-06, HU-PSY-02, HU-PSY-04)."
+- S5: "Casos TC-QR-REV01..08 ejecutados; seguridad de binding comprobada sin mocks de transacción (HU-QA-03, RNF-REL-08)."
+
+## Tasks
+
+- [x] **CM-PSY-001**: Preparar acceso y panel profesional (linked `S1`, route `inline`, commit `2fd3401`, evidence: `docs/evidencias/psy-001-professional-access-panel.md`)
+- [ ] **CM-PSY-003**: Consultar y vincular primer psicólogo atómicamente (linked `S2`, route `inline`, commit `pending`)
+- [ ] **CM-PSY-004**: Auditar consultas e intentos sin FK inventada (linked `S3`, route `inline`, commit `pending`)
+- [ ] **CM-PSY-005**: Mostrar resumen consentido y marcar atención (linked `S4`, route `inline`, commit `pending`)
+- [ ] **CM-PSY-006**: Verificar flujo QR profesional de extremo a extremo (linked `S5`, route `inline`, commit `pending`)
+
+## Log
+
+- **L1 (Original):** "adelante" -> Autorización explícita para iniciar el bloque F6 (Consulta Profesional y Vinculación — Backend) con ejecución estricta tarea por tarea.
+- **L2 (CM-PSY-001):** Implementado control de acceso profesional y panel en servidor con endpoints GET /professional/profile y GET /professional/status protegidos con @Roles(UserRole.PSYCHOLOGIST). Denegación estricta 403 Forbidden a estudiantes y administradores sin rol psicólogo, bloqueo a cuentas suspendidas, corte inmediato de sesión activa si el rol o estado es revocado en base de datos, y registro de auditoría inmutable PROFESSIONAL_ACCESS_VERIFIED. 20 nuevas pruebas pasando (10 en contracts + 10 en api), 919 acumuladas en el monorepo.
