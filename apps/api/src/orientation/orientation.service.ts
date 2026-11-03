@@ -10,6 +10,7 @@ import {
   sanitizeCopilotResponseForClient,
   evaluateCopilotInput,
   buildCrisisOrientationResponse,
+  buildFallbackOrientationResponse,
   buildAllowedGeminiPayload,
   validateAndFilterCopilotOutput,
   filterAllowedCopilotActions,
@@ -18,12 +19,14 @@ import {
   type CopilotTaskClientSummary,
   type SafeOrientationResponse,
   type CopilotTaskCode,
+  type OrientationProviderResult,
 } from "@campusmente/contracts";
 import {
   ORIENTATION_ASSISTANT_PORT,
   type OrientationAssistantPort,
 } from "./orientation-assistant.port.js";
 import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation.adapter.js";
+import { MissingGeminiApiKeyError } from "./adapters/gemini-orientation.adapter.js";
 
 @Injectable()
 export class OrientationService {
@@ -110,9 +113,29 @@ export class OrientationService {
       model: this.assistantPort.getModel(),
     });
 
-    const result = await this.assistantPort.generateOrientation(allowedPayload);
+    let result: OrientationProviderResult;
+    try {
+      result = await this.assistantPort.generateOrientation(allowedPayload);
+    } catch (err: unknown) {
+      const reasonCode =
+        err instanceof MissingGeminiApiKeyError
+          ? "PROVIDER_AUTH_ERROR"
+          : "PROVIDER_UNAVAILABLE";
+      return sanitizeCopilotResponseForClient(
+        buildFallbackOrientationResponse(sanitizedReq.taskCode, reasonCode)
+      );
+    }
 
-    // 4. Filtro de salida: bloqueo de diagnósticos, prescripción o dependencia (CM-LLM-004 / RF-LLM-04 / RNF-LLM-06)
+    // 4. Si el adaptador devolvió estado de contingencia (timeout, 429, 5xx)
+    if (result.outcome === "FALLBACK") {
+      const fallbackResponse = buildFallbackOrientationResponse(
+        sanitizedReq.taskCode,
+        result.reasonCode || "PROVIDER_UNAVAILABLE"
+      );
+      return sanitizeCopilotResponseForClient(fallbackResponse);
+    }
+
+    // 5. Filtro de salida: bloqueo de diagnósticos, prescripción o dependencia (CM-LLM-004 / RF-LLM-04 / RNF-LLM-06)
     const outputFilter = validateAndFilterCopilotOutput(
       result.text,
       sanitizedReq.taskCode

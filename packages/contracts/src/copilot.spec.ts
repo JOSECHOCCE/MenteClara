@@ -17,7 +17,9 @@ import {
   validateAndFilterCopilotOutput,
   filterAllowedCopilotActions,
   validateCopilotSourcesAgainstContext,
+  buildFallbackOrientationResponse,
   type CopilotTaskCode,
+  type CopilotFallbackReason,
   type SafeOrientationRequest,
   type SafeOrientationResponse,
   type AllowedGeminiPayload,
@@ -510,6 +512,46 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       expect(verifiedSources).toHaveLength(1);
       expect(verifiedSources[0].title).toBe("Guía de Bienestar Estudiantil 2026");
+    });
+  });
+
+  describe("CM-LLM-005 — Gestión de fallos, timeout y contingencia útil (RF-LLM-08, RNF-LLM-08, S9)", () => {
+    it("buildFallbackOrientationResponse debe generar respuesta de contingencia con modo FALLBACK explícito", () => {
+      const fallback = buildFallbackOrientationResponse(
+        "KNOW_VISIT_PROCESS",
+        "PROVIDER_TIMEOUT"
+      );
+
+      expect(fallback.outcome).toBe("FALLBACK");
+      expect(fallback.mode).toBe("FALLBACK");
+      expect(fallback.taskCode).toBe("KNOW_VISIT_PROCESS");
+      expect(fallback.reasonCode).toBe("PROVIDER_TIMEOUT");
+      expect(fallback.content).toContain("excedió el tiempo límite");
+      expect(fallback.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
+      expect(fallback.suggestedActions).toContain("CONSULT_PROFESSIONAL");
+      expect(fallback.suggestedActions).toContain("PREPARE_VISIT_CHECKLIST");
+
+      // Cero filtración de secretos o trazas
+      expect(fallback.content).not.toContain("stack");
+      expect(fallback.content).not.toContain("Error:");
+      expect(fallback.content).not.toContain("http");
+    });
+
+    it("debe mapear adecuadamente diferentes códigos de fallo técnico a mensajes institucionales comprensibles", () => {
+      const reasons: Array<"PROVIDER_TIMEOUT" | "PROVIDER_RATE_LIMIT" | "PROVIDER_UNAVAILABLE" | "PROVIDER_NETWORK_ERROR"> = [
+        "PROVIDER_TIMEOUT",
+        "PROVIDER_RATE_LIMIT",
+        "PROVIDER_UNAVAILABLE",
+        "PROVIDER_NETWORK_ERROR",
+      ];
+
+      for (const reason of reasons) {
+        const response = buildFallbackOrientationResponse("UNDERSTAND_ORIENTATION", reason);
+        expect(response.outcome).toBe("FALLBACK");
+        expect(response.reasonCode).toBe(reason);
+        expect(response.content.length).toBeGreaterThan(20);
+        expect(response.disclaimer).toBeTruthy();
+      }
     });
   });
 });

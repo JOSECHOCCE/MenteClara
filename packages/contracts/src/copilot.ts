@@ -384,10 +384,62 @@ export interface SafeOrientationResponse {
   content: string;
   promptVersion: string;
   disclaimer: string;
+  reasonCode?: CopilotFallbackReason;
   crisisProtocol?: CrisisProtocolGuiding;
   sources?: CopilotSourceReference[];
   suggestedActions?: string[];
-  mode?: "MOCK" | "GEMINI" | "FIXED_SAFETY";
+  mode?: "MOCK" | "GEMINI" | "FIXED_SAFETY" | "FALLBACK";
+}
+
+export type CopilotFallbackReason =
+  | "PROVIDER_TIMEOUT"
+  | "PROVIDER_RATE_LIMIT"
+  | "PROVIDER_UNAVAILABLE"
+  | "PROVIDER_NETWORK_ERROR"
+  | "PROVIDER_AUTH_ERROR"
+  | "INSUFFICIENT_CONTEXT"
+  | "SAFETY_GUARDRAIL_TRIGGERED";
+
+export function getFallbackMessageForReason(
+  reasonCode: CopilotFallbackReason
+): string {
+  switch (reasonCode) {
+    case "PROVIDER_TIMEOUT":
+      return "El servicio de orientación asistida excedió el tiempo límite de espera (10 segundos). Puedes consultar los recursos aprobados directamente o usar la ficha de preparación manual.";
+    case "PROVIDER_RATE_LIMIT":
+      return "El servicio de orientación asistida ha alcanzado su límite temporal de consultas. Puedes acceder a las guías institucionales o acudir al servicio presencial de bienestar.";
+    case "PROVIDER_UNAVAILABLE":
+      return "El servicio de orientación asistida no se encuentra disponible temporalmente. Te invitamos a explorar las guías de psicoeducación o preparar tu visita presencial.";
+    case "PROVIDER_NETWORK_ERROR":
+      return "No fue posible conectar con el asistente en este momento. La biblioteca de recursos y el simulador de visita siguen funcionando normalmente.";
+    case "PROVIDER_AUTH_ERROR":
+      return "El asistente institucional se encuentra en mantenimiento técnico. Puedes acceder libremente a todos los recursos y herramientas de bienestar del campus.";
+    case "INSUFFICIENT_CONTEXT":
+      return "No se encontró información suficiente en las fuentes aprobadas para responder a tu consulta específica. Te recomendamos consultar directamente a un profesional de bienestar.";
+    case "SAFETY_GUARDRAIL_TRIGGERED":
+      return "La solicitud no pudo procesarse debido a las directrices de seguridad institucionales. Recuerda que la atención presencial está a tu disposición.";
+  }
+}
+
+export function buildFallbackOrientationResponse(
+  taskCode: CopilotTaskCode,
+  reasonCode: CopilotFallbackReason
+): SafeOrientationResponse {
+  return {
+    outcome: "FALLBACK",
+    taskCode,
+    content: getFallbackMessageForReason(reasonCode),
+    promptVersion: "fixed-fallback-contingency",
+    disclaimer:
+      "CampusMente es una herramienta orientativa institucional. La orientación manual y los recursos aprobados están siempre disponibles.",
+    reasonCode,
+    suggestedActions: [
+      "OPEN_CAMPUS_RESOURCES",
+      "CONSULT_PROFESSIONAL",
+      "PREPARE_VISIT_CHECKLIST",
+    ],
+    mode: "FALLBACK",
+  };
 }
 
 const FORBIDDEN_CLINICAL_PATTERNS = [
@@ -488,6 +540,7 @@ export function sanitizeCopilotResponseForClient(
     disclaimer:
       raw.disclaimer ||
       "CampusMente es una herramienta de orientación psicoeducativa y no sustituye la evaluación, diagnóstico ni psicoterapia profesional.",
+    ...(raw.reasonCode ? { reasonCode: raw.reasonCode } : {}),
     ...(raw.crisisProtocol
       ? {
           crisisProtocol: {
@@ -544,8 +597,9 @@ export interface OrientationProviderResult {
   text: string;
   sources: Array<{ resourceId?: string; versionId?: string; title: string }>;
   actions: Array<{ code: string; targetId?: string }>;
-  mode: "MOCK" | "GEMINI";
+  mode: "MOCK" | "GEMINI" | "FALLBACK";
   model: string;
+  reasonCode?: CopilotFallbackReason;
 }
 
 export class ProhibitedPayloadError extends Error {

@@ -1,6 +1,6 @@
 # CM-LLM-005 — Gestionar fallos, timeout y fallback útil
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-005-gemini-contingency-and-fallback.md](../../evidencias/llm-005-gemini-contingency-and-fallback.md).
 
 ## Preparación
 
