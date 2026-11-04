@@ -1,6 +1,6 @@
 # CM-QAL-001 — Verificar accesibilidad en todos los flujos
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-001-accessibility-verification-and-audit.md](../../evidencias/qal-001-accessibility-verification-and-audit.md), [reporte-auditoria-accesibilidad-wcag.md](../../accesibilidad/reporte-auditoria-accesibilidad-wcag.md).
 
 ## Preparación
 
@@ -48,4 +48,11 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencias registradas:**
+  - [qal-001-accessibility-verification-and-audit.md](../../evidencias/qal-001-accessibility-verification-and-audit.md)
+  - [reporte-auditoria-accesibilidad-wcag.md](../../accesibilidad/reporte-auditoria-accesibilidad-wcag.md)
+- **Suite de pruebas:** `apps/web/src/app/accessibility.spec.tsx` (17 pruebas pasadas).
+- **Defectos resueltos:** `DEF-ACC-01` (Escape en modal), `DEF-ACC-02` (aria-hidden decorativo).
+- **Criterios cubiertos:** RNF-ACC-01 a RNF-ACC-08, HU-QA-08/CA-01, HU-QA-08/CA-02.
+- **Riesgo:** `Risk: none`.

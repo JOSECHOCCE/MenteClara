@@ -128,6 +128,21 @@ export default function PrivacyManagementPage() {
     }
   };
 
+  // Manejo accesible de tecla Escape para cerrar modal (RNF-ACC-01 / RNF-ACC-05)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && revokingConsent && !isRevoking) {
+        handleCloseRevokeModal();
+      }
+    };
+    if (revokingConsent) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [revokingConsent, isRevoking]);
+
   // Confirmar revocación de consentimiento (RF-AUTH-07)
   const handleConfirmRevoke = async () => {
     if (!revokingConsent) return;
