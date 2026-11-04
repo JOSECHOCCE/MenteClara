@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException, Inject } from "@nestjs/common";
+import { Injectable, BadRequestException, Inject, Optional } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
+import { AuditService } from "../common/audit/audit.service.js";
 import {
   MetricEventCode,
   MetricModuleCode,
@@ -11,9 +12,11 @@ import {
   validateRecordMetricEvent,
   validateMetricSummaryQuery,
   buildDashboardMetricsViewModel,
+  formatAggregatedMetricsToCsv,
   type MetricAggregatedSummaryDto,
   type MetricGroupEntryDto,
   type DashboardMetricsViewModel,
+  type AuthenticatedUser,
 } from "@campusmente/contracts";
 
 export interface RecordEventResult {
@@ -27,7 +30,10 @@ export interface RecordEventResult {
  */
 @Injectable()
 export class MetricsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional() @Inject(AuditService) private readonly auditService?: AuditService,
+  ) {}
 
   /**
    * Ingiere y valida un evento de uso operativo verificando referencias publicadas/propias y rechazando campos extra o IDs ajenos.
@@ -313,5 +319,64 @@ export class MetricsService {
   async getDashboardViewModel(query: unknown): Promise<DashboardMetricsViewModel> {
     const summary = await this.getAggregatedSummary(query);
     return buildDashboardMetricsViewModel(summary);
+  }
+
+  /**
+   * Exporta las métricas agregadas en formato CSV seguro, sanitizado y auditable (CM-ADM-005 / S5 / RF-ADMIN-05).
+   * Regla S5: "CSV equivale al panel permitido; no identificadores/textos; exportación auditable y roles denegados".
+   */
+  async exportAggregatedMetricsCsv(
+    query: unknown,
+    context?: {
+      user?: AuthenticatedUser;
+      ipHash?: string;
+      requestId?: string;
+    },
+  ): Promise<{ csv: string; filename: string; summary: MetricAggregatedSummaryDto }> {
+    const summary = await this.getAggregatedSummary(query);
+    const csv = formatAggregatedMetricsToCsv(summary);
+
+    // Registro auditable obligatorio de la exportación (RF-ADMIN-05/CA-02, HU-ADMIN-06/CA-01)
+    if (this.auditService) {
+      await this.auditService.record({
+        action: "EXPORT_AGGREGATED_METRICS_CSV",
+        entityType: "METRICS_EXPORT",
+        actorId: context?.user?.id ?? "SYSTEM",
+        actorRole: context?.user?.role ?? "ADMIN",
+        outcome: "SUCCESS",
+        metadata: {
+          startDate: summary.period.startDate,
+          endDate: summary.period.endDate,
+          totalUsers: summary.displayUsersCount,
+          isSuppressed: summary.isSuppressed,
+          format: "CSV",
+          requestId: context?.requestId,
+        },
+        ipHash: context?.ipHash,
+      });
+    } else if ((this.prisma as any).auditEvent) {
+      await (this.prisma as any).auditEvent.create({
+        data: {
+          action: "EXPORT_AGGREGATED_METRICS_CSV",
+          entityType: "METRICS_EXPORT",
+          actorId: context?.user?.id ?? null,
+          actorRole: context?.user?.role ? String(context.user.role) : null,
+          outcome: "SUCCESS",
+          metadata: {
+            startDate: summary.period.startDate,
+            endDate: summary.period.endDate,
+            totalUsers: summary.displayUsersCount,
+            isSuppressed: summary.isSuppressed,
+            format: "CSV",
+          },
+        },
+      });
+    }
+
+    const startSlug = summary.period.startDate.slice(0, 10);
+    const endSlug = summary.period.endDate.slice(0, 10);
+    const filename = `metricas_agregadas_${startSlug}_a_${endSlug}.csv`;
+
+    return { csv, filename, summary };
   }
 }

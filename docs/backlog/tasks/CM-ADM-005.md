@@ -1,6 +1,6 @@
 # CM-ADM-005 — Exportar CSV protegido y auditable
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-005-secure-auditable-csv-export.md](../../evidencias/adm-005-secure-auditable-csv-export.md).
 
 ## Preparación
 

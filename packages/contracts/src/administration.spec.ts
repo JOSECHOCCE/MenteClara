@@ -19,6 +19,8 @@ import {
   computeSafePopulationDisplay,
   buildDashboardMetricsViewModel,
   assertDashboardExcludesIndividualDetail,
+  sanitizeCsvCell,
+  formatAggregatedMetricsToCsv,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
@@ -672,6 +674,151 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       const taintedVm4 = { ...vm, clinicalDiagnosis: "Depresión moderada" };
       expect(() => assertDashboardExcludesIndividualDetail(taintedVm4)).toThrow(/Propiedad prohibida/);
+    });
+  });
+
+  describe("10. Tarea CM-ADM-005: Exportación CSV segura, sanitización contra inyección y equivalencia al panel (Spec S5)", () => {
+    const testSummary: MetricAggregatedSummaryDto = {
+      period: {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      },
+      disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+      isSuppressed: false,
+      uniqueUsersCount: 150,
+      displayUsersCount: 150,
+      totals: {
+        [MetricEventCode.ASSESSMENT_STARTED]: 40,
+        [MetricEventCode.ASSESSMENT_COMPLETED]: 35,
+        [MetricEventCode.SIMULATOR_ACCESSED]: 25,
+        [MetricEventCode.RESOURCE_ACCESSED]: 60,
+        [MetricEventCode.QR_PASS_GENERATED]: 20,
+        [MetricEventCode.QR_PASS_CONSULTED]: 18,
+        [MetricEventCode.QR_PASS_ATTENDED]: 15,
+        [MetricEventCode.COPILOT_INTERACTION_RECORDED]: 80,
+      },
+      byModule: {
+        [MetricModuleCode.ASSESSMENT]: { totalEvents: 75, errors: 0, avgLatencyMs: 120 },
+        [MetricModuleCode.SIMULATOR]: { totalEvents: 25, errors: 1, avgLatencyMs: 250 },
+        [MetricModuleCode.LIBRARY]: { totalEvents: 60, errors: 0, avgLatencyMs: 45 },
+        [MetricModuleCode.COPILOT]: { totalEvents: 80, errors: 2, avgLatencyMs: 850 },
+      },
+      byFaculty: [
+        {
+          key: "FAC_INGENIERIA",
+          totalEvents: 80,
+          uniqueUsersCount: 90,
+          suppressed: false,
+          displayValue: 90,
+        },
+        {
+          key: "FAC_EDUCACION",
+          totalEvents: 15,
+          uniqueUsersCount: 18,
+          suppressed: true,
+          displayValue: RESIDUAL_PROTECTION_LABEL,
+          suppressionReason: "RESIDUAL_DIFFERENCE_PROTECTION",
+        },
+        {
+          key: "FAC_ARQUITECTURA",
+          totalEvents: 6,
+          uniqueUsersCount: null,
+          suppressed: true,
+          displayValue: SUPPRESSED_DISPLAY_LABEL,
+          suppressionReason: "PRIMARY_SMALL_GROUP",
+        },
+      ],
+      byCampus: [
+        {
+          key: "CAMPUS_CENTRAL",
+          totalEvents: 120,
+          uniqueUsersCount: 140,
+          suppressed: false,
+          displayValue: 140,
+        },
+        {
+          key: "CAMPUS_FILIAL_SUR",
+          totalEvents: 8,
+          uniqueUsersCount: null,
+          suppressed: true,
+          displayValue: SUPPRESSED_DISPLAY_LABEL,
+          suppressionReason: "PRIMARY_SMALL_GROUP",
+        },
+      ],
+      generatedAt: "2026-11-03T23:00:00.000Z",
+    };
+
+    it("sanitizeCsvCell debe neutralizar fórmulas de inyección anteponiendo comilla simple (=, +, -, @, %, tab, cr) (S5)", () => {
+      // Fórmulas comunes de explotación en CSV
+      expect(sanitizeCsvCell("=cmd|'/C calc'!A0")).toBe("'=cmd|'/C calc'!A0");
+      expect(sanitizeCsvCell("=SUM(A1, B1)")).toBe("\"'=SUM(A1, B1)\"");
+      expect(sanitizeCsvCell("+1+2")).toBe("'+1+2");
+      expect(sanitizeCsvCell("-5")).toBe("'-5");
+      expect(sanitizeCsvCell("@SUM(A1:A10)")).toBe("'@SUM(A1:A10)");
+      expect(sanitizeCsvCell("%SYSTEMROOT%")).toBe("'%SYSTEMROOT%");
+      expect(sanitizeCsvCell("\tmalicious_tab")).toBe("'\tmalicious_tab");
+
+      // Valores normales sin fórmula
+      expect(sanitizeCsvCell("FAC_INGENIERIA")).toBe("FAC_INGENIERIA");
+      expect(sanitizeCsvCell(150)).toBe("150");
+      expect(sanitizeCsvCell("Texto con, coma y \"comillas\"")).toBe("\"Texto con, coma y \"\"comillas\"\"\"");
+    });
+
+    it("formatAggregatedMetricsToCsv debe producir un CSV equivalente al panel permitido con esquema estable (S5)", () => {
+      const csv = formatAggregatedMetricsToCsv(testSummary);
+
+      // Verificación de secciones del esquema estable
+      expect(csv).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
+      expect(csv).toContain("--- RESUMEN EJECUTIVO ---");
+      expect(csv).toContain("Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida");
+      expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,150,NO");
+
+      // Totales por evento
+      expect(csv).toContain("--- TOTALES POR EVENTO OPERATIVO ---");
+      expect(csv).toContain("ASSESSMENT_STARTED,40");
+      expect(csv).toContain("COPILOT_INTERACTION_RECORDED,80");
+
+      // Observabilidad de módulos
+      expect(csv).toContain("--- OBSERVABILIDAD DE MODULOS ---");
+      expect(csv).toContain("Modulo,Total Eventos,Errores,Latencia Promedio (ms)");
+      expect(csv).toContain("COPILOT,80,2,850");
+
+      // Cláusula legal obligatoria Ley N° 30947
+      expect(csv).toContain("Ley N° 30947");
+    });
+
+    it("formatAggregatedMetricsToCsv garantiza que los grupos ocultos conservan las etiquetas < 10 y PROTEGIDO_RESIDUAL y jamás se vuelven 0 (S5)", () => {
+      const csv = formatAggregatedMetricsToCsv(testSummary);
+
+      // Facultad con supresión primaria
+      expect(csv).toContain("FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP");
+      expect(csv).not.toContain("FAC_ARQUITECTURA,0");
+      expect(csv).not.toContain("FAC_ARQUITECTURA,\"0\"");
+
+      // Facultad con protección residual
+      expect(csv).toContain("FAC_EDUCACION,PROTEGIDO_RESIDUAL,SI,RESIDUAL_DIFFERENCE_PROTECTION");
+      expect(csv).not.toContain("FAC_EDUCACION,0");
+
+      // Sede con supresión primaria
+      expect(csv).toContain("CAMPUS_FILIAL_SUR,< 10,SI,PRIMARY_SMALL_GROUP");
+    });
+
+    it("formatAggregatedMetricsToCsv no incluye identificadores personales ni textos libres y rechaza payloads impuros (S5)", () => {
+      const csv = formatAggregatedMetricsToCsv(testSummary);
+
+      // El CSV generado no contiene ninguna columna ni dato individual
+      expect(csv).not.toContain("studentId");
+      expect(csv).not.toContain("email");
+      expect(csv).not.toContain("fullName");
+      expect(csv).not.toContain("phq9Score");
+      expect(csv).not.toContain("diagnosis");
+
+      // Si el payload contiene propiedades no autorizadas, debe ser rechazado
+      const taintedSummary = {
+        ...testSummary,
+        studentId: "student-12345",
+      };
+      expect(() => formatAggregatedMetricsToCsv(taintedSummary as any)).toThrow(/Propiedad prohibida/);
     });
   });
 });

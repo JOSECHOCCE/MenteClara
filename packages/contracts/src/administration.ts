@@ -769,3 +769,125 @@ export function validateMetricAggregatedSummary(data: unknown): ValidationResult
     data: record as unknown as MetricAggregatedSummaryDto,
   };
 }
+
+/**
+ * Sanitiza una celda CSV previniendo inyección de fórmulas (CSV Injection / Formula Injection)
+ * y formateando según RFC 4180.
+ * Si el contenido inicia con '=', '+', '-', '@', tab o return, se antepone una comilla simple (').
+ */
+export function sanitizeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) {
+    return "";
+  }
+  let str = String(value);
+
+  // Prevención de inyección de fórmulas para hojas de cálculo (Excel, Calc, Sheets)
+  const formulaPrefixes = ["=", "+", "-", "@", "\t", "\r", "%"];
+  if (formulaPrefixes.some((prefix) => str.startsWith(prefix))) {
+    str = `'${str}`;
+  }
+
+  // Escape estándar RFC 4180: si contiene comillas, comas o saltos de línea, envolver en comillas dobles
+  if (/[",\r\n]/.test(str)) {
+    str = `"${str.replace(/"/g, '""')}"`;
+  }
+
+  return str;
+}
+
+/**
+ * Convierte un resumen agregado de métricas a formato CSV seguro y auditable (CM-ADM-005 / S5 / RF-ADMIN-05).
+ * Regla S5: "CSV equivale al panel permitido; no identificadores/textos; exportación auditable y roles denegados".
+ */
+export function formatAggregatedMetricsToCsv(summary: MetricAggregatedSummaryDto): string {
+  // Asegura que no existan identificadores ni datos clínicos antes de generar el archivo
+  assertSafeUsageMetricPayload(summary);
+
+  const lines: string[] = [];
+
+  // Metadatos y descargo legal (Ley N° 30947 / DOC-22 §8)
+  lines.push("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
+  lines.push(`# Descargo Legal: ${sanitizeCsvCell(summary.disclaimer)}`);
+  lines.push("# K-Anonimato: Umbral k=10 conforme a la Ley N° 29733 y DOC-22 §8. Grupos con menos de 10 usuarios distintos se encuentran suprimidos (< 10).");
+  lines.push("");
+
+  // Sección 1: Resumen Ejecutivo
+  lines.push("--- RESUMEN EJECUTIVO ---");
+  lines.push("Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida");
+  lines.push(
+    [
+      sanitizeCsvCell(summary.period.startDate),
+      sanitizeCsvCell(summary.period.endDate),
+      sanitizeCsvCell(summary.displayUsersCount),
+      sanitizeCsvCell(summary.isSuppressed ? "SI" : "NO"),
+    ].join(","),
+  );
+  lines.push("");
+
+  // Sección 2: Totales por Evento Operativo
+  lines.push("--- TOTALES POR EVENTO OPERATIVO ---");
+  lines.push("Codigo Evento,Total Eventos");
+  for (const eventCode of Object.values(MetricEventCode)) {
+    const count = summary.totals[eventCode] || 0;
+    lines.push(`${sanitizeCsvCell(eventCode)},${sanitizeCsvCell(count)}`);
+  }
+  lines.push("");
+
+  // Sección 3: Observabilidad de Módulos
+  lines.push("--- OBSERVABILIDAD DE MODULOS ---");
+  lines.push("Modulo,Total Eventos,Errores,Latencia Promedio (ms)");
+  for (const modCode of Object.values(MetricModuleCode)) {
+    const modData = summary.byModule[modCode];
+    const totalEvents = modData?.totalEvents || 0;
+    const errors = modData?.errors || 0;
+    const latency = modData?.avgLatencyMs !== undefined ? modData.avgLatencyMs : "N/D";
+    lines.push(
+      [
+        sanitizeCsvCell(modCode),
+        sanitizeCsvCell(totalEvents),
+        sanitizeCsvCell(errors),
+        sanitizeCsvCell(latency),
+      ].join(","),
+    );
+  }
+  lines.push("");
+
+  // Sección 4: Desglose Demográfico por Facultad
+  lines.push("--- DESGLOSE DEMOGRAFICO POR FACULTAD ---");
+  lines.push("Facultad,Usuarios / Conteo,Suprimido,Motivo Supresion");
+  if (summary.byFaculty && summary.byFaculty.length > 0) {
+    for (const fac of summary.byFaculty) {
+      lines.push(
+        [
+          sanitizeCsvCell(fac.key),
+          sanitizeCsvCell(fac.displayValue),
+          sanitizeCsvCell(fac.suppressed ? "SI" : "NO"),
+          sanitizeCsvCell(fac.suppressionReason || ""),
+        ].join(","),
+      );
+    }
+  } else {
+    lines.push("Sin datos en el período o filtro,N/D,NO,");
+  }
+  lines.push("");
+
+  // Sección 5: Desglose Demográfico por Sede
+  lines.push("--- DESGLOSE DEMOGRAFICO POR SEDE ---");
+  lines.push("Sede,Usuarios / Conteo,Suprimido,Motivo Supresion");
+  if (summary.byCampus && summary.byCampus.length > 0) {
+    for (const camp of summary.byCampus) {
+      lines.push(
+        [
+          sanitizeCsvCell(camp.key),
+          sanitizeCsvCell(camp.displayValue),
+          sanitizeCsvCell(camp.suppressed ? "SI" : "NO"),
+          sanitizeCsvCell(camp.suppressionReason || ""),
+        ].join(","),
+      );
+    }
+  } else {
+    lines.push("Sin datos en el período o filtro,N/D,NO,");
+  }
+
+  return lines.join("\r\n");
+}

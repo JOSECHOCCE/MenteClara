@@ -11,6 +11,8 @@ import {
   buildMetricEventId,
   createAnonymizedActorHash,
   assertDashboardExcludesIndividualDetail,
+  UserRole,
+  type AuthenticatedUser,
 } from "@campusmente/contracts";
 
 describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de Uso (CM-ADM-001, CM-ADM-002, CM-ADM-003 / S1, S2, S3)", () => {
@@ -19,9 +21,17 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
   let inMemoryResources: any[];
   let inMemorySheets: any[];
   let prismaMock: any;
+  let auditServiceMock: any;
 
   beforeEach(() => {
     inMemoryEvents = [];
+    auditServiceMock = {
+      record: vi.fn(async (payload: any) => ({
+        id: "audit-uuid-1",
+        ...payload,
+        createdAt: new Date(),
+      })),
+    };
 
     inMemoryResources = [
       {
@@ -101,7 +111,7 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       },
     };
 
-    service = new MetricsService(prismaMock);
+    service = new MetricsService(prismaMock, auditServiceMock);
   });
 
   describe("1. Ingesta e Idempotencia (S1: 'Inicio directo y borrador cuentan una vez; bots/retry no inflan')", () => {
@@ -566,6 +576,109 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       expect(json).not.toContain("email");
       expect(json).not.toContain("user-1");
       expect(json).not.toContain("phq9Score");
+    });
+  });
+
+  describe("5. Tarea CM-ADM-005: Exportación CSV protegida y auditable (Spec S5)", () => {
+    const adminUser: AuthenticatedUser = {
+      id: "admin-uuid-1",
+      email: "admin@universidad.edu.pe",
+      fullName: "Administrador Central",
+      role: UserRole.ADMIN,
+      roles: [UserRole.ADMIN],
+    };
+
+    it("debe exportar métricas en formato CSV equivalente al panel y registrar el evento de auditoría (S5)", async () => {
+      const now = "2026-11-02T10:00:00.000Z";
+
+      for (let i = 1; i <= 15; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.ASSESSMENT_STARTED,
+          module: MetricModuleCode.ASSESSMENT,
+          actorHash: createAnonymizedActorHash(`user-csv-${i}`),
+          facultyCode: "FAC_INGENIERIA",
+          occurredAt: now,
+        });
+      }
+
+      await service.recordEvent({
+        eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+        module: MetricModuleCode.SIMULATOR,
+        actorHash: createAnonymizedActorHash("user-csv-1"),
+        occurredAt: now,
+      });
+
+      const result = await service.exportAggregatedMetricsCsv(
+        {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+        },
+        { user: adminUser },
+      );
+
+      // Verificación del nombre de archivo determinista y descargable
+      expect(result.filename).toBe("metricas_agregadas_2026-11-01_a_2026-11-03.csv");
+
+      // Verificación de estructura y contenidos
+      expect(result.csv).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
+      expect(result.csv).toContain("Ley N° 30947");
+      expect(result.csv).toContain("ASSESSMENT_STARTED,15");
+      expect(result.csv).toContain("SIMULATOR_ACCESSED,1");
+      expect(result.csv).toContain("FAC_INGENIERIA,15,NO,");
+
+      // Verificación del registro auditable de la exportación (RF-ADMIN-05/CA-02, HU-ADMIN-06/CA-01)
+      expect(auditServiceMock.record).toHaveBeenCalledTimes(1);
+      const auditPayload = auditServiceMock.record.mock.calls[0][0];
+      expect(auditPayload.action).toBe("EXPORT_AGGREGATED_METRICS_CSV");
+      expect(auditPayload.entityType).toBe("METRICS_EXPORT");
+      expect(auditPayload.actorId).toBe("admin-uuid-1");
+      expect(auditPayload.actorRole).toBe(UserRole.ADMIN);
+      expect(auditPayload.outcome).toBe("SUCCESS");
+      expect(auditPayload.metadata.format).toBe("CSV");
+      expect(auditPayload.metadata.totalUsers).toBe(15);
+    });
+
+    it("debe garantizar que los grupos suprimidos en el CSV no se conviertan en cero ni expongan conteos directos (S5)", async () => {
+      const now = "2026-11-02T10:00:00.000Z";
+
+      // FAC_A con 10 usuarios
+      for (let i = 1; i <= 10; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          actorHash: createAnonymizedActorHash(`user-faca-${i}`),
+          facultyCode: "FAC_A",
+          occurredAt: now,
+        });
+      }
+
+      // FAC_B con 9 usuarios (< 10: supresión primaria)
+      for (let i = 1; i <= 9; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          actorHash: createAnonymizedActorHash(`user-facb-${i}`),
+          facultyCode: "FAC_B",
+          occurredAt: now,
+        });
+      }
+
+      const result = await service.exportAggregatedMetricsCsv(
+        {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+        },
+        { user: adminUser },
+      );
+
+      // Regla S5: grupos ocultos no se vuelven cero
+      expect(result.csv).toContain("FAC_B,< 10,SI,PRIMARY_SMALL_GROUP");
+      expect(result.csv).not.toContain("FAC_B,0");
+      expect(result.csv).not.toContain("FAC_B,9");
+
+      // FAC_A con protección residual para evitar inferir FAC_B por resta
+      expect(result.csv).toContain("FAC_A,PROTEGIDO_RESIDUAL,SI,RESIDUAL_DIFFERENCE_PROTECTION");
+      expect(result.csv).not.toContain("FAC_A,0");
     });
   });
 });

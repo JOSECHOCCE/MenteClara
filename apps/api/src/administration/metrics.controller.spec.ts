@@ -67,6 +67,11 @@ describe("Administration & Usage Controllers (CM-ADM-001, CM-ADM-002 / S1, S2)",
         demographics: { faculties: [], campuses: [] },
         generatedAt: new Date().toISOString(),
       })),
+      exportAggregatedMetricsCsv: vi.fn(async (query: any, context?: any) => ({
+        csv: "# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE\r\n--- RESUMEN EJECUTIVO ---\r\nPeriodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida\r\n2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,50,NO",
+        filename: "metricas_agregadas_2026-11-01_a_2026-11-03.csv",
+        summary: {},
+      })),
     };
 
     metricsController = new MetricsController(metricsServiceMock);
@@ -130,6 +135,31 @@ describe("Administration & Usage Controllers (CM-ADM-001, CM-ADM-002 / S1, S2)",
       expect(dashboard.legalDisclaimer).toBe(NON_CLINICAL_POPULATION_DISCLAIMER);
       expect(dashboard.cards.assessmentsStarted.value).toBe(10);
       expect(dashboard.cards.totalUsers.value).toBe(50);
+    });
+
+    it("debe exportar CSV protegido con cabeceras no-store y Content-Disposition de descarga (CM-ADM-005 / S5)", async () => {
+      const query = {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      };
+
+      const setHeaderMock = vi.fn();
+      const mockRes: any = {
+        setHeader: setHeaderMock,
+      };
+
+      const csvContent = await metricsController.exportCsvFile(query, mockUser, mockRes);
+
+      expect(metricsServiceMock.exportAggregatedMetricsCsv).toHaveBeenCalledWith(query, {
+        user: mockUser,
+      });
+      expect(setHeaderMock).toHaveBeenCalledWith("Content-Type", "text/csv; charset=utf-8");
+      expect(setHeaderMock).toHaveBeenCalledWith("Cache-Control", "no-store, no-cache, must-revalidate");
+      expect(setHeaderMock).toHaveBeenCalledWith(
+        "Content-Disposition",
+        'attachment; filename="metricas_agregadas_2026-11-01_a_2026-11-03.csv"',
+      );
+      expect(csvContent).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS");
     });
   });
 });
