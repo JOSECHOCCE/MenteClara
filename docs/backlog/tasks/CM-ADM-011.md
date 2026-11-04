@@ -1,6 +1,6 @@
 # CM-ADM-011 — Medir satisfacción y tiempos con guion sintético
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado inicial: **COMPLETADO**. Evidencia: [adm-011-usability-report-and-synthetic-script.md](../../evidencias/adm-011-usability-report-and-synthetic-script.md).
 
 ## Preparación
 

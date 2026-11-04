@@ -354,3 +354,4 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
     });
   });
 });
+

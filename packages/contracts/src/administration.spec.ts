@@ -50,6 +50,13 @@ import {
   validateIncidentTransition,
   validateCreateIncidentPayload,
   validateUpdateIncidentPayload,
+  UsabilityTaskCode,
+  ParticipantsGateStatus,
+  ProhibitedClinicalQuestionInUsabilityError,
+  assertUsabilityExcludesClinicalQuestions,
+  buildUsabilityEvaluationReport,
+  type UsabilitySessionResult,
+  type UsabilityEvaluationReportDto,
   type IncidentDto,
   type CreateIncidentDto,
   type UpdateIncidentDto,
@@ -1617,6 +1624,118 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         expect(() => validateUpdateIncidentPayload(leakUpdate, IncidentStatus.OPEN)).toThrow(
           IncidentHealthDataExposureError,
         );
+      });
+    });
+  });
+
+  describe("16. Evaluación de Usabilidad y Métricas de Adopción (CM-ADM-011 / S11 / RNF-USE-10)", () => {
+    describe("16.1 Salvaguarda contra preguntas o diagnósticos clínicos en encuestas de usabilidad (Spec S11)", () => {
+      it("rechaza encuestas de usabilidad que contengan preguntas o términos clínicos diagnósticos (phq9, ansiedad, depresión)", () => {
+        const surveyWithClinicalQuestions = {
+          taskCode: UsabilityTaskCode.PREVENTIVE_SCREENING,
+          clarityRating: 4,
+          feedbackText: "El usuario reportó tener depresión y pidió puntaje phq9",
+        };
+        expect(() => assertUsabilityExcludesClinicalQuestions(surveyWithClinicalQuestions)).toThrow(
+          ProhibitedClinicalQuestionInUsabilityError,
+        );
+      });
+
+      it("acepta respuestas de usabilidad legítimas centradas en facilidad, claridad y tiempos de tarea", () => {
+        const legitimateUsabilitySurvey = {
+          taskCode: UsabilityTaskCode.EXPLORE_RESOURCE,
+          clarityRating: 5,
+          feedbackText: "La búsqueda de recursos por categoría fue clara e intuitiva",
+        };
+        expect(() => assertUsabilityExcludesClinicalQuestions(legitimateUsabilitySurvey)).not.toThrow();
+      });
+    });
+
+    describe("16.2 Construcción del reporte de usabilidad y compuerta PARTICIPANTES (Spec S11: 'si no hay participantes queda pendiente, nunca inventado')", () => {
+      const mockSyntheticSessions: UsabilitySessionResult[] = [
+        {
+          sessionId: "usab-sess-1",
+          taskCode: UsabilityTaskCode.EXPLORE_RESOURCE,
+          durationSeconds: 45,
+          errorsCount: 0,
+          completed: true,
+          clarityRating: 5,
+          isSynthetic: true,
+          participantRole: "SYNTHETIC_PEER",
+        },
+        {
+          sessionId: "usab-sess-2",
+          taskCode: UsabilityTaskCode.PREVENTIVE_SCREENING,
+          durationSeconds: 120,
+          errorsCount: 1,
+          completed: true,
+          clarityRating: 4,
+          isSynthetic: true,
+          participantRole: "SYNTHETIC_PEER",
+        },
+        {
+          sessionId: "usab-sess-3",
+          taskCode: UsabilityTaskCode.SIMULATOR_SCENARIO,
+          durationSeconds: 180,
+          errorsCount: 0,
+          completed: true,
+          clarityRating: 5,
+          isSynthetic: true,
+          participantRole: "TEST_USER",
+        },
+        {
+          sessionId: "usab-sess-4",
+          taskCode: UsabilityTaskCode.PREPARATION_VISIT_QR,
+          durationSeconds: 90,
+          errorsCount: 1,
+          completed: true,
+          clarityRating: 4,
+          isSynthetic: true,
+          participantRole: "TEST_USER",
+        },
+        {
+          sessionId: "usab-sess-5",
+          taskCode: UsabilityTaskCode.ADMIN_METRICS_DASHBOARD,
+          durationSeconds: 60,
+          errorsCount: 0,
+          completed: true,
+          clarityRating: 5,
+          isSynthetic: true,
+          participantRole: "ADMIN",
+        },
+      ];
+
+      it("consolida métricas de usabilidad correctamente (tiempos, errores, completitud, claridad)", () => {
+        const report = buildUsabilityEvaluationReport(mockSyntheticSessions, false);
+
+        expect(report.totalSessions).toBe(5);
+        expect(report.completedSessions).toBe(5);
+        expect(report.taskCompletionRate).toBe(100);
+        // Duraciones: 45 + 120 + 180 + 90 + 60 = 495 / 5 = 99s
+        expect(report.averageDurationSeconds).toBe(99);
+        // Errores: 0 + 1 + 0 + 1 + 0 = 2 / 5 = 0.4
+        expect(report.averageErrorsPerSession).toBe(0.4);
+        // Claridad: 5 + 4 + 5 + 4 + 5 = 23 / 5 = 4.6
+        expect(report.averageClarityRating).toBe(4.6);
+      });
+
+      it("marca participantsGateStatus en PENDING cuando no hay participantes humanos reales de campo (Spec S11: nunca inventar)", () => {
+        const report = buildUsabilityEvaluationReport(mockSyntheticSessions, false);
+        expect(report.participantsGateStatus).toBe(ParticipantsGateStatus.PENDING);
+        expect(report.participantsGateNote).toContain("PENDING");
+      });
+
+      it("marca participantsGateStatus en COMPLETED únicamente si se certifican participantes reales de prueba", () => {
+        const report = buildUsabilityEvaluationReport(mockSyntheticSessions, true);
+        expect(report.participantsGateStatus).toBe(ParticipantsGateStatus.COMPLETED);
+        expect(report.participantsGateNote).toContain("completada");
+      });
+
+      it("maneja correctamente una lista vacía de sesiones dejando el reporte en PENDING sin inventar datos", () => {
+        const emptyReport = buildUsabilityEvaluationReport([], false);
+        expect(emptyReport.totalSessions).toBe(0);
+        expect(emptyReport.participantsGateStatus).toBe(ParticipantsGateStatus.PENDING);
+        expect(emptyReport.taskCompletionRate).toBe(0);
       });
     });
   });

@@ -149,3 +149,4 @@ describe("AdminIncidentsController — Controlador de incidentes y RBAC (CM-ADM-
     });
   });
 });
+

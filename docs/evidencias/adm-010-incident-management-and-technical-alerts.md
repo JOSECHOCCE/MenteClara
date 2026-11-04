@@ -116,3 +116,4 @@
 - **Pruebas fallidas:** 0.
 - **Duración de ejecución de pruebas:** ~0.46s (71ms contratos + 386ms API administración en tests activos).
 - **Riesgo:** `Risk: none` (código modular probado, garantías de aislamiento clínico y anti-fuga verificadas bajo TDD).
+

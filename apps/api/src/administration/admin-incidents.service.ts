@@ -311,3 +311,4 @@ export class AdminIncidentsService {
     return this.mapToIncidentDto(updated);
   }
 }
+

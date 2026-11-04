@@ -2016,4 +2016,132 @@ export function validateUpdateIncidentPayload(
   };
 }
 
+// ==============================================================================
+// 16. Evaluación de Usabilidad y Métricas de Adopción (CM-ADM-011 / S11 / RNF-USE-10)
+// ==============================================================================
+
+export enum UsabilityTaskCode {
+  EXPLORE_RESOURCE = "EXPLORE_RESOURCE",
+  PREVENTIVE_SCREENING = "PREVENTIVE_SCREENING",
+  SIMULATOR_SCENARIO = "SIMULATOR_SCENARIO",
+  PREPARATION_VISIT_QR = "PREPARATION_VISIT_QR",
+  ADMIN_METRICS_DASHBOARD = "ADMIN_METRICS_DASHBOARD",
+}
+
+export enum ParticipantsGateStatus {
+  COMPLETED = "COMPLETED",
+  PENDING = "PENDING",
+}
+
+export interface UsabilitySessionResult {
+  sessionId: string;
+  taskCode: UsabilityTaskCode;
+  durationSeconds: number;
+  errorsCount: number;
+  completed: boolean;
+  clarityRating: number; // 1-5 (escala Likert de claridad y percepción)
+  isSynthetic: boolean;
+  participantRole: string; // "PILOT_STUDENT", "SYNTHETIC_PEER", "TEST_USER"
+  notes?: string;
+}
+
+export interface UsabilityEvaluationReportDto {
+  reportDate: string;
+  participantsGateStatus: ParticipantsGateStatus;
+  participantsGateNote: string;
+  totalSessions: number;
+  completedSessions: number;
+  taskCompletionRate: number; // porcentaje 0-100
+  averageDurationSeconds: number;
+  averageErrorsPerSession: number;
+  averageClarityRating: number; // 1.0 - 5.0
+  sessions: UsabilitySessionResult[];
+}
+
+export class ProhibitedClinicalQuestionInUsabilityError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProhibitedClinicalQuestionInUsabilityError";
+  }
+}
+
+/**
+ * Salvaguarda que garantiza que las encuestas y guiones de usabilidad NO se conviertan
+ * en instrumentos clínicos ni recolecten diagnósticos psicológicos (CM-ADM-011 / Spec S11).
+ */
+export function assertUsabilityExcludesClinicalQuestions(surveyData: unknown): void {
+  if (!surveyData || typeof surveyData !== "object") return;
+
+  const jsonStr = JSON.stringify(surveyData).toLowerCase();
+
+  for (const clinicalKey of PROHIBITED_INCIDENT_HEALTH_KEYS) {
+    if (jsonStr.includes(clinicalKey)) {
+      throw new ProhibitedClinicalQuestionInUsabilityError(
+        `Violación de frontera clínica: la encuesta o guion de usabilidad contiene términos clínicos/diagnósticos prohibidos: "${clinicalKey}" (Spec S11 / RNF-USE-10 / Ley N° 30947).`,
+      );
+    }
+  }
+}
+
+/**
+ * Construye y consolida el reporte de evaluación de usabilidad a partir de los resultados de las sesiones
+ */
+export function buildUsabilityEvaluationReport(
+  sessions: UsabilitySessionResult[],
+  hasRealLiveParticipants: boolean,
+): UsabilityEvaluationReportDto {
+  for (const session of sessions) {
+    assertUsabilityExcludesClinicalQuestions(session);
+  }
+
+  const totalSessions = sessions.length;
+  if (totalSessions === 0) {
+    return {
+      reportDate: new Date().toISOString(),
+      participantsGateStatus: ParticipantsGateStatus.PENDING,
+      participantsGateNote:
+        "Sin participantes reales de campo registrados; compuerta PARTICIPANTES queda en PENDING sin inventar datos (Spec S11 / DOC-22).",
+      totalSessions: 0,
+      completedSessions: 0,
+      taskCompletionRate: 0,
+      averageDurationSeconds: 0,
+      averageErrorsPerSession: 0,
+      averageClarityRating: 0,
+      sessions: [],
+    };
+  }
+
+  const completedSessions = sessions.filter((s) => s.completed).length;
+  const taskCompletionRate = Math.round((completedSessions / totalSessions) * 100);
+  const totalDuration = sessions.reduce((acc, s) => acc + s.durationSeconds, 0);
+  const totalErrors = sessions.reduce((acc, s) => acc + s.errorsCount, 0);
+  const totalClarity = sessions.reduce((acc, s) => acc + s.clarityRating, 0);
+
+  const averageDurationSeconds = Math.round((totalDuration / totalSessions) * 10) / 10;
+  const averageErrorsPerSession = Math.round((totalErrors / totalSessions) * 10) / 10;
+  const averageClarityRating = Math.round((totalClarity / totalSessions) * 10) / 10;
+
+  // Regla S11: "si no hay participantes queda pendiente, nunca inventado"
+  const participantsGateStatus = hasRealLiveParticipants
+    ? ParticipantsGateStatus.COMPLETED
+    : ParticipantsGateStatus.PENDING;
+
+  const participantsGateNote = hasRealLiveParticipants
+    ? "Evaluación completada con participantes reales de prueba según guion establecido."
+    : "Evaluación ejecutada con usuarios ficticios y guion sintético automatizado; compuerta de participantes humanos de campo queda en PENDING (Spec S11 / RNF-USE-10).";
+
+  return {
+    reportDate: new Date().toISOString(),
+    participantsGateStatus,
+    participantsGateNote,
+    totalSessions,
+    completedSessions,
+    taskCompletionRate,
+    averageDurationSeconds,
+    averageErrorsPerSession,
+    averageClarityRating,
+    sessions,
+  };
+}
+
 

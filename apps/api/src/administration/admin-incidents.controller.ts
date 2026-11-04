@@ -74,3 +74,4 @@ export class AdminIncidentsController {
     return this.incidentsService.updateIncident(id, body, { user });
   }
 }
+
