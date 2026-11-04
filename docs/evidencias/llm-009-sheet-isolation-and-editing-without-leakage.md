@@ -73,3 +73,4 @@ Duration    1.86s
 - Total de pruebas en contratos de preparación: **22 pruebas pasando**.
 - Total de pruebas en módulo QR: **95 pruebas pasando**.
 - Cero regresiones en el monorepo.
+

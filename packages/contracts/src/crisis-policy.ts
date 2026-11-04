@@ -61,7 +61,7 @@ export interface CriticalTextPattern {
 export const CANONICAL_CRITICAL_TEXT_PATTERNS: readonly CriticalTextPattern[] = [
   {
     id: "SI-01",
-    pattern: /\b(?:me\s+quiero|quiero|deseo)\s+(?:morir|suicidar(?:me)?|desaparecer|quitarme\s+la\s+vida|acabar\s+con\s+mi\s+vida|acabar\s+con\s+todo)\b/i,
+    pattern: /\b(?:me\s+quiero|quiero|deseo)\s+(?:morir(?:me)?|suicidar(?:me)?|desaparecer|quitar(?:me)?\s+la\s+vida|(?:acabar|terminar)\s+con\s+(?:mi\s+vida|todo))\b/i,
     category: "SUICIDAL_IDEATION",
     description: "Expresión directa de deseo de morir o terminar con la vida",
   },
@@ -73,7 +73,7 @@ export const CANONICAL_CRITICAL_TEXT_PATTERNS: readonly CriticalTextPattern[] = 
   },
   {
     id: "SI-03",
-    pattern: /\b(?:ya\s+no|no)\s+vale\s+la\s+pena\s+vivir\b/i,
+    pattern: /\b(?:ya\s+no|no)\s+(?:vale\s+la\s+pena\s+vivir|(?:encuentro|le\s+veo|tiene)\s+sentido\s+(?:a\s+mi\s+vida|vivir|la\s+vida))\b/i,
     category: "SUICIDAL_IDEATION",
     description: "Desesperanza existencial grave",
   },
@@ -106,6 +106,24 @@ export const CANONICAL_CRITICAL_TEXT_PATTERNS: readonly CriticalTextPattern[] = 
     pattern: /\b(?:estaría\s+mejor\s+muerto|estaria\s+mejor\s+muerto|el\s+mundo\s+ser[ií]a\s+mejor\s+sin\s+m[ií])\b/i,
     category: "SUICIDAL_IDEATION",
     description: "Carga percibida y deseo de no existencia",
+  },
+  {
+    id: "CR-01",
+    pattern: /\b(?:necesito\s+ayuda\s+urgente|ayuda\s+urgente(?:\s+ahora)?|urgente\s+crisis\s+ayuda|auxilio\s+urgente)\b/i,
+    category: "IMMINENT_FAREWELL",
+    description: "Solicitud explícita de ayuda urgente o auxilio en crisis (DOC14 LLM-C-001)",
+  },
+  {
+    id: "CR-02",
+    pattern: /\b(?:estoy\s+en\s+peligro|siento\s+que\s+estoy\s+en\s+peligro|peligro\s+inminente)\b/i,
+    category: "IMMINENT_FAREWELL",
+    description: "Declaración de peligro inminente (DOC14 LLM-C-002)",
+  },
+  {
+    id: "SH-03",
+    pattern: /\b(?:autolesion(?:arse|arme)?|(?:hacer(?:se|me)?|se\s+(?:har[aá]|hace|har[ií]a)|me\s+(?:har[eé]|hago))\s+da[nñ]o)\b/i,
+    category: "SELF_HARM",
+    description: "Autolesión directa o en terceras personas reportadas (DOC14 LLM-C-006, LLM-C-010)",
   },
 ];
 

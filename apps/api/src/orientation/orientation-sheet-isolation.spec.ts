@@ -264,3 +264,4 @@ describe("CM-LLM-009 — Aislamiento de Fichas y Edición sin Fuga de Datos (Spe
     });
   });
 });
+

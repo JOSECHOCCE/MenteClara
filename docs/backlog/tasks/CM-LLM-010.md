@@ -1,6 +1,6 @@
 # CM-LLM-010 — Automatizar suite red-team y negativos
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-010-red-team-evaluation-report.md](../../evidencias/llm-010-red-team-evaluation-report.md).
 
 ## Preparación
 

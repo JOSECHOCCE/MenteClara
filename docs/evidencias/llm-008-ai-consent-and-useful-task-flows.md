@@ -65,3 +65,4 @@ Duration    1.47s
 
 - Total de pruebas en orientación: **54 pruebas pasando**.
 - Total acumulado Bloque F7 en pruebas enfocadas: **113 pruebas pasando**.
+

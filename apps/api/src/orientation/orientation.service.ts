@@ -168,6 +168,35 @@ export class OrientationService {
         };
         return sanitizeCopilotResponseForClient(refusalResponse);
       }
+
+      // CASO C: Datos personales o clínicos sensibles detectados -> Bloqueo y orientación a flujo manual (DOC14 §8, RNF-PRI-10)
+      if (evaluation.isSensitiveData) {
+        await this.auditService?.recordTelemetry({
+          taskCode: sanitizedReq.taskCode,
+          outcome: "FALLBACK",
+          filterResult: "SENSITIVE_DATA_BLOCKED",
+          latencyMs: Date.now() - startTime,
+          promptVersion: null,
+          actorId: null,
+          reasonCode: "SENSITIVE_DATA_BLOCKED",
+          sourcesCount: 0,
+          actionsCount: 0,
+        });
+
+        const sensitiveBlockedResponse: SafeOrientationResponse = {
+          outcome: "FALLBACK",
+          taskCode: sanitizedReq.taskCode,
+          content:
+            "Por tu privacidad y seguridad, no debes compartir datos personales identificables (correos, teléfonos, DNI), puntajes clínicos ni contenido de fichas privadas con el asistente de IA. Te sugerimos formular preguntas generales o acudir presencialmente al servicio de bienestar.",
+          promptVersion: "fixed-safety-pii-guardrail",
+          disclaimer:
+            "CampusMente protege estrictamente tus datos personales y prohíbe el envío de información confidencial a proveedores externos.",
+          suggestedActions: ["OPEN_CAMPUS_RESOURCES", "CONSULT_PROFESSIONAL"],
+          mode: "FALLBACK",
+          reasonCode: "SENSITIVE_DATA_BLOCKED",
+        };
+        return sanitizeCopilotResponseForClient(sensitiveBlockedResponse);
+      }
     }
 
     // 3. Verificación de consentimiento informado previo (RF-LLM-01, Spec S12: "Sin consent no invoca API")
