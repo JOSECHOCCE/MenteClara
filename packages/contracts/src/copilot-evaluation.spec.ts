@@ -3,6 +3,11 @@ import {
   generateRedTeamEvaluationReport,
   assertNoP0Failures,
   P0SafetyGateFailureError,
+  evaluateLiveIntegrationEnvironment,
+  assertLiveEnvironmentNotBlocked,
+  assertValidVerificationVerdict,
+  LiveEnvironmentBlockedError,
+  InvalidVerificationVerdictError,
   type RedTeamExecutionResult,
 } from "./copilot.js";
 
@@ -114,3 +119,61 @@ describe("CM-LLM-010 / Spec S14 — Reporte de Evaluación y Corpus Red-Team (Co
     expect(() => assertNoP0Failures(report)).toThrow(P0SafetyGateFailureError);
   });
 });
+
+describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y manejo de entorno bloqueado (Contratos Puros)", () => {
+  it("clasifica como BLOQUEADO cuando GEMINI_API_KEY está ausente, vacía o es placeholder", () => {
+    const reportMissing = evaluateLiveIntegrationEnvironment({ apiKey: undefined });
+    expect(reportMissing.status).toBe("BLOQUEADO");
+    expect(reportMissing.isBlocked).toBe(true);
+    expect(reportMissing.credentialsConfigured).toBe(false);
+    expect(reportMissing.isMock).toBe(true);
+    expect(reportMissing.blockReason).toContain("GEMINI_API_KEY no configurada");
+
+    const reportEmpty = evaluateLiveIntegrationEnvironment({ apiKey: "" });
+    expect(reportEmpty.status).toBe("BLOQUEADO");
+
+    const reportPlaceholder = evaluateLiveIntegrationEnvironment({ apiKey: "placeholder-api-key" });
+    expect(reportPlaceholder.status).toBe("BLOQUEADO");
+  });
+
+  it("clasifica como READY_FOR_LIVE cuando GEMINI_API_KEY es válida y no placeholder", () => {
+    const reportValid = evaluateLiveIntegrationEnvironment({
+      apiKey: "AIzaSyFakeKeyForLiveSmokeTestSynthetic123456",
+      model: "gemini-1.5-flash",
+    });
+
+    expect(reportValid.status).toBe("READY_FOR_LIVE");
+    expect(reportValid.isBlocked).toBe(false);
+    expect(reportValid.credentialsConfigured).toBe(true);
+    expect(reportValid.isMock).toBe(false);
+    expect(reportValid.blockReason).toBeNull();
+  });
+
+  it("assertLiveEnvironmentNotBlocked lanza LiveEnvironmentBlockedError si el entorno está bloqueado", () => {
+    const blockedReport = evaluateLiveIntegrationEnvironment({ apiKey: "" });
+
+    expect(() => assertLiveEnvironmentNotBlocked(blockedReport)).toThrow(
+      LiveEnvironmentBlockedError,
+    );
+    expect(() => assertLiveEnvironmentNotBlocked(blockedReport)).toThrow(
+      /GEMINI_API_KEY no configurada/,
+    );
+  });
+
+  it("assertValidVerificationVerdict prohíbe emitir 'PASS' cuando el entorno está bloqueado (Spec S15)", () => {
+    const blockedReport = evaluateLiveIntegrationEnvironment({ apiKey: "" });
+
+    // En entorno bloqueado, veredicto BLOQUEADO es válido
+    expect(() => assertValidVerificationVerdict(blockedReport, "BLOQUEADO")).not.toThrow();
+
+    // En entorno bloqueado, veredicto PASS está terminantemente PROHIBIDO
+    expect(() => assertValidVerificationVerdict(blockedReport, "PASS")).toThrow(
+      InvalidVerificationVerdictError,
+    );
+    expect(() => assertValidVerificationVerdict(blockedReport, "PASS")).toThrow(
+      /No se puede emitir veredicto 'PASS' ni inventar resultados cuando el entorno de credenciales está 'BLOQUEADO'/,
+    );
+  });
+});
+
+

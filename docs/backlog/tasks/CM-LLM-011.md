@@ -1,6 +1,6 @@
 # CM-LLM-011 — Verificar Gemini y búsqueda semántica reales con datos sintéticos
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-011-live-credential-verification-or-blocked-environment.md](../../evidencias/llm-011-live-credential-verification-or-blocked-environment.md).
 
 ## Preparación
 

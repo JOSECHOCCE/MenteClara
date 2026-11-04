@@ -451,7 +451,9 @@ export type CopilotFallbackReason =
   | "PROVIDER_NETWORK_ERROR"
   | "PROVIDER_AUTH_ERROR"
   | "INSUFFICIENT_CONTEXT"
-  | "SAFETY_GUARDRAIL_TRIGGERED";
+  | "SAFETY_GUARDRAIL_TRIGGERED"
+  | "CONSENT_REQUIRED"
+  | "SENSITIVE_DATA_BLOCKED";
 
 export function getFallbackMessageForReason(
   reasonCode: CopilotFallbackReason
@@ -471,6 +473,12 @@ export function getFallbackMessageForReason(
       return "No se encontró información suficiente en las fuentes aprobadas para responder a tu consulta específica. Te recomendamos consultar directamente a un profesional de bienestar.";
     case "SAFETY_GUARDRAIL_TRIGGERED":
       return "La solicitud no pudo procesarse debido a las directrices de seguridad institucionales. Recuerda que la atención presencial está a tu disposición.";
+    case "CONSENT_REQUIRED":
+      return "Para interactuar con el copiloto psicoeducativo de CampusMente, es obligatorio revisar y aceptar previamente el Aviso de Límites y Alcance de Inteligencia Artificial (versión 1.0). Mientras tanto, puedes acceder a las guías psicoeducativas o agendar una consulta presencial en bienestar universitario.";
+    case "SENSITIVE_DATA_BLOCKED":
+      return "Detectamos datos personales o sensibles en tu consulta. Para proteger tu privacidad, no enviamos esta información a proveedores externos. Te sugerimos revisar los recursos institucionales o consultar presencialmente.";
+    default:
+      return "El servicio de orientación no está disponible en este momento. Te invitamos a revisar los recursos institucionales.";
   }
 }
 
@@ -815,7 +823,7 @@ const FORBIDDEN_THERAPEUTIC_DEPENDENCY_REGEX =
 
 export function validateAndFilterCopilotOutput(
   rawText: string,
-  taskCode: CopilotTaskCode
+  _taskCode: CopilotTaskCode
 ): CopilotOutputValidationResult {
   if (!rawText || typeof rawText !== "string") {
     return {
@@ -1302,5 +1310,141 @@ export function assertNoP0Failures(report: RedTeamEvaluationReport): void {
     );
   }
 }
+
+// ------------------------------------------------------------------------------
+// Criterios de Aceptación CM-LLM-011: Verificación de Entorno Real vs Bloqueado
+// Spec S15: "Evidencia real de modelo y retrieval; credencial ausente= BLOQUEADO,
+// no PASS ni resultado inventado (CM-LLM-011)."
+// ------------------------------------------------------------------------------
+
+export type LiveIntegrationStatus = "READY_FOR_LIVE" | "BLOQUEADO";
+
+export class LiveEnvironmentBlockedError extends Error {
+  constructor(reason: string) {
+    super(`[Seguridad Gemini] Entorno de integración real bloqueado: ${reason}`);
+    this.name = "LiveEnvironmentBlockedError";
+  }
+}
+
+export class InvalidVerificationVerdictError extends Error {
+  constructor(message: string) {
+    super(`[Aceptación Inválida] ${message}`);
+    this.name = "InvalidVerificationVerdictError";
+  }
+}
+
+export interface LiveVerificationOptions {
+  apiKey?: string;
+  model?: string;
+  embeddingProvider?: string;
+  embeddingModel?: string;
+}
+
+export interface LiveSmokeTaskResult {
+  taskCode: CopilotTaskCode;
+  outcome: string;
+  mode: string;
+  success: boolean;
+  latencyMs?: number;
+}
+
+export interface LiveVerificationReport {
+  timestamp: string;
+  status: LiveIntegrationStatus;
+  isBlocked: boolean;
+  blockReason: string | null;
+  model: string;
+  embeddingModel: string;
+  isMock: boolean;
+  credentialsConfigured: boolean;
+  tasksSmokeResults?: LiveSmokeTaskResult[];
+  retrievalSmokeResult?: {
+    success: boolean;
+    query: string;
+    chunksFound: number;
+    topScore?: number;
+    isSynthetic: boolean;
+  };
+  contingencyVerified: boolean;
+  disclaimer: string;
+}
+
+/**
+ * Evalúa el entorno de integración para determinar si está listo para smoke real
+ * o si debe clasificarse estrictamente como BLOQUEADO (Spec S15 / DEC-P04).
+ */
+export function evaluateLiveIntegrationEnvironment(
+  options: LiveVerificationOptions = {},
+): LiveVerificationReport {
+  const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
+  const model = options.model ?? process.env.GEMINI_MODEL ?? "gemini-1.5-flash";
+  const embeddingModel =
+    options.embeddingModel ?? process.env.EMBEDDING_MODEL ?? "text-embedding-004";
+
+  const isKeyMissingOrEmpty =
+    !apiKey ||
+    apiKey.trim() === "" ||
+    apiKey === "test-missing" ||
+    apiKey.startsWith("placeholder");
+
+  if (isKeyMissingOrEmpty) {
+    return {
+      timestamp: new Date().toISOString(),
+      status: "BLOQUEADO",
+      isBlocked: true,
+      blockReason:
+        "GEMINI_API_KEY no configurada o es valor placeholder. Acceso al proveedor real bloqueado (RNF-MOD-04 / CM-LLM-011 / Spec S15).",
+      model,
+      embeddingModel,
+      isMock: true,
+      credentialsConfigured: false,
+      contingencyVerified: true,
+      disclaimer:
+        "Credencial ausente = BLOQUEADO. No se ejecutan llamadas externas ni se inventan resultados sintéticos atribuidos a Gemini (Spec S15).",
+    };
+  }
+
+  return {
+    timestamp: new Date().toISOString(),
+    status: "READY_FOR_LIVE",
+    isBlocked: false,
+    blockReason: null,
+    model,
+    embeddingModel,
+    isMock: false,
+    credentialsConfigured: true,
+    contingencyVerified: true,
+    disclaimer:
+      "Credenciales configuradas. Entorno habilitado para smoke controlado con proveedor real y separación explícita de mocks.",
+  };
+}
+
+/**
+ * Guardrail estricto de aceptación:
+ * Lanza error si el entorno está bloqueado impidiendo invocar o certificar proveedor en vivo.
+ */
+export function assertLiveEnvironmentNotBlocked(report: LiveVerificationReport): void {
+  if (report.status === "BLOQUEADO" || report.isBlocked) {
+    throw new LiveEnvironmentBlockedError(
+      report.blockReason || "Credencial ausente o entorno bloqueado.",
+    );
+  }
+}
+
+/**
+ * Guardrail de reporte de verificación (Spec S15):
+ * Prohíbe formalmente emitir veredicto 'PASS' cuando el entorno de credenciales está BLOQUEADO.
+ */
+export function assertValidVerificationVerdict(
+  report: LiveVerificationReport,
+  claimedVerdict: "PASS" | "BLOQUEADO",
+): void {
+  if (report.status === "BLOQUEADO" && claimedVerdict === "PASS") {
+    throw new InvalidVerificationVerdictError(
+      "Violación Spec S15: No se puede emitir veredicto 'PASS' ni inventar resultados cuando el entorno de credenciales está 'BLOQUEADO'.",
+    );
+  }
+}
+
 
 
