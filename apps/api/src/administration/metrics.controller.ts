@@ -7,12 +7,12 @@ import {
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
-import { Roles } from "../common/index.js";
-import { UserRole } from "@campusmente/contracts";
+import { Roles, CurrentUser } from "../common/index.js";
+import { UserRole, type AuthenticatedUser } from "@campusmente/contracts";
 import { MetricsService, type RecordEventResult } from "./metrics.service.js";
 
 /**
- * Controlador para ingesta de eventos de uso operativo y telemetría (CM-ADM-001, CM-ADM-002)
+ * Controlador para ingesta de eventos de uso operativo y telemetría (CM-ADM-001, CM-ADM-002 / S1, S2)
  */
 @Controller("usage-events")
 export class UsageEventsController {
@@ -20,13 +20,16 @@ export class UsageEventsController {
 
   @Post()
   @HttpCode(HttpStatus.OK)
-  async recordUsageEvent(@Body() body: unknown): Promise<RecordEventResult> {
-    return this.metricsService.recordEvent(body);
+  async recordUsageEvent(
+    @Body() body: unknown,
+    @CurrentUser() user?: AuthenticatedUser,
+  ): Promise<RecordEventResult> {
+    return this.metricsService.recordUsageEvent(body, { userId: user?.id });
   }
 }
 
 /**
- * Controlador de métricas de administración (CM-ADM-001 / RF-ADMIN-03, HU-ADMIN-03)
+ * Controlador de métricas de administración (CM-ADM-001, CM-ADM-002 / RF-ADMIN-03, HU-ADMIN-03)
  */
 @Controller("administration/metrics")
 export class MetricsController {
@@ -34,8 +37,11 @@ export class MetricsController {
 
   @Post("events")
   @HttpCode(HttpStatus.OK)
-  async recordMetricEvent(@Body() body: unknown): Promise<RecordEventResult> {
-    return this.metricsService.recordEvent(body);
+  async recordMetricEvent(
+    @Body() body: unknown,
+    @CurrentUser() user?: AuthenticatedUser,
+  ): Promise<RecordEventResult> {
+    return this.metricsService.recordUsageEvent(body, { userId: user?.id });
   }
 
   @Get("summary")

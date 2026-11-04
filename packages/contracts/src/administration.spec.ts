@@ -332,4 +332,69 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       expect(hashA).not.toBe(hashB);
     });
   });
+
+  describe("7. Tarea CM-ADM-002: Validación estricta de definición de métrica y campos extra (Spec S2)", () => {
+    it("debe rechazar terminantemente campos extra o propiedades no reconocidas en el payload (S2: extra campos rechazados)", () => {
+      const invalidPayload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        source: MetricSourceCode.DIRECT,
+        unauthorizedExtraField: "intento_de_inyeccion",
+      };
+
+      const result = validateRecordMetricEvent(invalidPayload);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("extra campos rechazados");
+      expect(result.error).toContain("unauthorizedExtraField");
+    });
+
+    it("debe rechazar eventId con formato arbitrario que no siga la definición canónica de métrica (S2)", () => {
+      const invalidPayload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        eventId: "random-custom-id-12345",
+      };
+
+      const result = validateRecordMetricEvent(invalidPayload);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("definición de métrica canónica");
+    });
+
+    it("debe aceptar un eventId válido generado conforme a la definición canónica", () => {
+      const validEventId = buildMetricEventId({
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        entityId: "res-guia-estres-01",
+      });
+
+      const validPayload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        eventId: validEventId,
+      };
+
+      const result = validateRecordMetricEvent(validPayload);
+      expect(result.success).toBe(true);
+      expect(result.data?.eventId).toBe(validEventId);
+    });
+
+    it("debe deduplicar lecturas repetidas de un recurso para el mismo actor en la misma ventana horaria (S2)", () => {
+      const actorHash = createAnonymizedActorHash("student-123");
+      const entityId = "res-psicoeducacion-ansiedad";
+
+      const id1 = buildMetricEventId({
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        entityId,
+        actorHash,
+      });
+
+      const id2 = buildMetricEventId({
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        entityId,
+        actorHash,
+      });
+
+      expect(id1).toBe(id2);
+      expect(id1).toMatch(/^evt_[a-f0-9]{32}$/);
+    });
+  });
 });

@@ -10,13 +10,39 @@ import {
   createAnonymizedActorHash,
 } from "@campusmente/contracts";
 
-describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de Uso (CM-ADM-001 / S1)", () => {
+describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de Uso (CM-ADM-001, CM-ADM-002 / S1, S2)", () => {
   let service: MetricsService;
   let inMemoryEvents: any[];
+  let inMemoryResources: any[];
+  let inMemorySheets: any[];
   let prismaMock: any;
 
   beforeEach(() => {
     inMemoryEvents = [];
+
+    inMemoryResources = [
+      {
+        id: "res-uuid-1",
+        slug: "guia-manejo-estres",
+        versions: [{ id: "v1", status: "PUBLISHED" }],
+      },
+      {
+        id: "res-uuid-draft",
+        slug: "recurso-en-borrador",
+        versions: [{ id: "v2", status: "DRAFT" }],
+      },
+    ];
+
+    inMemorySheets = [
+      {
+        id: "sheet-user-1",
+        userId: "student-1",
+      },
+      {
+        id: "sheet-user-2",
+        userId: "student-2",
+      },
+    ];
 
     prismaMock = {
       usageMetricEvent: {
@@ -41,6 +67,33 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
             if (where?.campus && e.campus !== where.campus) return false;
             return true;
           });
+        }),
+      },
+      contentResource: {
+        findFirst: vi.fn(async ({ where }: { where: any }) => {
+          return (
+            inMemoryResources.find((r) => {
+              const matchesIdOrSlug =
+                where.OR?.some(
+                  (cond: any) =>
+                    (cond.id && cond.id === r.id) ||
+                    (cond.slug && cond.slug === r.slug),
+                ) ?? (r.id === where.id || r.slug === where.slug);
+
+              const matchesStatus =
+                !where.versions?.some?.status ||
+                r.versions.some(
+                  (v: any) => v.status === where.versions.some.status,
+                );
+
+              return matchesIdOrSlug && matchesStatus;
+            }) || null
+          );
+        }),
+      },
+      preparationSheet: {
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+          return inMemorySheets.find((s) => s.id === where.id) || null;
         }),
       },
     };
@@ -69,10 +122,10 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
 
     it("debe prevenir inflación por reintentos o bots deduplicando el mismo eventId", async () => {
       const payload = {
-        eventCode: MetricEventCode.RESOURCE_ACCESSED,
-        module: MetricModuleCode.LIBRARY,
+        eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+        module: MetricModuleCode.SIMULATOR,
         source: MetricSourceCode.DIRECT,
-        entityId: "res-ansiedad-guia",
+        entityId: "scenario-1",
         actorHash: createAnonymizedActorHash("student-10"),
       };
 
@@ -161,7 +214,116 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
     });
   });
 
-  describe("3. Resumen Agregado y Cláusula Legal de la Ley N° 30947 (RF-ADMIN-03, HU-ADMIN-03, RNF-OBS-02)", () => {
+  describe("3. Tarea CM-ADM-002: Referencia publicada, anti-IDOR y rechazo de campos extra (Spec S2)", () => {
+    it("debe rechazar terminantemente campos extra en el payload (S2: extra campos rechazados)", async () => {
+      const payloadWithExtra = {
+        eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+        module: MetricModuleCode.SIMULATOR,
+        unauthorizedExtraParam: "valor_no_permitido",
+      };
+
+      await expect(service.recordUsageEvent(payloadWithExtra)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(inMemoryEvents).toHaveLength(0);
+    });
+
+    it("debe rechazar eventId con formato ajeno que no siga la definición canónica de métrica (S2)", async () => {
+      const payloadWithBadId = {
+        eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+        module: MetricModuleCode.SIMULATOR,
+        eventId: "arbitrary-client-id-xyz",
+      };
+
+      await expect(service.recordUsageEvent(payloadWithBadId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it("debe permitir registrar lectura de un recurso formalmente publicado", async () => {
+      const payload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        entityId: "res-uuid-1", // Recurso con versión PUBLISHED
+      };
+
+      const result = await service.recordUsageEvent(payload, { userId: "student-1" });
+      expect(result.success).toBe(true);
+      expect(result.duplicated).toBe(false);
+      expect(inMemoryEvents).toHaveLength(1);
+    });
+
+    it("debe rechazar lectura de un recurso que solo existe en borrador o no está publicado (S2)", async () => {
+      const payload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        entityId: "res-uuid-draft", // Solo tiene versión DRAFT
+      };
+
+      await expect(
+        service.recordUsageEvent(payload, { userId: "student-1" }),
+      ).rejects.toThrow(BadRequestException);
+      expect(inMemoryEvents).toHaveLength(0);
+    });
+
+    it("debe rechazar lectura de un recurso inexistente (S2)", async () => {
+      const payload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        entityId: "recurso-completamente-inventado",
+      };
+
+      await expect(
+        service.recordUsageEvent(payload, { userId: "student-1" }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("debe permitir registrar evento de ficha propia de preparación (S2)", async () => {
+      const payload = {
+        eventCode: MetricEventCode.PREPARATION_SHEET_CREATED,
+        module: MetricModuleCode.PREPARATION,
+        entityId: "sheet-user-1",
+      };
+
+      const result = await service.recordUsageEvent(payload, { userId: "student-1" });
+      expect(result.success).toBe(true);
+      expect(inMemoryEvents).toHaveLength(1);
+    });
+
+    it("debe rechazar con BadRequestException intento de registrar evento con ficha ajena (S2: id ajeno rechazado)", async () => {
+      const payload = {
+        eventCode: MetricEventCode.PREPARATION_SHEET_CREATED,
+        module: MetricModuleCode.PREPARATION,
+        entityId: "sheet-user-2", // Pertenece a student-2
+      };
+
+      // student-1 intenta registrar evento sobre ficha de student-2
+      await expect(
+        service.recordUsageEvent(payload, { userId: "student-1" }),
+      ).rejects.toThrow(BadRequestException);
+      expect(inMemoryEvents).toHaveLength(0);
+    });
+
+    it("debe deduplicar lecturas repetidas de un recurso para el mismo actor en la misma ventana (S2: lectura/repetición)", async () => {
+      const payload = {
+        eventCode: MetricEventCode.RESOURCE_ACCESSED,
+        module: MetricModuleCode.LIBRARY,
+        entityId: "res-uuid-1",
+      };
+
+      // Primera lectura
+      const res1 = await service.recordUsageEvent(payload, { userId: "student-1" });
+      expect(res1.duplicated).toBe(false);
+
+      // Repetición inmediata por el mismo estudiante
+      const res2 = await service.recordUsageEvent(payload, { userId: "student-1" });
+      expect(res2.duplicated).toBe(true);
+      expect(res2.eventId).toBe(res1.eventId);
+      expect(inMemoryEvents).toHaveLength(1);
+    });
+  });
+
+  describe("4. Resumen Agregado y Cláusula Legal de la Ley N° 30947 (RF-ADMIN-03, HU-ADMIN-03, RNF-OBS-02)", () => {
     beforeEach(async () => {
       // Ingestar varios eventos de prueba en fechas conocidas
       const date1 = "2026-11-02T10:00:00.000Z";

@@ -49,6 +49,34 @@ export enum MetricSourceCode {
 }
 
 /**
+ * Expresión regular canónica para el formato de eventId de métricas ('evt_<hex32..64>') (S2)
+ */
+export const CANONICAL_METRIC_EVENT_ID_REGEX = /^evt_[a-f0-9]{32,64}$/;
+
+/**
+ * Valida si un string sigue la definición canónica de identificador de evento de métrica
+ */
+export function isCanonicalMetricEventId(eventId: string): boolean {
+  return typeof eventId === "string" && CANONICAL_METRIC_EVENT_ID_REGEX.test(eventId.trim());
+}
+
+/**
+ * Campos autorizados en el payload de registro de evento (S2: extra campos rechazados)
+ */
+export const ALLOWED_METRIC_EVENT_KEYS = new Set([
+  "eventId",
+  "eventCode",
+  "module",
+  "source",
+  "entityId",
+  "actorHash",
+  "facultyCode",
+  "campus",
+  "metadata",
+  "occurredAt",
+]);
+
+/**
  * Error lanzado ante intentos de incluir texto psicológico, diagnósticos, respuestas o PII en métricas (S1, RF-ADMIN-03)
  */
 export class ProhibitedMetricPayloadError extends Error {
@@ -155,7 +183,13 @@ export function buildMetricEventId(input: BuildMetricEventIdInput): string {
     normalizedKey = `${normalizedKey}_${source}`;
   }
 
-  const rawSeed = `cm_metric:${eventCode}:${normalizedKey}:${periodWindow ?? ""}`;
+  // Regla S2: para lectura de recursos, deduplicar repetición continua por actor en ventana horaria si no se especifica
+  let windowKey = periodWindow ?? "";
+  if (!periodWindow && eventCode === MetricEventCode.RESOURCE_ACCESSED && actorHash && entityId) {
+    windowKey = new Date().toISOString().slice(0, 13); // "YYYY-MM-DDTHH"
+  }
+
+  const rawSeed = `cm_metric:${eventCode}:${normalizedKey}:${windowKey}`;
   const hash = createHash("sha256").update(rawSeed).digest("hex");
   return `evt_${hash.slice(0, 32)}`;
 }
@@ -281,6 +315,27 @@ export function validateRecordMetricEvent(data: unknown): ValidationResult<Recor
   }
 
   const record = data as Record<string, unknown>;
+
+  // Regla S2: Extra campos rechazados terminantemente
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_METRIC_EVENT_KEYS.has(key)) {
+      return {
+        success: false,
+        error: `Campo no reconocido o no autorizado en el payload de métrica: '${key}' (S2: extra campos rechazados).`,
+      };
+    }
+  }
+
+  // Regla S2: eventId debe seguir la definición de métrica canónica si se proporciona
+  if (record.eventId !== undefined && record.eventId !== null) {
+    if (typeof record.eventId !== "string" || !isCanonicalMetricEventId(record.eventId)) {
+      return {
+        success: false,
+        error: `El eventId '${String(record.eventId)}' no sigue la definición de métrica canónica ('evt_<hash>') (S2).`,
+      };
+    }
+  }
+
   const eventCode = record.eventCode as MetricEventCode;
   if (!eventCode || !Object.values(MetricEventCode).includes(eventCode)) {
     return {

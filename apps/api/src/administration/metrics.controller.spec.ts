@@ -4,18 +4,33 @@ import {
   MetricEventCode,
   MetricModuleCode,
   NON_CLINICAL_POPULATION_DISCLAIMER,
+  UserRole,
+  type AuthenticatedUser,
 } from "@campusmente/contracts";
 
-describe("Administration & Usage Controllers (CM-ADM-001)", () => {
+describe("Administration & Usage Controllers (CM-ADM-001, CM-ADM-002 / S1, S2)", () => {
   let metricsServiceMock: any;
   let metricsController: MetricsController;
   let usageController: UsageEventsController;
 
+  const mockUser: AuthenticatedUser = {
+    id: "user-uuid-1",
+    email: "student@unsch.edu.pe",
+    fullName: "Estudiante Prueba",
+    role: UserRole.STUDENT,
+    roles: [UserRole.STUDENT],
+  };
+
   beforeEach(() => {
     metricsServiceMock = {
+      recordUsageEvent: vi.fn(async (body: any, context?: any) => ({
+        success: true,
+        eventId: "evt_1234567890abcdef1234567890abcdef",
+        duplicated: false,
+      })),
       recordEvent: vi.fn(async (body: any) => ({
         success: true,
-        eventId: "evt_1234567890abcdef",
+        eventId: "evt_1234567890abcdef1234567890abcdef",
         duplicated: false,
       })),
       getAggregatedSummary: vi.fn(async (query: any) => ({
@@ -36,30 +51,34 @@ describe("Administration & Usage Controllers (CM-ADM-001)", () => {
   });
 
   describe("UsageEventsController (POST /usage-events)", () => {
-    it("debe delegar la ingesta al servicio y responder con el resultado", async () => {
+    it("debe delegar la ingesta al servicio pasando el usuario autenticado", async () => {
       const payload = {
         eventCode: MetricEventCode.SIMULATOR_ACCESSED,
         module: MetricModuleCode.SIMULATOR,
       };
 
-      const result = await usageController.recordUsageEvent(payload);
+      const result = await usageController.recordUsageEvent(payload, mockUser);
 
-      expect(metricsServiceMock.recordEvent).toHaveBeenCalledWith(payload);
+      expect(metricsServiceMock.recordUsageEvent).toHaveBeenCalledWith(payload, {
+        userId: "user-uuid-1",
+      });
       expect(result.success).toBe(true);
-      expect(result.eventId).toBe("evt_1234567890abcdef");
+      expect(result.eventId).toBe("evt_1234567890abcdef1234567890abcdef");
     });
   });
 
   describe("MetricsController (POST /administration/metrics/events y GET /administration/metrics/summary)", () => {
-    it("debe registrar eventos desde la ruta de administración", async () => {
+    it("debe registrar eventos desde la ruta de administración con contexto de usuario", async () => {
       const payload = {
         eventCode: MetricEventCode.ASSESSMENT_STARTED,
         module: MetricModuleCode.ASSESSMENT,
       };
 
-      const result = await metricsController.recordMetricEvent(payload);
+      const result = await metricsController.recordMetricEvent(payload, mockUser);
 
-      expect(metricsServiceMock.recordEvent).toHaveBeenCalledWith(payload);
+      expect(metricsServiceMock.recordUsageEvent).toHaveBeenCalledWith(payload, {
+        userId: "user-uuid-1",
+      });
       expect(result.success).toBe(true);
     });
 

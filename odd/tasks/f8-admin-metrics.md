@@ -19,7 +19,7 @@ Branch: `feature/f8-admin-metrics`
 ## Tasks
 
 - [x] **CM-ADM-001**: Crear catálogo de eventos y medidas de uso (linked `S1`, route `inline`, commit `d8c8c7b`, evidence: `docs/evidencias/adm-001-event-catalog-and-usage-metrics.md`)
-- [ ] **CM-ADM-002**: Registrar eventos de uso sin reidentificación (linked `S2`, route `inline`, commit `pending`)
+- [x] **CM-ADM-002**: Registrar eventos de uso sin reidentificación (linked `S2`, route `inline`, commit `pending`, evidence: `docs/evidencias/adm-002-usage-event-capture-and-anti-idor.md`)
 - [ ] **CM-ADM-003**: Generar métricas agregadas por período y privacidad k-anónima (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-ADM-004**: Panel de visualización de métricas para administración (linked `S4`, route `inline`, commit `pending`)
 - [ ] **CM-ADM-005**: Exportar métricas agregadas en CSV/JSON con control de acceso (linked `S5`, route `inline`, commit `pending`)
@@ -34,4 +34,6 @@ Branch: `feature/f8-admin-metrics`
 
 - **L1 (Original):** "AYA , ENTONCES ADELANTE PRIMERA TAREA" -> Autorización explícita para iniciar el Bloque F8 (Administración y Métricas — Backend) con ejecución estricta tarea por tarea bajo TDD, arrancando con CM-ADM-001.
 - **L2 (CM-ADM-001):** Implementado el catálogo cerrado de eventos operativos (MetricEventCode) y módulos (MetricModuleCode). Idempotencia estricta mediante buildMetricEventId garantizando que inicio directo y borrador cuenten exactamente una vez (S1), y previniendo inflación de bots/reintentos. Salvaguarda de privacidad assertSafeUsageMetricPayload que prohíbe terminantemente texto psicológico, respuestas/puntajes de PHQ-9/GAD-7 y PII. Inclusión obligatoria del descargo legal de la Ley N° 30947. Modelo de persistencia UsageMetricEvent en Prisma. Servicio MetricsService y controladores MetricsController y UsageEventsController. 35 pruebas pasando (20 en contracts + 15 en api).
+- **L3 (CM-ADM-002):** Implementada la captura de lectura de recursos y eventos de uso con validación estricta de referencias publicadas y propias (Anti-IDOR). Rechazo estricto de campos extra en el payload de métrica (whitelist ALLOWED_METRIC_EVENT_KEYS) y validación del formato canónico de eventId (CANONICAL_METRIC_EVENT_ID_REGEX). Deduplicación de repetición continua en lectura de recursos por ventana temporal. Prohibición de coleccionar preocupaciones o respuestas de escenarios. 43 pruebas pasando (24 contracts + 19 api).
+
 

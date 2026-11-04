@@ -4,6 +4,7 @@ import {
   MetricEventCode,
   MetricModuleCode,
   NON_CLINICAL_POPULATION_DISCLAIMER,
+  createAnonymizedActorHash,
   validateRecordMetricEvent,
   validateMetricSummaryQuery,
   type MetricAggregatedSummaryDto,
@@ -16,18 +17,36 @@ export interface RecordEventResult {
 }
 
 /**
- * Servicio de métricas de uso y telemetría operativa no clínica (CM-ADM-001 / RF-ADMIN-03, RNF-OBS-02, S1)
+ * Servicio de métricas de uso y telemetría operativa no clínica (CM-ADM-001, CM-ADM-002 / RF-ADMIN-03, RNF-OBS-02, S1, S2)
  */
 @Injectable()
 export class MetricsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
-   * Ingiere y persiste un evento operativo de forma estrictamente idempotente.
+   * Ingiere y valida un evento de uso operativo verificando referencias publicadas/propias y rechazando campos extra o IDs ajenos.
    * Regla S1: "Inicio directo y borrador cuentan una vez; bots/retry no inflan; ningún payload acepta texto psicológico".
+   * Regla S2: "Lectura/repetición/eventId siguen definición de métrica; id ajeno/extra campos rechazados".
    */
-  async recordEvent(input: unknown): Promise<RecordEventResult> {
-    const validation = validateRecordMetricEvent(input);
+  async recordUsageEvent(
+    input: unknown,
+    context?: { userId?: string },
+  ): Promise<RecordEventResult> {
+    // Si viene usuario autenticado y no se proporcionó actorHash, derivar actorHash determinista
+    let enrichedInput = input;
+    if (
+      context?.userId &&
+      input &&
+      typeof input === "object" &&
+      !("actorHash" in input)
+    ) {
+      enrichedInput = {
+        ...input,
+        actorHash: createAnonymizedActorHash(context.userId),
+      };
+    }
+
+    const validation = validateRecordMetricEvent(enrichedInput);
     if (!validation.success || !validation.data) {
       throw new BadRequestException(validation.error || "Evento de métrica inválido.");
     }
@@ -37,12 +56,47 @@ export class MetricsService {
       eventCode,
       module,
       source,
+      entityId,
       actorHash,
       facultyCode,
       campus,
       metadata,
       occurredAt,
     } = validation.data;
+
+    // Regla S2: Validación de referencia publicada para RESOURCE_ACCESSED
+    if (eventCode === MetricEventCode.RESOURCE_ACCESSED && entityId) {
+      const resource = await this.prisma.contentResource.findFirst({
+        where: {
+          OR: [{ id: entityId }, { slug: entityId }],
+          versions: {
+            some: {
+              status: "PUBLISHED",
+            },
+          },
+        },
+      });
+
+      if (!resource) {
+        throw new BadRequestException(
+          `El recurso '${entityId}' no existe o no cuenta con una versión formalmente publicada (S2: referencia publicada requerida).`,
+        );
+      }
+    }
+
+    // Regla S2: Validación de referencia propia para PREPARATION_SHEET_CREATED (rechazar id ajeno)
+    if (eventCode === MetricEventCode.PREPARATION_SHEET_CREATED && entityId && context?.userId) {
+      const sheet = await this.prisma.preparationSheet.findUnique({
+        where: { id: entityId },
+        select: { userId: true },
+      });
+
+      if (sheet && sheet.userId !== context.userId) {
+        throw new BadRequestException(
+          "No autorizado para registrar métricas sobre una ficha de preparación ajena (S2: id ajeno rechazado).",
+        );
+      }
+    }
 
     // Comprobación de idempotencia: si el eventId ya fue registrado, se ignora la duplicación sin inflar métricas
     const existing = await this.prisma.usageMetricEvent.findUnique({
@@ -76,6 +130,13 @@ export class MetricsService {
       eventId: eventId!,
       duplicated: false,
     };
+  }
+
+  /**
+   * Compatibilidad hacia atrás con recordEvent
+   */
+  async recordEvent(input: unknown): Promise<RecordEventResult> {
+    return this.recordUsageEvent(input);
   }
 
   /**

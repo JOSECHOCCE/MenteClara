@@ -1,6 +1,6 @@
 # CM-ADM-002 — Capturar lectura de recursos y preparación
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-002-usage-event-capture-and-anti-idor](../../evidencias/adm-002-usage-event-capture-and-anti-idor.md).
 
 ## Preparación
 
