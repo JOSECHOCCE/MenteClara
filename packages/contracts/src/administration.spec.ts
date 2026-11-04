@@ -25,6 +25,16 @@ import {
   validateAdminAuditQuery,
   sanitizeAuditEventForAdmin,
   assertAdminAuditEventExcludesSecretsAndClinicalBody,
+  DEFAULT_QR_TTL_MINUTES,
+  ALLOWED_SYSTEM_SETTING_KEYS,
+  ProhibitedSystemSettingError,
+  SettingRevisionConflictError,
+  DecP01ScopeDecisionRequiredError,
+  InvalidSystemSettingValueError,
+  validateSystemSettingKey,
+  validateUpdateSystemSetting,
+  assertNoClinicalOrSecretSetting,
+  assertSettingUpdatePreservesExistingPasses,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
@@ -1131,4 +1141,188 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       );
     });
   });
+
+  describe("13. Configuración no clínica, concurrencia (CAS) y TTL de pases QR (CM-ADM-008 / S8 / RF-ADMIN-02, RF-ADMIN-06, DEC-P01)", () => {
+    describe("13.1 Lista blanca de claves y prohibición clínica/secretos (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02, S8)", () => {
+      it("acepta claves legítimas de configuración operativa en la lista blanca", () => {
+        expect(validateSystemSettingKey("qr.ttl_minutes")).toBe("qr.ttl_minutes");
+        expect(validateSystemSettingKey("metrics.k_anonymity_threshold")).toBe("metrics.k_anonymity_threshold");
+        expect(validateSystemSettingKey("session.timeout_minutes")).toBe("session.timeout_minutes");
+        expect(validateSystemSettingKey("observability.log_level")).toBe("observability.log_level");
+        expect(validateSystemSettingKey("notifications.email_enabled")).toBe("notifications.email_enabled");
+        expect(validateSystemSettingKey("system.maintenance_mode")).toBe("system.maintenance_mode");
+      });
+
+      it("rechaza claves clínicas con ProhibitedSystemSettingError (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02)", () => {
+        expect(() => validateSystemSettingKey("phq9_threshold")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("phq9_threshold")).toThrow(/umbrales clínicos/i);
+
+        expect(() => validateSystemSettingKey("gad7_cutoff")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("crisis_contacts")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("clinical_triage_rules")).toThrow(ProhibitedSystemSettingError);
+      });
+
+      it("rechaza claves de secretos técnicos con ProhibitedSystemSettingError", () => {
+        expect(() => validateSystemSettingKey("jwt_secret")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("db_password")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("api_key")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("encryption_token")).toThrow(ProhibitedSystemSettingError);
+      });
+
+      it("rechaza claves fuera de catálogo", () => {
+        expect(() => validateSystemSettingKey("random_setting_key")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("random_setting_key")).toThrow(/fuera de catálogo/i);
+      });
+
+      it("assertNoClinicalOrSecretSetting detecta y rechaza valores con datos clínicos o secretos", () => {
+        expect(() =>
+          assertNoClinicalOrSecretSetting("qr.ttl_minutes", { ttlMinutes: 10080, jwtToken: "secret123" }),
+        ).toThrow(ProhibitedSystemSettingError);
+
+        expect(() =>
+          assertNoClinicalOrSecretSetting("qr.ttl_minutes", { ttlMinutes: 10080, phqScore: 15 }),
+        ).toThrow(ProhibitedSystemSettingError);
+
+        expect(() =>
+          assertNoClinicalOrSecretSetting("qr.ttl_minutes", { ttlMinutes: 10080 }),
+        ).not.toThrow();
+      });
+    });
+
+    describe("13.2 Validación de TTL de pases QR y compuerta DEC-P01 (Spec S8 / RF-ADMIN-06/CA-01, DEC-P01)", () => {
+      it("fija DEFAULT_QR_TTL_MINUTES en exactamente 10080 minutos (7 días)", () => {
+        expect(DEFAULT_QR_TTL_MINUTES).toBe(10080);
+      });
+
+      it("acepta TTL canónico de 10080 minutos sin requerir decisión de alcance", () => {
+        const payload = {
+          expectedRevision: 1,
+          value: { ttlMinutes: 10080 },
+        };
+
+        const validated = validateUpdateSystemSetting("qr.ttl_minutes", payload);
+        expect(validated.expectedRevision).toBe(1);
+        expect(validated.value).toEqual({ ttlMinutes: 10080 });
+        expect(validated.explicitScopeDecision).toBeUndefined();
+      });
+
+      it("acepta TTL canónico pasado como número directo", () => {
+        const payload = {
+          expectedRevision: 2,
+          value: 10080,
+        };
+
+        const validated = validateUpdateSystemSetting("qr.ttl_minutes", payload);
+        expect(validated.expectedRevision).toBe(2);
+        expect(validated.value).toBe(10080);
+      });
+
+      it("rechaza TTL distinto de 10080 sin decisión de alcance explícita (Spec S8 / DEC-P01)", () => {
+        const payloadWithoutDecision = {
+          expectedRevision: 1,
+          value: { ttlMinutes: 1440 }, // 1 día en lugar de 7
+        };
+
+        expect(() => validateUpdateSystemSetting("qr.ttl_minutes", payloadWithoutDecision)).toThrow(
+          DecP01ScopeDecisionRequiredError,
+        );
+        expect(() => validateUpdateSystemSetting("qr.ttl_minutes", payloadWithoutDecision)).toThrow(
+          /TTL distinto de 10080 minutos \(7 días\) no aplica sin decisión de alcance explícita/i,
+        );
+      });
+
+      it("acepta TTL distinto de 10080 si se proporciona explicitScopeDecision formal (DEC-P01)", () => {
+        const payloadWithDecision = {
+          expectedRevision: 1,
+          value: { ttlMinutes: 4320 }, // 3 días
+          explicitScopeDecision: "DEC-P01: Aprobado por Comité Directivo para Piloto Fase 1",
+        };
+
+        const validated = validateUpdateSystemSetting("qr.ttl_minutes", payloadWithDecision);
+        expect(validated.expectedRevision).toBe(1);
+        expect(validated.explicitScopeDecision).toBe(
+          "DEC-P01: Aprobado por Comité Directivo para Piloto Fase 1",
+        );
+      });
+
+      it("rechaza TTL fuera del rango permitido (60 min a 43200 min)", () => {
+        expect(() =>
+          validateUpdateSystemSetting("qr.ttl_minutes", {
+            expectedRevision: 1,
+            value: { ttlMinutes: 10 }, // Menos de 1 hora
+            explicitScopeDecision: "DEC-P01: Decisión",
+          }),
+        ).toThrow(InvalidSystemSettingValueError);
+
+        expect(() =>
+          validateUpdateSystemSetting("qr.ttl_minutes", {
+            expectedRevision: 1,
+            value: { ttlMinutes: 100000 }, // Más de 30 días
+            explicitScopeDecision: "DEC-P01: Decisión",
+          }),
+        ).toThrow(InvalidSystemSettingValueError);
+      });
+    });
+
+    describe("13.3 Control de concurrencia optimista (CAS) y validación de tipos", () => {
+      it("rechaza expectedRevision no entero o menor a 1", () => {
+        expect(() =>
+          validateUpdateSystemSetting("metrics.k_anonymity_threshold", {
+            expectedRevision: 0,
+            value: 10,
+          }),
+        ).toThrow(InvalidSystemSettingValueError);
+
+        expect(() =>
+          validateUpdateSystemSetting("metrics.k_anonymity_threshold", {
+            expectedRevision: "invalido",
+            value: 10,
+          }),
+        ).toThrow(InvalidSystemSettingValueError);
+      });
+
+      it("valida umbral de k-anonimato entre 5 y 50", () => {
+        const valid = validateUpdateSystemSetting("metrics.k_anonymity_threshold", {
+          expectedRevision: 3,
+          value: { threshold: 15 },
+        });
+        expect(valid.expectedRevision).toBe(3);
+
+        expect(() =>
+          validateUpdateSystemSetting("metrics.k_anonymity_threshold", {
+            expectedRevision: 3,
+            value: 3, // < 5
+          }),
+        ).toThrow(InvalidSystemSettingValueError);
+      });
+
+      it("valida nivel de observabilidad permitido", () => {
+        const valid = validateUpdateSystemSetting("observability.log_level", {
+          expectedRevision: 1,
+          value: "WARN",
+        });
+        expect(valid.value).toBe("WARN");
+
+        expect(() =>
+          validateUpdateSystemSetting("observability.log_level", {
+            expectedRevision: 1,
+            value: "VERBOSE_TRACE_HACK",
+          }),
+        ).toThrow(InvalidSystemSettingValueError);
+      });
+    });
+
+    describe("13.4 No reactivación de pases viejos (RF-ADMIN-06/CA-02, Spec S8)", () => {
+      it("assertSettingUpdatePreservesExistingPasses no lanza si pases afectados es 0", () => {
+        expect(() => assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 0)).not.toThrow();
+      });
+
+      it("assertSettingUpdatePreservesExistingPasses lanza si la actualización intentó alterar pases existentes", () => {
+        expect(() => assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 5)).toThrow(
+          /Violación de invariante: la actualización de la política de QR modificó o reactivó 5 pases existentes/i,
+        );
+      });
+    });
+  });
 });
+

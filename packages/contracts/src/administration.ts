@@ -1280,3 +1280,307 @@ export function assertAdminAuditEventExcludesSecretsAndClinicalBody(event: unkno
     }
   }
 }
+
+// ==============================================================================
+// 13. Configuración del Sistema y TTL de Pases QR (CM-ADM-008 / S8 / RF-ADMIN-02, RF-ADMIN-06, DEC-P01)
+// ==============================================================================
+
+/**
+ * Vigencia canónica predeterminada para pases QR en Fase 1 (10080 minutos = 7 días, DEC-P01)
+ */
+export const DEFAULT_QR_TTL_MINUTES = 10080;
+
+/**
+ * Lista blanca de claves de configuración operativa permitidas para el administrador
+ */
+export const ALLOWED_SYSTEM_SETTING_KEYS = [
+  "qr.ttl_minutes",
+  "metrics.k_anonymity_threshold",
+  "session.timeout_minutes",
+  "observability.log_level",
+  "notifications.email_enabled",
+  "system.maintenance_mode",
+] as const;
+
+export type AllowedSystemSettingKey = (typeof ALLOWED_SYSTEM_SETTING_KEYS)[number];
+
+/**
+ * Conjunto para búsqueda O(1) de claves permitidas
+ */
+export const ALLOWED_SYSTEM_SETTING_KEYS_SET = new Set<string>(ALLOWED_SYSTEM_SETTING_KEYS);
+
+/**
+ * Patrones de términos clínicos y secretos técnicos terminantemente prohibidos en configuraciones administrativas (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02, DEC-P01)
+ */
+export const PROHIBITED_CLINICAL_OR_SECRET_SETTING_PATTERNS = [
+  "phq",
+  "gad",
+  "crisis",
+  "clinical_threshold",
+  "diagnostic_threshold",
+  "clinical",
+  "triage",
+  "diagnosis",
+  "diagnostic",
+  "secret",
+  "password",
+  "jwt",
+  "token",
+  "credential",
+  "privatekey",
+  "private_key",
+  "api_key",
+  "apikey",
+] as const;
+
+/**
+ * Error lanzado cuando se intenta acceder o mutar una configuración clínica o secreta no permitida
+ */
+export class ProhibitedSystemSettingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProhibitedSystemSettingError";
+  }
+}
+
+/**
+ * Error lanzado ante conflicto de concurrencia optimista (CAS) en revisión de configuración
+ */
+export class SettingRevisionConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SettingRevisionConflictError";
+  }
+}
+
+/**
+ * Error lanzado cuando se intenta modificar el TTL de pases QR a un valor distinto de 10080 sin decisión de alcance explícita (Spec S8 / DEC-P01)
+ */
+export class DecP01ScopeDecisionRequiredError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DecP01ScopeDecisionRequiredError";
+  }
+}
+
+/**
+ * Error lanzado cuando el valor de una configuración no cumple con su esquema tipado
+ */
+export class InvalidSystemSettingValueError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidSystemSettingValueError";
+  }
+}
+
+/**
+ * DTO para lectura de configuración operativa del sistema
+ */
+export interface SystemSettingDto<T = unknown> {
+  key: string;
+  value: T;
+  revision: number;
+  scope: string;
+  updatedAt: string;
+  updatedBy?: string | null;
+}
+
+/**
+ * DTO para actualización de configuración operativa del sistema (PUT /admin/settings/:key)
+ */
+export interface UpdateSystemSettingDto<T = unknown> {
+  expectedRevision: number;
+  value: T;
+  explicitScopeDecision?: string;
+}
+
+/**
+ * Valida de forma estricta que una clave de configuración pertenezca a la lista blanca y no sea clínica ni secreta
+ */
+export function validateSystemSettingKey(key: string): AllowedSystemSettingKey {
+  if (!key || typeof key !== "string") {
+    throw new ProhibitedSystemSettingError("La clave de configuración debe ser una cadena no vacía.");
+  }
+
+  const normalized = key.trim().toLowerCase();
+
+  // 1. Detección y rechazo inmediato de términos clínicos o secretos
+  for (const pattern of PROHIBITED_CLINICAL_OR_SECRET_SETTING_PATTERNS) {
+    if (normalized.includes(pattern)) {
+      throw new ProhibitedSystemSettingError(
+        `Clave de configuración prohibida "${key}": los administradores no pueden modificar umbrales clínicos ni reglas de crisis ni secretos técnicos (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02, S8).`,
+      );
+    }
+  }
+
+  // 2. Validación estricta contra lista blanca
+  if (!ALLOWED_SYSTEM_SETTING_KEYS_SET.has(normalized)) {
+    throw new ProhibitedSystemSettingError(
+      `Clave de configuración no autorizada o fuera de catálogo: "${key}". Claves permitidas: ${ALLOWED_SYSTEM_SETTING_KEYS.join(", ")}.`,
+    );
+  }
+
+  return normalized as AllowedSystemSettingKey;
+}
+
+/**
+ * Valida que un payload o valor de configuración no contenga secretos ni datos clínicos
+ */
+export function assertNoClinicalOrSecretSetting(key: string, value: unknown): void {
+  validateSystemSettingKey(key);
+
+  if (value === undefined || value === null) {
+    throw new InvalidSystemSettingValueError(`El valor de configuración para "${key}" no puede ser nulo ni indefinido.`);
+  }
+
+  const jsonStr = JSON.stringify(value).toLowerCase();
+
+  for (const pattern of PROHIBITED_CLINICAL_OR_SECRET_SETTING_PATTERNS) {
+    if (jsonStr.includes(pattern)) {
+      throw new ProhibitedSystemSettingError(
+        `El valor de configuración para "${key}" contiene términos clínicos o secretos no autorizados ("${pattern}") (RF-ADMIN-02, S8).`,
+      );
+    }
+  }
+}
+
+/**
+ * Valida un payload de actualización de configuración del sistema (PUT /admin/settings/:key)
+ * Aplica la regla S8 y la directiva DEC-P01 para TTL de pases QR.
+ */
+export function validateUpdateSystemSetting<T = unknown>(
+  key: string,
+  raw: unknown,
+): UpdateSystemSettingDto<T> {
+  const validatedKey = validateSystemSettingKey(key);
+
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new InvalidSystemSettingValueError("El payload de configuración debe ser un objeto JSON válido.");
+  }
+
+  const record = raw as Record<string, unknown>;
+
+  // 1. Validación de expectedRevision (entero positivo >= 1)
+  const expectedRevision = Number(record.expectedRevision);
+  if (!Number.isInteger(expectedRevision) || expectedRevision < 1) {
+    throw new InvalidSystemSettingValueError(
+      "expectedRevision debe ser un número entero mayor o igual a 1 para control de concurrencia optimista (CAS).",
+    );
+  }
+
+  // 2. Validación de valor presente y sin contaminación clínica/secreta
+  if (record.value === undefined || record.value === null) {
+    throw new InvalidSystemSettingValueError(`El campo 'value' es obligatorio para actualizar "${validatedKey}".`);
+  }
+  assertNoClinicalOrSecretSetting(validatedKey, record.value);
+
+  const explicitScopeDecision =
+    typeof record.explicitScopeDecision === "string" ? record.explicitScopeDecision.trim() : undefined;
+
+  // 3. Validación específica por clave
+  if (validatedKey === "qr.ttl_minutes") {
+    let ttl: number;
+    if (typeof record.value === "number") {
+      ttl = record.value;
+    } else if (
+      typeof record.value === "object" &&
+      record.value !== null &&
+      "ttlMinutes" in (record.value as Record<string, unknown>)
+    ) {
+      ttl = Number((record.value as Record<string, unknown>).ttlMinutes);
+    } else {
+      throw new InvalidSystemSettingValueError(
+        'El valor para "qr.ttl_minutes" debe ser un número entero o un objeto con la propiedad "ttlMinutes".',
+      );
+    }
+
+    if (!Number.isInteger(ttl) || ttl < 60 || ttl > 43200) {
+      throw new InvalidSystemSettingValueError(
+        `El TTL de pases QR debe ser un número entero entre 60 (1 hora) y 43200 (30 días). Recibido: ${ttl}.`,
+      );
+    }
+
+    // Regla S8 & DEC-P01: TTL distinto10080 no aplica sin decisión de alcance explícita
+    if (ttl !== DEFAULT_QR_TTL_MINUTES) {
+      if (!explicitScopeDecision || explicitScopeDecision.length < 5) {
+        throw new DecP01ScopeDecisionRequiredError(
+          `TTL distinto de ${DEFAULT_QR_TTL_MINUTES} minutos (7 días) no aplica sin decisión de alcance explícita (Spec S8 / DEC-P01 / DOC-22 §123). Indique explicitScopeDecision.`,
+        );
+      }
+    }
+  } else if (validatedKey === "metrics.k_anonymity_threshold") {
+    let threshold: number;
+    if (typeof record.value === "number") {
+      threshold = record.value;
+    } else if (
+      typeof record.value === "object" &&
+      record.value !== null &&
+      "threshold" in (record.value as Record<string, unknown>)
+    ) {
+      threshold = Number((record.value as Record<string, unknown>).threshold);
+    } else {
+      throw new InvalidSystemSettingValueError(
+        'El valor para "metrics.k_anonymity_threshold" debe ser un número entero o un objeto con "threshold".',
+      );
+    }
+
+    if (!Number.isInteger(threshold) || threshold < 5 || threshold > 50) {
+      throw new InvalidSystemSettingValueError(
+        `El umbral de k-anonimato debe ser un entero entre 5 y 50. Recibido: ${threshold}.`,
+      );
+    }
+  } else if (validatedKey === "session.timeout_minutes") {
+    let timeout: number;
+    if (typeof record.value === "number") {
+      timeout = record.value;
+    } else if (
+      typeof record.value === "object" &&
+      record.value !== null &&
+      "timeoutMinutes" in (record.value as Record<string, unknown>)
+    ) {
+      timeout = Number((record.value as Record<string, unknown>).timeoutMinutes);
+    } else {
+      throw new InvalidSystemSettingValueError(
+        'El valor para "session.timeout_minutes" debe ser un número entero.',
+      );
+    }
+
+    if (!Number.isInteger(timeout) || timeout < 5 || timeout > 1440) {
+      throw new InvalidSystemSettingValueError(
+        `El tiempo de inactividad de sesión debe ser un entero entre 5 y 1440 minutos. Recibido: ${timeout}.`,
+      );
+    }
+  } else if (validatedKey === "observability.log_level") {
+    const rawVal =
+      typeof record.value === "object" && record.value !== null && "level" in (record.value as Record<string, unknown>)
+        ? String((record.value as Record<string, unknown>).level)
+        : String(record.value);
+    const upper = rawVal.toUpperCase();
+    if (!["DEBUG", "INFO", "WARN", "ERROR"].includes(upper)) {
+      throw new InvalidSystemSettingValueError(
+        `Nivel de log inválido "${rawVal}". Valores admitidos: DEBUG, INFO, WARN, ERROR.`,
+      );
+    }
+  }
+
+  return {
+    expectedRevision,
+    value: record.value as T,
+    explicitScopeDecision,
+  };
+}
+
+/**
+ * Aserción para garantizar que la actualización de política QR no reactiva ni muta pases viejos (RF-ADMIN-06/CA-02, Spec S8)
+ */
+export function assertSettingUpdatePreservesExistingPasses(
+  updatedKey: string,
+  affectedExistingPassesCount: number,
+): void {
+  if (updatedKey === "qr.ttl_minutes" && affectedExistingPassesCount > 0) {
+    throw new Error(
+      `Violación de invariante: la actualización de la política de QR modificó o reactivó ${affectedExistingPassesCount} pases existentes. Los pases viejos deben ser estrictamente inmutables (RF-ADMIN-06/CA-02, Spec S8).`,
+    );
+  }
+}
+

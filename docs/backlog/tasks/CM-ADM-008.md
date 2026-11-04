@@ -1,6 +1,6 @@
 # CM-ADM-008 — Gestionar configuración no clínica con esquema
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-008-operational-parameters-and-qr-ttl.md](../../evidencias/adm-008-operational-parameters-and-qr-ttl.md).
 
 ## Preparación
 
