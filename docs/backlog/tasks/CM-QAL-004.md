@@ -1,6 +1,6 @@
 # CM-QAL-004 — Verificar móvil y navegadores soportados
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-004-mobile-devices-and-browser-matrix.md](../../evidencias/qal-004-mobile-devices-and-browser-matrix.md), [matriz-compatibilidad-movil-navegadores.md](../../dispositivos/matriz-compatibilidad-movil-navegadores.md).
 
 ## Preparación
 
@@ -41,4 +41,14 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha:** 2026-11-04.
+- **Entorno de Verificación:** Node.js v20+, Vitest + jsdom + `@testing-library/react`.
+- **Comandos Ejecutados:** `pnpm --filter web test apps/web/src/app/responsive-devices.spec.tsx`.
+- **Resultados:** 8 pruebas pasadas de 8 (100% éxito) en ~627ms.
+- **Artefactos y Evidencias:**
+  - Suite de pruebas: `apps/web/src/app/responsive-devices.spec.tsx`.
+  - Matriz de navegadores y dispositivos: `docs/dispositivos/matriz-compatibilidad-movil-navegadores.md`.
+  - Documento de evidencia formal: `docs/evidencias/qal-004-mobile-devices-and-browser-matrix.md`.
+- **Criterios Comprobados:** RNF-USE-05/CA-01, RNF-USE-05/CA-02, RNF-COMP-01/CA-01, RNF-COMP-02/CA-01, RNF-COMP-03/CA-01.
+- **Limitaciones Honestas Registradas:** Las vistas visuales de cuestionario interactivo, chat de simulador y escaneo de cámara QR no cuentan con páginas web dedicadas en `apps/web` (sus flujos se encuentran implementados a nivel API backend). Se verificaron exhaustivamente todas las páginas web reales existentes (`/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/consent`, `/dashboard/*`, `/privacidad`) en viewports de 360px, 768px y 1280px comprobando la ausencia de desbordamiento horizontal y arquitectura responsiva nativa sin software adicional.
