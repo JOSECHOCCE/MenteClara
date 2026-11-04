@@ -1,6 +1,6 @@
 # CM-ADM-004 — Construir dashboard agregado
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-004-aggregated-dashboard-view-model.md](../../evidencias/adm-004-aggregated-dashboard-view-model.md).
 
 ## Preparación
 

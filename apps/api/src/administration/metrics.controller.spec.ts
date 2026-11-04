@@ -44,6 +44,29 @@ describe("Administration & Usage Controllers (CM-ADM-001, CM-ADM-002 / S1, S2)",
         uniqueUsersCount: 8,
         generatedAt: new Date().toISOString(),
       })),
+      getDashboardViewModel: vi.fn(async (query: any) => ({
+        period: {
+          startDate: query.startDate,
+          endDate: query.endDate,
+          label: "1/11/2026 — 3/11/2026",
+        },
+        legalDisclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+        kAnonymityNotice: "Aviso k-anonimato",
+        cards: {
+          totalUsers: { label: "Usuarios Únicos Estimados", value: 50, isSuppressed: false },
+          assessmentsStarted: { label: "Evaluaciones Iniciadas", value: 10 },
+          assessmentsCompleted: { label: "Evaluaciones Completadas", value: 8 },
+          simulatorSessions: { label: "Uso de Simulador", value: 5 },
+          resourcesConsulted: { label: "Recursos Psicoeducativos", value: 12 },
+          qrPassesGenerated: { label: "Pases QR Generados", value: 4 },
+          qrPassesConsulted: { label: "Pases QR Consultados", value: 4 },
+          qrPassesAttended: { label: "Atenciones Registradas", value: 3 },
+          copilotInteractions: { label: "Interacciones del Copiloto", value: 15 },
+        },
+        modulesObservability: [],
+        demographics: { faculties: [], campuses: [] },
+        generatedAt: new Date().toISOString(),
+      })),
     };
 
     metricsController = new MetricsController(metricsServiceMock);
@@ -93,6 +116,20 @@ describe("Administration & Usage Controllers (CM-ADM-001, CM-ADM-002 / S1, S2)",
       expect(metricsServiceMock.getAggregatedSummary).toHaveBeenCalledWith(query);
       expect(summary.disclaimer).toBe(NON_CLINICAL_POPULATION_DISCLAIMER);
       expect(summary.totals[MetricEventCode.SIMULATOR_ACCESSED]).toBe(10);
+    });
+
+    it("debe retornar el modelo de vista del dashboard agregado para administración (CM-ADM-004 / S4)", async () => {
+      const query = {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      };
+
+      const dashboard = await metricsController.getDashboard(query);
+
+      expect(metricsServiceMock.getDashboardViewModel).toHaveBeenCalledWith(query);
+      expect(dashboard.legalDisclaimer).toBe(NON_CLINICAL_POPULATION_DISCLAIMER);
+      expect(dashboard.cards.assessmentsStarted.value).toBe(10);
+      expect(dashboard.cards.totalUsers.value).toBe(50);
     });
   });
 });

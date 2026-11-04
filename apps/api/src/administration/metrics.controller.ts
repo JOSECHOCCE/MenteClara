@@ -8,7 +8,7 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { Roles, CurrentUser } from "../common/index.js";
-import { UserRole, type AuthenticatedUser } from "@campusmente/contracts";
+import { UserRole, type AuthenticatedUser, type DashboardMetricsViewModel } from "@campusmente/contracts";
 import { MetricsService, type RecordEventResult } from "./metrics.service.js";
 
 /**
@@ -48,5 +48,11 @@ export class MetricsController {
   @Roles(UserRole.ADMIN)
   async getSummary(@Query() query: unknown) {
     return this.metricsService.getAggregatedSummary(query);
+  }
+
+  @Get("dashboard")
+  @Roles(UserRole.ADMIN)
+  async getDashboard(@Query() query: unknown): Promise<DashboardMetricsViewModel> {
+    return this.metricsService.getDashboardViewModel(query);
   }
 }

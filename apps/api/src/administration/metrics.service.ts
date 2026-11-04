@@ -10,8 +10,10 @@ import {
   applyKAnonymitySuppression,
   validateRecordMetricEvent,
   validateMetricSummaryQuery,
+  buildDashboardMetricsViewModel,
   type MetricAggregatedSummaryDto,
   type MetricGroupEntryDto,
+  type DashboardMetricsViewModel,
 } from "@campusmente/contracts";
 
 export interface RecordEventResult {
@@ -302,5 +304,14 @@ export class MetricsService {
       byCampus: byCampus.length > 0 ? byCampus : undefined,
       generatedAt: new Date().toISOString(),
     };
+  }
+
+  /**
+   * Genera el modelo de vista seguro para el panel de métricas administrativas (CM-ADM-004 / S4 / HU-ADMIN-03).
+   * Regla S4: "UI reproduce payload agregado; grupos ocultos no se vuelven cero; admin no obtiene detalle individual".
+   */
+  async getDashboardViewModel(query: unknown): Promise<DashboardMetricsViewModel> {
+    const summary = await this.getAggregatedSummary(query);
+    return buildDashboardMetricsViewModel(summary);
   }
 }

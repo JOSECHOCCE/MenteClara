@@ -10,6 +10,7 @@ import {
   RESIDUAL_PROTECTION_LABEL,
   buildMetricEventId,
   createAnonymizedActorHash,
+  assertDashboardExcludesIndividualDetail,
 } from "@campusmente/contracts";
 
 describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de Uso (CM-ADM-001, CM-ADM-002, CM-ADM-003 / S1, S2, S3)", () => {
@@ -447,6 +448,124 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
           endDate: "2026-11-01T00:00:00.000Z",
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe("4. Tarea CM-ADM-004: Dashboard agregado, garantía de grupos no-cero y exclusión individual (Spec S4)", () => {
+    it("debe generar el view-model del dashboard reproduciendo fielmente las métricas agregadas (S4)", async () => {
+      const now = "2026-11-02T10:00:00.000Z";
+
+      // Insertar eventos variados
+      for (let i = 1; i <= 12; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.ASSESSMENT_STARTED,
+          module: MetricModuleCode.ASSESSMENT,
+          actorHash: createAnonymizedActorHash(`user-dash-${i}`),
+          facultyCode: "FAC_INGENIERIA",
+          occurredAt: now,
+        });
+      }
+
+      await service.recordEvent({
+        eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+        module: MetricModuleCode.SIMULATOR,
+        actorHash: createAnonymizedActorHash("user-dash-1"),
+        facultyCode: "FAC_INGENIERIA",
+        metadata: { latencyMs: 150 },
+        occurredAt: now,
+      });
+
+      const vm = await service.getDashboardViewModel({
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      });
+
+      expect(vm.legalDisclaimer).toContain("Ley N° 30947");
+      expect(vm.kAnonymityNotice).toContain("menos de 10 usuarios distintos");
+      expect(vm.cards.totalUsers.value).toBe(12);
+      expect(vm.cards.assessmentsStarted.value).toBe(12);
+      expect(vm.cards.simulatorSessions.value).toBe(1);
+
+      const simModule = vm.modulesObservability.find((m) => m.module === MetricModuleCode.SIMULATOR);
+      expect(simModule?.totalEvents).toBe(1);
+      expect(simModule?.avgLatencyMs).toBe("150 ms");
+    });
+
+    it("debe asegurar que los grupos ocultos en el dashboard NO se vuelven cero bajo ninguna circunstancia (S4)", async () => {
+      const now = "2026-11-02T10:00:00.000Z";
+
+      // FAC_A con 10 usuarios
+      for (let i = 1; i <= 10; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          actorHash: createAnonymizedActorHash(`user-faca-${i}`),
+          facultyCode: "FAC_A",
+          occurredAt: now,
+        });
+      }
+
+      // FAC_B con 9 usuarios (< 10: supresión primaria)
+      for (let i = 1; i <= 9; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          actorHash: createAnonymizedActorHash(`user-facb-${i}`),
+          facultyCode: "FAC_B",
+          occurredAt: now,
+        });
+      }
+
+      const vm = await service.getDashboardViewModel({
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      });
+
+      // Total 19 usuarios
+      expect(vm.cards.totalUsers.value).toBe(19);
+
+      const facB = vm.demographics.faculties.find((f) => f.key === "FAC_B");
+      expect(facB).toBeDefined();
+      expect(facB?.isSuppressed).toBe(true);
+      // Regla S4: no se vuelve 0 ni "0"
+      expect(facB?.displayValue).not.toBe(0);
+      expect(facB?.displayValue).not.toBe("0");
+      expect(facB?.displayValue).toBe(SUPPRESSED_DISPLAY_LABEL);
+
+      // FAC_A suprimida por protección residual para evitar inferir FAC_B por resta
+      const facA = vm.demographics.faculties.find((f) => f.key === "FAC_A");
+      expect(facA).toBeDefined();
+      expect(facA?.isSuppressed).toBe(true);
+      // Regla S4: no se vuelve 0 ni "0"
+      expect(facA?.displayValue).not.toBe(0);
+      expect(facA?.displayValue).not.toBe("0");
+      expect(facA?.displayValue).toBe(RESIDUAL_PROTECTION_LABEL);
+    });
+
+    it("debe garantizar que el admin no obtiene detalle individual y el view-model pasa assertDashboardExcludesIndividualDetail (S4)", async () => {
+      const now = "2026-11-02T10:00:00.000Z";
+
+      await service.recordEvent({
+        eventCode: MetricEventCode.COPILOT_INTERACTION_RECORDED,
+        module: MetricModuleCode.COPILOT,
+        actorHash: createAnonymizedActorHash("user-1"),
+        occurredAt: now,
+      });
+
+      const vm = await service.getDashboardViewModel({
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      });
+
+      // El view-model legítimo no lanza excepción
+      expect(() => assertDashboardExcludesIndividualDetail(vm)).not.toThrow();
+
+      // Ningún campo de detalle individual (studentId, email, etc.) está presente en el objeto
+      const json = JSON.stringify(vm);
+      expect(json).not.toContain("studentId");
+      expect(json).not.toContain("email");
+      expect(json).not.toContain("user-1");
+      expect(json).not.toContain("phq9Score");
     });
   });
 });

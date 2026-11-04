@@ -17,9 +17,12 @@ import {
   validateMetricAggregatedSummary,
   applyKAnonymitySuppression,
   computeSafePopulationDisplay,
+  buildDashboardMetricsViewModel,
+  assertDashboardExcludesIndividualDetail,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
+  type DashboardMetricsViewModel,
 } from "./administration.js";
 
 describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de privacidad", () => {
@@ -518,6 +521,157 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       const result = validateMetricAggregatedSummary(summary);
       expect(result.success).toBe(true);
       expect(result.data?.isSuppressed).toBe(true);
+    });
+  });
+
+  describe("9. Tarea CM-ADM-004: Dashboard agregado, garantía de grupos ocultos no-cero y exclusión de detalle individual (Spec S4)", () => {
+    const baseSummary: MetricAggregatedSummaryDto = {
+      period: {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      },
+      disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+      isSuppressed: false,
+      uniqueUsersCount: 150,
+      displayUsersCount: 150,
+      totals: {
+        [MetricEventCode.ASSESSMENT_STARTED]: 40,
+        [MetricEventCode.ASSESSMENT_COMPLETED]: 35,
+        [MetricEventCode.SIMULATOR_ACCESSED]: 25,
+        [MetricEventCode.RESOURCE_ACCESSED]: 60,
+        [MetricEventCode.QR_PASS_GENERATED]: 20,
+        [MetricEventCode.QR_PASS_CONSULTED]: 18,
+        [MetricEventCode.QR_PASS_ATTENDED]: 15,
+        [MetricEventCode.COPILOT_INTERACTION_RECORDED]: 80,
+      },
+      byModule: {
+        [MetricModuleCode.ASSESSMENT]: { totalEvents: 75, errors: 0, avgLatencyMs: 120 },
+        [MetricModuleCode.SIMULATOR]: { totalEvents: 25, errors: 1, avgLatencyMs: 250 },
+        [MetricModuleCode.LIBRARY]: { totalEvents: 60, errors: 0, avgLatencyMs: 45 },
+        [MetricModuleCode.PREPARATION]: { totalEvents: 10, errors: 0, avgLatencyMs: 80 },
+        [MetricModuleCode.QR]: { totalEvents: 53, errors: 0, avgLatencyMs: 15 },
+        [MetricModuleCode.COPILOT]: { totalEvents: 80, errors: 2, avgLatencyMs: 850 },
+        [MetricModuleCode.SYSTEM]: { totalEvents: 0, errors: 0 },
+      },
+      byFaculty: [
+        {
+          key: "FAC_INGENIERIA",
+          totalEvents: 80,
+          uniqueUsersCount: 90,
+          suppressed: false,
+          displayValue: 90,
+        },
+        {
+          key: "FAC_MEDICINA",
+          totalEvents: 30,
+          uniqueUsersCount: 35,
+          suppressed: false,
+          displayValue: 35,
+        },
+        {
+          key: "FAC_EDUCACION",
+          totalEvents: 15,
+          uniqueUsersCount: 18,
+          suppressed: true,
+          displayValue: RESIDUAL_PROTECTION_LABEL,
+          suppressionReason: "RESIDUAL_DIFFERENCE_PROTECTION",
+        },
+        {
+          key: "FAC_ARQUITECTURA",
+          totalEvents: 6,
+          uniqueUsersCount: null,
+          suppressed: true,
+          displayValue: SUPPRESSED_DISPLAY_LABEL,
+          suppressionReason: "PRIMARY_SMALL_GROUP",
+        },
+      ],
+      byCampus: [
+        {
+          key: "CAMPUS_CENTRAL",
+          totalEvents: 120,
+          uniqueUsersCount: 140,
+          suppressed: false,
+          displayValue: 140,
+        },
+        {
+          key: "CAMPUS_FILIAL_SUR",
+          totalEvents: 8,
+          uniqueUsersCount: null,
+          suppressed: true,
+          displayValue: SUPPRESSED_DISPLAY_LABEL,
+          suppressionReason: "PRIMARY_SMALL_GROUP",
+        },
+      ],
+      generatedAt: "2026-11-03T23:00:00.000Z",
+    };
+
+    it("UI reproduce payload agregado fielmente en tarjetas y módulos (S4)", () => {
+      const vm = buildDashboardMetricsViewModel(baseSummary);
+
+      expect(vm.cards.totalUsers.value).toBe(150);
+      expect(vm.cards.totalUsers.isSuppressed).toBe(false);
+      expect(vm.cards.assessmentsStarted.value).toBe(40);
+      expect(vm.cards.assessmentsCompleted.value).toBe(35);
+      expect(vm.cards.simulatorSessions.value).toBe(25);
+      expect(vm.cards.resourcesConsulted.value).toBe(60);
+      expect(vm.cards.qrPassesGenerated.value).toBe(20);
+      expect(vm.cards.qrPassesConsulted.value).toBe(18);
+      expect(vm.cards.qrPassesAttended.value).toBe(15);
+      expect(vm.cards.copilotInteractions.value).toBe(80);
+
+      // Verificación de observabilidad de módulos
+      const copilotMod = vm.modulesObservability.find((m) => m.module === MetricModuleCode.COPILOT);
+      expect(copilotMod).toBeDefined();
+      expect(copilotMod?.totalEvents).toBe(80);
+      expect(copilotMod?.errors).toBe(2);
+      expect(copilotMod?.avgLatencyMs).toBe("850 ms");
+
+      // Verificación de disclaimer legal
+      expect(vm.legalDisclaimer).toContain("Ley N° 30947");
+      expect(vm.kAnonymityNotice).toContain("menos de 10 usuarios distintos");
+    });
+
+    it("garantiza que los grupos ocultos NO se vuelven cero bajo ninguna circunstancia (S4)", () => {
+      const vm = buildDashboardMetricsViewModel(baseSummary);
+
+      const suppressedFaculties = vm.demographics.faculties.filter((f) => f.isSuppressed);
+      expect(suppressedFaculties.length).toBeGreaterThanOrEqual(2);
+
+      for (const fac of suppressedFaculties) {
+        // Regla estricta S4: un grupo oculto JAMÁS debe mostrarse como 0 ni "0", pues falsearía la presencia institucional
+        expect(fac.displayValue).not.toBe(0);
+        expect(fac.displayValue).not.toBe("0");
+        expect([SUPPRESSED_DISPLAY_LABEL, RESIDUAL_PROTECTION_LABEL]).toContain(fac.displayValue);
+      }
+
+      const suppressedCampuses = vm.demographics.campuses.filter((c) => c.isSuppressed);
+      expect(suppressedCampuses.length).toBeGreaterThanOrEqual(1);
+
+      for (const camp of suppressedCampuses) {
+        expect(camp.displayValue).not.toBe(0);
+        expect(camp.displayValue).not.toBe("0");
+        expect([SUPPRESSED_DISPLAY_LABEL, RESIDUAL_PROTECTION_LABEL]).toContain(camp.displayValue);
+      }
+    });
+
+    it("admin no obtiene detalle individual y el validador rechaza cualquier intrusión de PII o datos clínicos (S4)", () => {
+      const vm = buildDashboardMetricsViewModel(baseSummary);
+
+      // El view-model legítimo pasa sin lanzar excepciones
+      expect(() => assertDashboardExcludesIndividualDetail(vm)).not.toThrow();
+
+      // Si por error se intentara colar un ID de estudiante, correo, o puntaje clínico
+      const taintedVm1 = { ...vm, studentId: "usr_student_xyz123" };
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm1)).toThrow(/Propiedad prohibida/);
+
+      const taintedVm2 = { ...vm, email: "alumno@universidad.edu.pe" };
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm2)).toThrow(/Propiedad prohibida/);
+
+      const taintedVm3 = { ...vm, phq9Score: 18 };
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm3)).toThrow(/Propiedad prohibida/);
+
+      const taintedVm4 = { ...vm, clinicalDiagnosis: "Depresión moderada" };
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm4)).toThrow(/Propiedad prohibida/);
     });
   });
 });

@@ -179,6 +179,174 @@ export interface MetricAggregatedSummaryDto {
 }
 
 /**
+ * Modelo de vista seguro para el panel de visualización administrativa (CM-ADM-004 / S4 / HU-ADMIN-03)
+ */
+export interface DashboardMetricsViewModel {
+  period: {
+    startDate: string;
+    endDate: string;
+    label: string;
+  };
+  legalDisclaimer: string;
+  kAnonymityNotice: string;
+  cards: {
+    totalUsers: { label: string; value: string | number; isSuppressed: boolean };
+    assessmentsStarted: { label: string; value: number };
+    assessmentsCompleted: { label: string; value: number };
+    simulatorSessions: { label: string; value: number };
+    resourcesConsulted: { label: string; value: number };
+    qrPassesGenerated: { label: string; value: number };
+    qrPassesConsulted: { label: string; value: number };
+    qrPassesAttended: { label: string; value: number };
+    copilotInteractions: { label: string; value: number };
+  };
+  modulesObservability: Array<{
+    module: MetricModuleCode;
+    label: string;
+    totalEvents: number;
+    errors: number;
+    avgLatencyMs: number | string;
+  }>;
+  demographics: {
+    faculties: Array<{
+      key: string;
+      label: string;
+      displayValue: string | number;
+      isSuppressed: boolean;
+      suppressionReason?: string;
+    }>;
+    campuses: Array<{
+      key: string;
+      label: string;
+      displayValue: string | number;
+      isSuppressed: boolean;
+      suppressionReason?: string;
+    }>;
+  };
+  generatedAt: string;
+}
+
+/**
+ * Transforma un resumen agregado en un modelo de vista seguro para el panel administrativo.
+ * Regla S4: "UI reproduce payload agregado; grupos ocultos no se vuelven cero; admin no obtiene detalle individual".
+ */
+export function buildDashboardMetricsViewModel(
+  summary: MetricAggregatedSummaryDto,
+): DashboardMetricsViewModel {
+  const start = new Date(summary.period.startDate).toLocaleDateString("es-PE");
+  const end = new Date(summary.period.endDate).toLocaleDateString("es-PE");
+
+  const moduleLabels: Record<MetricModuleCode, string> = {
+    [MetricModuleCode.ASSESSMENT]: "Evaluaciones e Instrumentos",
+    [MetricModuleCode.SIMULATOR]: "Simulador de Primera Consulta",
+    [MetricModuleCode.LIBRARY]: "Biblioteca de Psicoeducación",
+    [MetricModuleCode.PREPARATION]: "Fichas de Preparación",
+    [MetricModuleCode.QR]: "Pases QR Voluntarios",
+    [MetricModuleCode.COPILOT]: "Copiloto de Orientación",
+    [MetricModuleCode.SYSTEM]: "Infraestructura del Sistema",
+  };
+
+  const modulesObservability = Object.values(MetricModuleCode).map((mod) => {
+    const data = summary.byModule[mod];
+    return {
+      module: mod,
+      label: moduleLabels[mod] || mod,
+      totalEvents: data?.totalEvents || 0,
+      errors: data?.errors || 0,
+      avgLatencyMs: data?.avgLatencyMs !== undefined ? `${data.avgLatencyMs} ms` : "N/D",
+    };
+  });
+
+  // Regla S4: Grupos ocultos no se vuelven cero (se muestran con etiqueta de supresión, jamás como 0)
+  const mapGroup = (g: MetricGroupEntryDto) => {
+    let displayVal: string | number = g.displayValue;
+    if (g.suppressed) {
+      // Garantía estricta S4: bajo ninguna circunstancia un grupo oculto puede convertirse en 0 o "0"
+      displayVal = g.suppressionReason === "RESIDUAL_DIFFERENCE_PROTECTION"
+        ? RESIDUAL_PROTECTION_LABEL
+        : SUPPRESSED_DISPLAY_LABEL;
+    }
+    return {
+      key: g.key,
+      label: g.key.replace(/_/g, " "),
+      displayValue: displayVal,
+      isSuppressed: g.suppressed,
+      suppressionReason: g.suppressionReason,
+    };
+  };
+
+  const faculties = (summary.byFaculty || []).map(mapGroup);
+  const campuses = (summary.byCampus || []).map(mapGroup);
+
+  const viewModel: DashboardMetricsViewModel = {
+    period: {
+      startDate: summary.period.startDate,
+      endDate: summary.period.endDate,
+      label: `${start} — ${end}`,
+    },
+    legalDisclaimer: summary.disclaimer,
+    kAnonymityNotice:
+      "Por protección de privacidad estudiantil (Ley N° 29733 / DOC-22 §8), los grupos demográficos con menos de 10 usuarios distintos se encuentran suprimidos (< 10).",
+    cards: {
+      totalUsers: {
+        label: "Usuarios Únicos Estimados",
+        value: summary.displayUsersCount,
+        isSuppressed: summary.isSuppressed,
+      },
+      assessmentsStarted: {
+        label: "Evaluaciones Iniciadas",
+        value: summary.totals[MetricEventCode.ASSESSMENT_STARTED] || 0,
+      },
+      assessmentsCompleted: {
+        label: "Evaluaciones Completadas",
+        value: summary.totals[MetricEventCode.ASSESSMENT_COMPLETED] || 0,
+      },
+      simulatorSessions: {
+        label: "Uso de Simulador",
+        value: summary.totals[MetricEventCode.SIMULATOR_ACCESSED] || 0,
+      },
+      resourcesConsulted: {
+        label: "Recursos Psicoeducativos",
+        value: summary.totals[MetricEventCode.RESOURCE_ACCESSED] || 0,
+      },
+      qrPassesGenerated: {
+        label: "Pases QR Generados",
+        value: summary.totals[MetricEventCode.QR_PASS_GENERATED] || 0,
+      },
+      qrPassesConsulted: {
+        label: "Pases QR Consultados",
+        value: summary.totals[MetricEventCode.QR_PASS_CONSULTED] || 0,
+      },
+      qrPassesAttended: {
+        label: "Atenciones Registradas",
+        value: summary.totals[MetricEventCode.QR_PASS_ATTENDED] || 0,
+      },
+      copilotInteractions: {
+        label: "Interacciones del Copiloto",
+        value: summary.totals[MetricEventCode.COPILOT_INTERACTION_RECORDED] || 0,
+      },
+    },
+    modulesObservability,
+    demographics: {
+      faculties,
+      campuses,
+    },
+    generatedAt: summary.generatedAt,
+  };
+
+  assertDashboardExcludesIndividualDetail(viewModel);
+  return viewModel;
+}
+
+/**
+ * Validador estricto que asegura que el modelo del panel administrativo no contenga datos individuales (S4).
+ */
+export function assertDashboardExcludesIndividualDetail(vm: unknown): void {
+  assertSafeUsageMetricPayload(vm);
+}
+
+
+/**
  * Evalúa si una población cumple el umbral k-anónimo o debe ser suprimida
  */
 export function computeSafePopulationDisplay(
@@ -409,7 +577,13 @@ export function assertSafeUsageMetricPayload(payload: unknown): void {
     for (const [key, val] of Object.entries(obj as Record<string, unknown>)) {
       const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-      if (PROHIBITED_PROPERTY_NAMES.has(normalizedKey)) {
+      const isProhibited =
+        PROHIBITED_PROPERTY_NAMES.has(normalizedKey) ||
+        Array.from(PROHIBITED_PROPERTY_NAMES).some(
+          (p) => p.length >= 4 && normalizedKey.includes(p),
+        );
+
+      if (isProhibited) {
         throw new ProhibitedMetricPayloadError(
           `Propiedad prohibida "${key}" detectada en payload de métrica: prohíbe datos personales o respuestas clínicas (S1, RF-ADMIN-03).`,
         );
