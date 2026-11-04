@@ -17,7 +17,7 @@ Branch: `feature/f9-quality-verification`
 
 - [x] **CM-QAL-001**: Verificar accesibilidad en todos los flujos (linked `S1`, route `inline`, commit `de47065`)
 - [x] **CM-QAL-002**: Medir rendimiento con protocolo reproducible (linked `S2`, route `inline`, commit `a208063`)
-- [ ] **CM-QAL-003**: Verificar conexión lenta y reintentos (linked `S3`, route `inline`, commit `pending`)
+- [x] **CM-QAL-003**: Verificar conexión lenta y reintentos (linked `S3`, route `inline`, commit `c93f503`)
 - [ ] **CM-QAL-004**: Verificar móvil y navegadores soportados (linked `S4`, route `inline`, commit `pending`)
 - [ ] **CM-QAL-005**: Auditar seguridad integrada y privacidad (linked `S5`, route `inline`, commit `pending`)
 - [ ] **CM-QAL-006**: Comprobar arquitectura y contratos completos (linked `S6`, route `inline`, commit `pending`)
@@ -29,3 +29,4 @@ Branch: `feature/f9-quality-verification`
 - **L1 (Original):** "adelante" -> Autorización explícita para iniciar el Bloque F9 (Verificación Integrada de Calidad) con ejecución estricta tarea por tarea bajo TDD y ODD, iniciando con CM-QAL-001.
 - **L2 (CM-QAL-001 Completado):** Verificación integral de accesibilidad web (WCAG 2.1 AA / RNF-ACC-01 a RNF-ACC-08). Corregidos DEF-ACC-01 (tecla Escape en modal de privacidad) y DEF-ACC-02 (aria-hidden decorativo en home). Creada suite apps/web/src/app/accessibility.spec.tsx (17/17 pruebas pasadas), reporte docs/accesibilidad/reporte-auditoria-accesibilidad-wcag.md y evidencia docs/evidencias/qal-001-accessibility-verification-and-audit.md. Commit de feature: de47065.
 - **L3 (CM-QAL-002 Completado):** Protocolo reproducible de medición de rendimiento (Spec S2 / RNF-PERF-01 a RNF-PERF-07 / HU-QA-07). N=50 muestras por criterio con warmup y monotonic clock. Regla anti-muestreo trivial (N<30 rechazado). 100% de criterios en PASS con p95 muy por debajo de los SLAs. Suite tests/performance/performance-benchmark.spec.ts (10/10 pruebas pasadas), script ejecutable tests/performance/run-benchmark.ts, reporte docs/rendimiento/protocolo-y-reporte-rendimiento-p95.md y evidencia docs/evidencias/qal-002-reproducible-performance-and-p95-metrics.md. Commit de feature: a208063.
+- **L4 (CM-QAL-003 Completado):** Verificación de conexión lenta, reintentos y resiliencia (Spec S3 / RNF-PERF-08 / RNF-USE-06 / RNF-USE-07). Preservación de confirmados ante caídas en lote, protección de borradores contra descarte, prevención de doble clic con botones deshabilitados, idempotencia de pases QR (PREVIEW_ALREADY_CONSUMED) y supresión absoluta de stack traces en cliente. Suite apps/web/src/app/resilience-network.spec.tsx (5/5 pasadas, 125/125 en apps/web), evidencia docs/evidencias/qal-003-slow-connection-and-retries.md. Commit de feature: c93f503.
