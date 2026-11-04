@@ -965,3 +965,318 @@ export function formatAggregatedMetricsToCsv(summary: MetricAggregatedSummaryDto
 
   return lines.join("\r\n");
 }
+
+/**
+ * Parámetros de consulta para auditoría administrativa (CM-ADM-007 / S7 / RF-ADMIN-04)
+ */
+export interface AdminAuditQueryDto {
+  startDate?: string;
+  endDate?: string;
+  action?: string;
+  entityType?: string;
+  actorId?: string;
+  outcome?: string;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Lista blanca de campos de consulta permitidos para auditoría administrativa (S7)
+ */
+export const ALLOWED_ADMIN_AUDIT_QUERY_KEYS = new Set([
+  "startDate",
+  "endDate",
+  "action",
+  "entityType",
+  "actorId",
+  "outcome",
+  "page",
+  "limit",
+]);
+
+/**
+ * Validador de consulta de auditoría administrativa (RF-ADMIN-04, HU-ADMIN-04, S7)
+ * Regla S7: "Query ajena no filtra identidad excesiva; filtros fuera de catálogo rechazados".
+ */
+export function validateAdminAuditQuery(data: unknown): ValidationResult<AdminAuditQueryDto> {
+  if (!data || typeof data !== "object") {
+    return { success: false, error: "La consulta de auditoría debe ser un objeto." };
+  }
+
+  const record = data as Record<string, unknown>;
+
+  // Rechazo estricto de filtros extra o fuera de catálogo
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_ADMIN_AUDIT_QUERY_KEYS.has(key)) {
+      return {
+        success: false,
+        error: `Filtro de auditoría no permitido: '${key}' (S7).`,
+      };
+    }
+  }
+
+  let startIso: string | undefined;
+  let endIso: string | undefined;
+
+  if (record.startDate !== undefined && record.startDate !== null) {
+    if (typeof record.startDate !== "string") {
+      return { success: false, error: "startDate debe ser un string con fecha ISO válida." };
+    }
+    const t = new Date(record.startDate).getTime();
+    if (isNaN(t)) {
+      return { success: false, error: "startDate no es una fecha válida." };
+    }
+    startIso = new Date(t).toISOString();
+  }
+
+  if (record.endDate !== undefined && record.endDate !== null) {
+    if (typeof record.endDate !== "string") {
+      return { success: false, error: "endDate debe ser un string con fecha ISO válida." };
+    }
+    const t = new Date(record.endDate).getTime();
+    if (isNaN(t)) {
+      return { success: false, error: "endDate no es una fecha válida." };
+    }
+    endIso = new Date(t).toISOString();
+  }
+
+  if (startIso && endIso && new Date(startIso).getTime() > new Date(endIso).getTime()) {
+    return { success: false, error: "startDate no puede ser posterior a endDate." };
+  }
+
+  let page = 1;
+  if (record.page !== undefined && record.page !== null) {
+    const parsedPage = typeof record.page === "number" ? record.page : parseInt(String(record.page), 10);
+    if (isNaN(parsedPage) || parsedPage < 1) {
+      return { success: false, error: "El número de página debe ser un entero mayor o igual a 1." };
+    }
+    page = parsedPage;
+  }
+
+  let limit = 20;
+  if (record.limit !== undefined && record.limit !== null) {
+    const parsedLimit = typeof record.limit === "number" ? record.limit : parseInt(String(record.limit), 10);
+    if (isNaN(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+      return { success: false, error: "El límite de registros debe ser un entero entre 1 y 100." };
+    }
+    limit = parsedLimit;
+  }
+
+  const validateIdentifier = (val: unknown, name: string): ValidationResult<string | undefined> => {
+    if (val === undefined || val === null) return { success: true, data: undefined };
+    if (typeof val !== "string" || !val.trim()) {
+      return { success: false, error: `${name} debe ser un texto no vacío.` };
+    }
+    const trimmed = val.trim();
+    if (!/^[A-Za-z0-9_.:-]{2,100}$/.test(trimmed)) {
+      return { success: false, error: `${name} contiene caracteres no permitidos o longitud inválida.` };
+    }
+    return { success: true, data: trimmed };
+  };
+
+  const actionRes = validateIdentifier(record.action, "action");
+  if (!actionRes.success) return { success: false, error: actionRes.error };
+
+  const entityTypeRes = validateIdentifier(record.entityType, "entityType");
+  if (!entityTypeRes.success) return { success: false, error: entityTypeRes.error };
+
+  const actorIdRes = validateIdentifier(record.actorId, "actorId");
+  if (!actorIdRes.success) return { success: false, error: actorIdRes.error };
+
+  const outcomeRes = validateIdentifier(record.outcome, "outcome");
+  if (!outcomeRes.success) return { success: false, error: outcomeRes.error };
+
+  return {
+    success: true,
+    data: {
+      startDate: startIso,
+      endDate: endIso,
+      action: actionRes.data,
+      entityType: entityTypeRes.data,
+      actorId: actorIdRes.data,
+      outcome: outcomeRes.data,
+      page,
+      limit,
+    },
+  };
+}
+
+/**
+ * Evento de auditoría administrativo sanitizado (CM-ADM-007 / S7 / RF-ADMIN-04)
+ */
+export interface SanitizedAdminAuditEventDto {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  actorId: string | null;
+  actorRole: string | null;
+  outcome: string;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+/**
+ * Lista negra de claves que representan secretos o credenciales técnicas
+ */
+export const PROHIBITED_AUDIT_SECRET_KEYS = new Set([
+  "password",
+  "passwordhash",
+  "token",
+  "sessiontoken",
+  "refreshtoken",
+  "secret",
+  "secretkey",
+  "apikey",
+  "aeskey",
+  "jwt",
+  "salt",
+  "otp",
+  "cookie",
+  "credential",
+  "privatekey",
+]);
+
+/**
+ * Lista negra de claves que representan cuerpo clínico o narrativas de fichas
+ */
+export const PROHIBITED_AUDIT_CLINICAL_BODY_KEYS = new Set([
+  "body",
+  "topics",
+  "concerns",
+  "goals",
+  "questions",
+  "clinicalnotes",
+  "notes",
+  "answers",
+  "itemresponses",
+  "phq9",
+  "gad7",
+  "score",
+  "scores",
+  "symptoms",
+  "narrative",
+  "diagnosis",
+  "prompttext",
+  "responsetext",
+  "confidentialnote",
+  "studentname",
+  "fullname",
+  "dni",
+  "phone",
+]);
+
+/**
+ * Sanitiza recursivamente la metadata de auditoría para el administrador (CM-ADM-007 / S7)
+ * Regla S7: "Admin no ve cuerpo de ficha; query ajena no filtra identidad excesiva; salida sin secretos".
+ */
+export function sanitizeAuditMetadataForAdmin(
+  metadata: unknown,
+): Record<string, unknown> | null {
+  if (!metadata || typeof metadata !== "object") {
+    return null;
+  }
+
+  const cleaned: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(metadata as Record<string, unknown>)) {
+    const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+    // 1. Salida sin secretos: eliminar cualquier secreto, token o hash
+    const isSecret =
+      PROHIBITED_AUDIT_SECRET_KEYS.has(normalizedKey) ||
+      Array.from(PROHIBITED_AUDIT_SECRET_KEYS).some(
+        (sec) => sec.length >= 4 && normalizedKey.includes(sec),
+      );
+    if (isSecret) {
+      continue; // Excluido totalmente de la salida para el admin
+    }
+
+    // 2. Admin no ve cuerpo de ficha: eliminar cuerpo de ficha, respuestas clínicas y narrativas
+    const isClinicalBody =
+      PROHIBITED_AUDIT_CLINICAL_BODY_KEYS.has(normalizedKey) ||
+      Array.from(PROHIBITED_AUDIT_CLINICAL_BODY_KEYS).some(
+        (clin) => clin.length >= 4 && normalizedKey.includes(clin),
+      );
+    if (isClinicalBody) {
+      continue; // Excluido totalmente de la salida para el admin
+    }
+
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      const sanitizedChild = sanitizeAuditMetadataForAdmin(value);
+      if (sanitizedChild && Object.keys(sanitizedChild).length > 0) {
+        cleaned[key] = sanitizedChild;
+      }
+    } else if (Array.isArray(value)) {
+      const sanitizedArray = value
+        .map((item) => (typeof item === "object" && item !== null ? sanitizeAuditMetadataForAdmin(item) : item))
+        .filter((item) => item !== null && item !== undefined);
+      if (sanitizedArray.length > 0) {
+        cleaned[key] = sanitizedArray;
+      }
+    } else {
+      cleaned[key] = value;
+    }
+  }
+
+  return Object.keys(cleaned).length > 0 ? cleaned : null;
+}
+
+/**
+ * Transforma un registro de auditoría en bruto en un DTO sanitizado y seguro para el panel administrativo (S7)
+ */
+export function sanitizeAuditEventForAdmin(event: unknown): SanitizedAdminAuditEventDto {
+  if (!event || typeof event !== "object") {
+    throw new Error("El evento de auditoría debe ser un objeto válido.");
+  }
+
+  const raw = event as Record<string, unknown>;
+  const id = String(raw.id || "");
+  const action = String(raw.action || "");
+  const entityType = String(raw.entityType || "");
+  const entityId = raw.entityId !== undefined && raw.entityId !== null ? String(raw.entityId) : null;
+  const actorId = raw.actorId !== undefined && raw.actorId !== null ? String(raw.actorId) : null;
+  const actorRole = raw.actorRole !== undefined && raw.actorRole !== null ? String(raw.actorRole) : null;
+  const outcome = String(raw.outcome || "SUCCESS");
+  const createdAt = raw.createdAt instanceof Date ? raw.createdAt.toISOString() : String(raw.createdAt || new Date().toISOString());
+
+  const sanitizedMetadata = sanitizeAuditMetadataForAdmin(raw.metadata);
+
+  const dto: SanitizedAdminAuditEventDto = {
+    id,
+    action,
+    entityType,
+    entityId,
+    actorId,
+    actorRole,
+    outcome,
+    metadata: sanitizedMetadata,
+    createdAt,
+  };
+
+  assertAdminAuditEventExcludesSecretsAndClinicalBody(dto);
+  return dto;
+}
+
+/**
+ * Valida de forma rigurosa que el evento de auditoría no exponga secretos ni cuerpo de fichas clínicas (S7)
+ */
+export function assertAdminAuditEventExcludesSecretsAndClinicalBody(event: unknown): void {
+  if (!event || typeof event !== "object") return;
+
+  const jsonStr = JSON.stringify(event).toLowerCase();
+
+  // 1. Prohibición estricta de secretos
+  for (const secretToken of PROHIBITED_AUDIT_SECRET_KEYS) {
+    if (jsonStr.includes(`"${secretToken}"`) || jsonStr.includes(`"${secretToken}":`)) {
+      throw new Error(`Secreto detectado en evento de auditoría: "${secretToken}" no permitido en salida administrativa (S7).`);
+    }
+  }
+
+  // 2. Prohibición estricta de cuerpo de ficha y datos clínicos
+  for (const clinicalToken of PROHIBITED_AUDIT_CLINICAL_BODY_KEYS) {
+    if (jsonStr.includes(`"${clinicalToken}"`) || jsonStr.includes(`"${clinicalToken}":`)) {
+      throw new Error(`Cuerpo clínico o dato personal detectado en auditoría: "${clinicalToken}" prohibido para administrador (S7).`);
+    }
+  }
+}

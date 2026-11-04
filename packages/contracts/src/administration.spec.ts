@@ -22,10 +22,15 @@ import {
   sanitizeCsvCell,
   formatAggregatedMetricsToCsv,
   ALLOWED_METRIC_QUERY_KEYS,
+  validateAdminAuditQuery,
+  sanitizeAuditEventForAdmin,
+  assertAdminAuditEventExcludesSecretsAndClinicalBody,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
   type DashboardMetricsViewModel,
+  type AdminAuditQueryDto,
+  type SanitizedAdminAuditEventDto,
 } from "./administration.js";
 
 describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de privacidad", () => {
@@ -957,6 +962,173 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,< 10,SI");
       expect(csv).not.toContain("FAC_ARQUITECTURA,0");
       expect(csv).not.toContain("FAC_ARQUITECTURA,4");
+    });
+  });
+
+  describe("12. Tarea CM-ADM-007: Auditoría administrativa sin datos clínicos individuales ni secretos (Spec S7)", () => {
+    it("validateAdminAuditQuery debe rechazar filtros extra o fuera de catálogo (S7: query ajena no filtra identidad excesiva)", () => {
+      // Intento de inyectar filtros no autorizados para extraer identidad excesiva
+      const tainted1 = {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+        studentDni: "77665544",
+      };
+      const res1 = validateAdminAuditQuery(tainted1);
+      expect(res1.success).toBe(false);
+      expect(res1.error).toContain("Filtro de auditoría no permitido: 'studentDni' (S7).");
+
+      const tainted2 = {
+        action: "PREPARATION_SHEET_CREATED",
+        clinicalDiagnosis: "ansiedad",
+      };
+      const res2 = validateAdminAuditQuery(tainted2);
+      expect(res2.success).toBe(false);
+      expect(res2.error).toContain("Filtro de auditoría no permitido: 'clinicalDiagnosis' (S7).");
+
+      // Validación de rango de fechas
+      const invalidDates = {
+        startDate: "2026-12-01T00:00:00.000Z",
+        endDate: "2026-11-01T00:00:00.000Z",
+      };
+      const resDates = validateAdminAuditQuery(invalidDates);
+      expect(resDates.success).toBe(false);
+      expect(resDates.error).toContain("startDate no puede ser posterior a endDate.");
+
+      // Validación de límites de paginación
+      const invalidLimit = { limit: 500 };
+      const resLimit = validateAdminAuditQuery(invalidLimit);
+      expect(resLimit.success).toBe(false);
+      expect(resLimit.error).toContain("El límite de registros debe ser un entero entre 1 y 100.");
+    });
+
+    it("validateAdminAuditQuery debe aceptar consultas con filtros legítimos y paginación por defecto (S7)", () => {
+      const validQuery = {
+        action: "PREPARATION_SHEET_CREATED",
+        entityType: "PREPARATION_SHEET",
+        outcome: "SUCCESS",
+        page: 2,
+        limit: 15,
+      };
+
+      const res = validateAdminAuditQuery(validQuery);
+      expect(res.success).toBe(true);
+      expect(res.data?.action).toBe("PREPARATION_SHEET_CREATED");
+      expect(res.data?.page).toBe(2);
+      expect(res.data?.limit).toBe(15);
+    });
+
+    it("sanitizeAuditEventForAdmin garantiza que el admin no ve el cuerpo de la ficha ni datos clínicos (S7)", () => {
+      const rawEvent = {
+        id: "evt-audit-101",
+        action: "PREPARATION_SHEET_CREATED",
+        entityType: "PREPARATION_SHEET",
+        entityId: "sheet-uuid-999",
+        actorId: "usr_student_123",
+        actorRole: "STUDENT",
+        outcome: "SUCCESS",
+        metadata: {
+          sheetId: "sheet-uuid-999",
+          status: "CREATED",
+          topics: ["ansiedad", "estrés académico"],
+          concerns: "Tengo mucho miedo de reprobar el examen final",
+          clinicalNotes: "Observación psicológica confidencial",
+          answers: [1, 2, 3],
+          phq9: { score: 14, severity: "moderada" },
+        },
+        createdAt: new Date("2026-11-03T10:00:00.000Z"),
+      };
+
+      const sanitized = sanitizeAuditEventForAdmin(rawEvent);
+
+      // Verificación de datos operativos preservados
+      expect(sanitized.id).toBe("evt-audit-101");
+      expect(sanitized.action).toBe("PREPARATION_SHEET_CREATED");
+      expect(sanitized.entityType).toBe("PREPARATION_SHEET");
+      expect(sanitized.entityId).toBe("sheet-uuid-999");
+      expect(sanitized.metadata?.sheetId).toBe("sheet-uuid-999");
+      expect(sanitized.metadata?.status).toBe("CREATED");
+
+      // Regla S7: Admin NO ve cuerpo de ficha ni datos clínicos
+      expect(sanitized.metadata?.topics).toBeUndefined();
+      expect(sanitized.metadata?.concerns).toBeUndefined();
+      expect(sanitized.metadata?.clinicalNotes).toBeUndefined();
+      expect(sanitized.metadata?.answers).toBeUndefined();
+      expect(sanitized.metadata?.phq9).toBeUndefined();
+
+      // Pasa la aserción estricta sin lanzar errores
+      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(sanitized)).not.toThrow();
+    });
+
+    it("sanitizeAuditEventForAdmin garantiza salida sin secretos (S7: salida sin secretos)", () => {
+      const rawEvent = {
+        id: "evt-audit-102",
+        action: "AUTH_LOGIN_SUCCESS",
+        entityType: "SESSION",
+        entityId: "sess-uuid-555",
+        actorId: "usr_admin_1",
+        actorRole: "ADMIN",
+        outcome: "SUCCESS",
+        metadata: {
+          requestId: "req-xyz-789",
+          ipHash: "ip_hash_abc123",
+          token: "jwt.secret.token.here",
+          passwordHash: "$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW",
+          apiKey: "secret_api_key_456",
+          jwt: "bearer_token",
+          otp: "123456",
+          salt: "random_salt_value",
+        },
+        createdAt: new Date("2026-11-03T11:00:00.000Z"),
+      };
+
+      const sanitized = sanitizeAuditEventForAdmin(rawEvent);
+
+      // Metadatos operacionales legítimos preservados
+      expect(sanitized.metadata?.requestId).toBe("req-xyz-789");
+      expect(sanitized.metadata?.ipHash).toBe("ip_hash_abc123");
+
+      // Regla S7: Salida SIN secretos
+      expect(sanitized.metadata?.token).toBeUndefined();
+      expect(sanitized.metadata?.passwordHash).toBeUndefined();
+      expect(sanitized.metadata?.apiKey).toBeUndefined();
+      expect(sanitized.metadata?.jwt).toBeUndefined();
+      expect(sanitized.metadata?.otp).toBeUndefined();
+      expect(sanitized.metadata?.salt).toBeUndefined();
+
+      // Pasa la aserción estricta
+      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(sanitized)).not.toThrow();
+    });
+
+    it("assertAdminAuditEventExcludesSecretsAndClinicalBody rechaza intrusión de secretos o texto clínico (S7)", () => {
+      const taintedSecret = {
+        id: "evt-1",
+        action: "LOGIN",
+        entityType: "USER",
+        entityId: "1",
+        actorId: "1",
+        actorRole: "ADMIN",
+        outcome: "SUCCESS",
+        metadata: { token: "leak" },
+        createdAt: new Date().toISOString(),
+      };
+      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(taintedSecret)).toThrow(
+        /Secreto detectado en evento de auditoría/,
+      );
+
+      const taintedClinical = {
+        id: "evt-2",
+        action: "SHEET",
+        entityType: "PREPARATION_SHEET",
+        entityId: "1",
+        actorId: "1",
+        actorRole: "STUDENT",
+        outcome: "SUCCESS",
+        metadata: { clinicalNotes: "diagnóstico reservado" },
+        createdAt: new Date().toISOString(),
+      };
+      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(taintedClinical)).toThrow(
+        /Cuerpo clínico o dato personal detectado en auditoría/,
+      );
     });
   });
 });

@@ -1,6 +1,6 @@
 # CM-ADM-007 — Consultar auditoría con filtros minimizados
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-007-admin-audit-without-clinical-data.md](../../evidencias/adm-007-admin-audit-without-clinical-data.md).
 
 ## Preparación
 
