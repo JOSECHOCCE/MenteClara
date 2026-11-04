@@ -190,3 +190,156 @@ export function assertDraftApplicationDoesNotAutoShare(
   return true;
 }
 
+/**
+ * ==============================================================================
+ * Aislamiento de Borradores y Preservación de Origen (CM-LLM-009 / Spec S13)
+ * ==============================================================================
+ */
+
+/**
+ * Resuelve el origen resultante de una ficha de preparación.
+ * Si se modificó manualmente sobre un borrador LLM, la fuente se preserva como MIXED.
+ * Si se aplica sin cambios, la fuente es LLM_DRAFT.
+ * Si es redacción manual sin borrador previo, es MANUAL.
+ * Si la ficha previa ya era MIXED, permanece MIXED.
+ */
+export function resolvePreparationSheetSource(opts: {
+  currentSource?: PreparationSheetSource | string;
+  isFromLlmDraft: boolean;
+  hasManualEdits?: boolean;
+}): PreparationSheetSource {
+  if (opts.currentSource === PreparationSheetSource.MIXED) {
+    return PreparationSheetSource.MIXED;
+  }
+  if (opts.isFromLlmDraft) {
+    return opts.hasManualEdits
+      ? PreparationSheetSource.MIXED
+      : PreparationSheetSource.LLM_DRAFT;
+  }
+  if (
+    opts.currentSource === PreparationSheetSource.LLM_DRAFT &&
+    opts.hasManualEdits
+  ) {
+    return PreparationSheetSource.MIXED;
+  }
+  return PreparationSheetSource.MANUAL;
+}
+
+/**
+ * Plantilla de borrador editable generado para previsualización local (no persistido).
+ * RF-LLM-05/CA-01, Spec S13.
+ */
+export interface PreparationDraftPreview {
+  concerns?: string | null;
+  questions?: string | null;
+  goals?: string | null;
+  selectedTopicIds: string[];
+  source: PreparationSheetSource;
+  isDraft: true;
+  persisted: false;
+}
+
+/**
+ * Genera una plantilla de borrador con secciones editables sugeridas.
+ */
+export function createPreparationDraftPreview(opts?: {
+  concerns?: string | null;
+  questions?: string | null;
+  goals?: string | null;
+  selectedTopicIds?: string[];
+}): PreparationDraftPreview {
+  return {
+    concerns:
+      opts?.concerns ??
+      "Identificar qué situación me genera mayor inquietud académica o personal para conversar en consulta.",
+    questions:
+      opts?.questions ??
+      "¿Cómo se maneja la confidencialidad de la consulta? ¿Qué pautas iniciales puedo seguir esta semana?",
+    goals:
+      opts?.goals ??
+      "Aprender a gestionar el estrés ante evaluaciones y regular mis horarios de descanso.",
+    selectedTopicIds: opts?.selectedTopicIds ?? [],
+    source: PreparationSheetSource.LLM_DRAFT,
+    isDraft: true,
+    persisted: false,
+  };
+}
+
+/**
+ * Resultado formal del contrato de acción sobre el borrador.
+ */
+export interface DraftActionOutcome {
+  action: "APPLY" | "DISCARD";
+  persisted: boolean;
+  discarded?: boolean;
+  message: string;
+}
+
+/**
+ * Contrato de acción sobre borrador (Spec S13: "Cancelar no escribe").
+ * Si la acción es DISCARD, garantiza persisted: false y 0 mutaciones en base de datos.
+ */
+export function handleDraftActionContract(
+  action: "APPLY" | "DISCARD",
+): DraftActionOutcome {
+  if (action === "DISCARD") {
+    return {
+      action: "DISCARD",
+      persisted: false,
+      discarded: true,
+      message:
+        "Borrador descartado. No se persistieron datos en la base de datos (Spec S13, HU-QR-02/CA-02).",
+    };
+  }
+  return {
+    action: "APPLY",
+    persisted: true,
+    discarded: false,
+    message: "Borrador aplicado a la ficha privada del estudiante.",
+  };
+}
+
+export class CompletedPreparationSheetProviderLeakError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CompletedPreparationSheetProviderLeakError";
+  }
+}
+
+/**
+ * Validador estricto de privacidad (Spec S13 / RF-LLM-05 / RNF-PRI-10):
+ * Garantiza que una ficha completada o datos personales de preparación
+ * NUNCA se transmitan al proveedor LLM (Gemini).
+ */
+export function assertPreparationSheetNeverSentToProvider(
+  payload: unknown,
+): void {
+  if (!payload || typeof payload !== "object") return;
+  const record = payload as Record<string, unknown>;
+
+  // 1. Detectar campos que indiquen volcado de ficha en payload
+  if (
+    "sheetId" in record ||
+    "preparationSheet" in record ||
+    "expectedRevision" in record
+  ) {
+    throw new CompletedPreparationSheetProviderLeakError(
+      "PRIVACY_VIOLATION: Se intentó enviar una ficha de preparación completada al proveedor LLM (Spec S13, RF-LLM-05).",
+    );
+  }
+
+  // 2. Inspeccionar si userQuery contiene volcados de ficha completada
+  if (typeof record.userQuery === "string") {
+    const text = record.userQuery.toLowerCase();
+    if (
+      text.includes("fichaid:") ||
+      text.includes("preparationsheet:") ||
+      text.includes("ficha completada:")
+    ) {
+      throw new CompletedPreparationSheetProviderLeakError(
+        "PRIVACY_VIOLATION: userQuery contiene un volcado de ficha privada que vulnera el aislamiento del proveedor LLM (Spec S13).",
+      );
+    }
+  }
+}
+

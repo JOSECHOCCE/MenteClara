@@ -1,6 +1,6 @@
 # CM-LLM-009 — Importar borrador general a ficha por confirmación
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-009-sheet-isolation-and-editing-without-leakage.md](../../evidencias/llm-009-sheet-isolation-and-editing-without-leakage.md).
 
 ## Preparación
 

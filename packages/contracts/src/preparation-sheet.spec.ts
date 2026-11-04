@@ -7,6 +7,11 @@ import {
   assertPreparationSheetNotVisibleToProfessionalWithoutPass,
   assertDraftApplicationDoesNotAutoShare,
   sanitizePreparationSheetTexts,
+  resolvePreparationSheetSource,
+  createPreparationDraftPreview,
+  handleDraftActionContract,
+  assertPreparationSheetNeverSentToProvider,
+  CompletedPreparationSheetProviderLeakError,
 } from "./preparation-sheet.js";
 import { UserRole } from "./index.js";
 
@@ -113,6 +118,120 @@ describe("Contratos de Ficha Privada de Preparación (CM-FIC-001 / RF-QR-01, HU-
       expect(assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.LLM_DRAFT)).toBe(true);
       expect(assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.MIXED)).toBe(true);
       expect(assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.MANUAL)).toBe(true);
+    });
+  });
+
+  describe("Resolución y Preservación de Origen de Ficha (CM-LLM-009 / Spec S13)", () => {
+    it("asigna LLM_DRAFT cuando el borrador se adopta sin modificaciones manuales", () => {
+      const source = resolvePreparationSheetSource({
+        isFromLlmDraft: true,
+        hasManualEdits: false,
+      });
+      expect(source).toBe(PreparationSheetSource.LLM_DRAFT);
+    });
+
+    it("asigna MIXED cuando el estudiante edita un borrador sugerido por el copiloto", () => {
+      const source = resolvePreparationSheetSource({
+        isFromLlmDraft: true,
+        hasManualEdits: true,
+      });
+      expect(source).toBe(PreparationSheetSource.MIXED);
+    });
+
+    it("asigna MANUAL cuando la ficha es redactada manualmente sin borrador", () => {
+      const source = resolvePreparationSheetSource({
+        isFromLlmDraft: false,
+        hasManualEdits: true,
+      });
+      expect(source).toBe(PreparationSheetSource.MANUAL);
+    });
+
+    it("preserva MIXED si la ficha previa ya tenía modificaciones mixtas", () => {
+      const source = resolvePreparationSheetSource({
+        currentSource: PreparationSheetSource.MIXED,
+        isFromLlmDraft: false,
+        hasManualEdits: false,
+      });
+      expect(source).toBe(PreparationSheetSource.MIXED);
+    });
+
+    it("hace transición de LLM_DRAFT a MIXED cuando se agregan cambios manuales posteriores", () => {
+      const source = resolvePreparationSheetSource({
+        currentSource: PreparationSheetSource.LLM_DRAFT,
+        isFromLlmDraft: false,
+        hasManualEdits: true,
+      });
+      expect(source).toBe(PreparationSheetSource.MIXED);
+    });
+  });
+
+  describe("Generación de Plantilla y Previsualización Local (CM-LLM-009 / Spec S13 / RF-LLM-05/CA-01)", () => {
+    it("genera una plantilla de borrador editable con estado no persistido (persisted: false)", () => {
+      const draft = createPreparationDraftPreview();
+      expect(draft.isDraft).toBe(true);
+      expect(draft.persisted).toBe(false);
+      expect(draft.source).toBe(PreparationSheetSource.LLM_DRAFT);
+      expect(draft.concerns).toBeDefined();
+      expect(draft.questions).toBeDefined();
+      expect(draft.goals).toBeDefined();
+    });
+
+    it("permite personalizar los campos iniciales de la plantilla manteniendo persisted: false", () => {
+      const customDraft = createPreparationDraftPreview({
+        concerns: "Dificultad con cálculo integral",
+        questions: "¿Cómo abordar la evaluación?",
+      });
+      expect(customDraft.concerns).toBe("Dificultad con cálculo integral");
+      expect(customDraft.questions).toBe("¿Cómo abordar la evaluación?");
+      expect(customDraft.persisted).toBe(false);
+    });
+  });
+
+  describe("Contrato de Descarte / Cancelación (CM-LLM-009 / Spec S13: 'Cancelar no escribe')", () => {
+    it("confirma que la acción DISCARD resulta en persisted: false y discarded: true sin persistir datos", () => {
+      const outcome = handleDraftActionContract("DISCARD");
+      expect(outcome.action).toBe("DISCARD");
+      expect(outcome.persisted).toBe(false);
+      expect(outcome.discarded).toBe(true);
+      expect(outcome.message).toContain("No se persistieron datos");
+    });
+
+    it("confirma que la acción APPLY resulta en persisted: true y discarded: false", () => {
+      const outcome = handleDraftActionContract("APPLY");
+      expect(outcome.action).toBe("APPLY");
+      expect(outcome.persisted).toBe(true);
+      expect(outcome.discarded).toBe(false);
+    });
+  });
+
+  describe("Aislamiento del Proveedor LLM (CM-LLM-009 / Spec S13: 'Proveedor no ve ficha completada')", () => {
+    it("bloquea con CompletedPreparationSheetProviderLeakError si se intenta enviar un objeto con sheetId o ficha completada al LLM", () => {
+      const leakyPayload = {
+        sheetId: "sheet-uuid-999",
+        taskCode: "PREPARE_VISIT",
+        userQuery: "¿Qué debo hacer?",
+      };
+      expect(() => assertPreparationSheetNeverSentToProvider(leakyPayload)).toThrow(
+        CompletedPreparationSheetProviderLeakError,
+      );
+    });
+
+    it("bloquea con CompletedPreparationSheetProviderLeakError si userQuery contiene un volcado de ficha completada", () => {
+      const leakyQueryPayload = {
+        taskCode: "PREPARE_VISIT",
+        userQuery: "Mi ficha completada: preocupaciones personales y notas clínicas",
+      };
+      expect(() => assertPreparationSheetNeverSentToProvider(leakyQueryPayload)).toThrow(
+        CompletedPreparationSheetProviderLeakError,
+      );
+    });
+
+    it("permite payloads legítimos de orientación general sin filtración de ficha", () => {
+      const cleanPayload = {
+        taskCode: "PREPARE_VISIT",
+        userQuery: "¿Cómo puedo organizar mis preguntas antes de una consulta presencial?",
+      };
+      expect(() => assertPreparationSheetNeverSentToProvider(cleanPayload)).not.toThrow();
     });
   });
 });

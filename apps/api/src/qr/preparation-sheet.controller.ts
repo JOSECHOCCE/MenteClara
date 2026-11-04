@@ -17,6 +17,8 @@ import {
   CreatePreparationSheetDto,
   updatePreparationSheetDtoSchema,
   UpdatePreparationSheetDto,
+  importPreparationDraftDtoSchema,
+  ImportPreparationDraftDto,
 } from "./dto/preparation-sheet.dto.js";
 
 /**
@@ -51,6 +53,31 @@ export class PreparationSheetController {
   @HttpCode(HttpStatus.OK)
   async listMySheets(@CurrentUser() user: AuthenticatedUser) {
     return this.preparationSheetService.listMySheets(user.id);
+  }
+
+  /**
+   * Genera una plantilla de previsualización local editable de borrador (no persistido).
+   * RF-LLM-05/CA-01, Spec S13.
+   */
+  @Get("draft/preview")
+  @HttpCode(HttpStatus.OK)
+  async getDraftPreview() {
+    return this.preparationSheetService.getDraftPreview();
+  }
+
+  /**
+   * Aplica o descarta un borrador de preparación con aislamiento estricto.
+   * Spec S13: "Cancelar no escribe; editar conserva source correcto; proveedor no ve ficha completada (CM-LLM-009)."
+   * HU-QR-02/CA-01, CA-02.
+   */
+  @Post("draft/action")
+  @HttpCode(HttpStatus.OK)
+  async handleDraftAction(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(importPreparationDraftDtoSchema))
+    body: ImportPreparationDraftDto,
+  ) {
+    return this.preparationSheetService.importDraft(user.id, body);
   }
 
   /**

@@ -248,4 +248,153 @@ describe("PreparationSheetService (CM-FIC-001 / RF-QR-01, HU-QR-01, HU-QR-02, RN
       ).rejects.toThrow(NotFoundException);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // CM-LLM-009 / SPEC S13 — Aislamiento de Borradores y Edición
+  // ---------------------------------------------------------------------------
+
+  describe("importDraft() — Importar o descartar borrador con aislamiento (CM-LLM-009 / Spec S13)", () => {
+    it("garantiza que cancelar (DISCARD) no escribe en la base de datos (0 llamadas a create/update)", async () => {
+      const result = await service.importDraft(studentAId, {
+        action: "DISCARD",
+        concerns: "Texto no deseado del copiloto",
+        questions: "Pregunta sugerida",
+      });
+
+      expect(result.discarded).toBe(true);
+      expect(result.persisted).toBe(false);
+      expect(result.message).toContain("No se persistieron datos");
+      expect(prismaMock.preparationSheet.create).toHaveBeenCalledTimes(0);
+      expect(prismaMock.preparationSheet.update).toHaveBeenCalledTimes(0);
+    });
+
+    it("crea una ficha con source LLM_DRAFT cuando el borrador se adopta sin modificaciones", async () => {
+      const mockCreated = mockSheetRecord("sheet-draft-1", studentAId, 1, {
+        concerns: "Borrador de orientación",
+        source: PreparationSheetSource.LLM_DRAFT,
+      });
+      prismaMock.preparationSheet.create.mockResolvedValue(mockCreated);
+
+      const result = await service.importDraft(studentAId, {
+        action: "APPLY",
+        hasManualEdits: false,
+        concerns: "Borrador de orientación",
+        questions: "Preguntas del copiloto",
+        goals: "Metas de bienestar",
+        selectedTopicIds: ["topic-estudio"],
+      });
+
+      expect(result.persisted).toBe(true);
+      expect(result.discarded).toBe(false);
+      expect(result.sheet?.source).toBe(PreparationSheetSource.LLM_DRAFT);
+      expect(prismaMock.preparationSheet.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: studentAId,
+            source: PreparationSheetSource.LLM_DRAFT,
+            revision: 1,
+          }),
+        }),
+      );
+    });
+
+    it("crea una ficha con source MIXED cuando el estudiante edita el borrador antes de guardar", async () => {
+      const mockCreated = mockSheetRecord("sheet-draft-2", studentAId, 1, {
+        concerns: "Borrador con mis propios ajustes",
+        source: PreparationSheetSource.MIXED,
+      });
+      prismaMock.preparationSheet.create.mockResolvedValue(mockCreated);
+
+      const result = await service.importDraft(studentAId, {
+        action: "APPLY",
+        hasManualEdits: true,
+        concerns: "Borrador con mis propios ajustes",
+        questions: "¿Cómo abordar la ansiedad ante exámenes?",
+        goals: "Mejorar mi rendimiento",
+      });
+
+      expect(result.persisted).toBe(true);
+      expect(result.discarded).toBe(false);
+      expect(result.sheet?.source).toBe(PreparationSheetSource.MIXED);
+      expect(prismaMock.preparationSheet.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: studentAId,
+            source: PreparationSheetSource.MIXED,
+            revision: 1,
+          }),
+        }),
+      );
+    });
+
+    it("actualiza una ficha existente incorporando el borrador, incrementando la revisión y actualizando source", async () => {
+      const existing = mockSheetRecord("sheet-existente", studentAId, 2, {
+        source: PreparationSheetSource.LLM_DRAFT,
+      });
+      const updated = mockSheetRecord("sheet-existente", studentAId, 3, {
+        source: PreparationSheetSource.MIXED,
+      });
+      prismaMock.preparationSheet.findUnique.mockResolvedValue(existing);
+      prismaMock.preparationSheet.update.mockResolvedValue(updated);
+
+      const result = await service.importDraft(studentAId, {
+        action: "APPLY",
+        sheetId: "sheet-existente",
+        expectedRevision: 2,
+        hasManualEdits: true,
+        concerns: "Preocupaciones combinadas",
+      });
+
+      expect(result.persisted).toBe(true);
+      expect(result.sheet?.revision).toBe(3);
+      expect(result.sheet?.source).toBe(PreparationSheetSource.MIXED);
+      expect(prismaMock.preparationSheet.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "sheet-existente" },
+          data: expect.objectContaining({
+            revision: 3,
+            source: PreparationSheetSource.MIXED,
+          }),
+        }),
+      );
+    });
+
+    it("rechaza la actualización de ficha existente con 409 Conflict si hay descalce de revisión", async () => {
+      const existing = mockSheetRecord("sheet-existente", studentAId, 3);
+      prismaMock.preparationSheet.findUnique.mockResolvedValue(existing);
+
+      await expect(
+        service.importDraft(studentAId, {
+          action: "APPLY",
+          sheetId: "sheet-existente",
+          expectedRevision: 2,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("rechaza con 403 Forbidden si StudentB intenta aplicar un borrador a la ficha de StudentA (Anti-IDOR)", async () => {
+      const existing = mockSheetRecord("sheet-existente", studentAId, 1);
+      prismaMock.preparationSheet.findUnique.mockResolvedValue(existing);
+
+      await expect(
+        service.importDraft(studentBId, {
+          action: "APPLY",
+          sheetId: "sheet-existente",
+          expectedRevision: 1,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe("getDraftPreview() — Previsualización local sin persistencia", () => {
+    it("retorna plantilla de borrador con persisted: false y sin invocar la base de datos", () => {
+      const preview = service.getDraftPreview();
+
+      expect(preview.isDraft).toBe(true);
+      expect(preview.persisted).toBe(false);
+      expect(preview.source).toBe(PreparationSheetSource.LLM_DRAFT);
+      expect(prismaMock.preparationSheet.create).toHaveBeenCalledTimes(0);
+      expect(prismaMock.preparationSheet.findUnique).toHaveBeenCalledTimes(0);
+    });
+  });
 });

@@ -14,10 +14,16 @@ import {
   validatePreparationSheetRevision,
   sanitizePreparationSheetTexts,
   assertPreparationSheetOwnership,
+  resolvePreparationSheetSource,
+  createPreparationDraftPreview,
+  handleDraftActionContract,
+  type PreparationDraftPreview,
+  type DraftActionOutcome,
 } from "@campusmente/contracts";
 import {
   CreatePreparationSheetDto,
   UpdatePreparationSheetDto,
+  ImportPreparationDraftDto,
 } from "./dto/preparation-sheet.dto.js";
 
 /**
@@ -199,6 +205,135 @@ export class PreparationSheetService {
     return {
       deleted: true,
       id: sheetId,
+    };
+  }
+
+  /**
+   * Genera una plantilla de previsualización local editable de borrador sin persistencia en base de datos.
+   * RF-LLM-05/CA-01, Spec S13.
+   */
+  getDraftPreview(opts?: {
+    concerns?: string | null;
+    questions?: string | null;
+    goals?: string | null;
+    selectedTopicIds?: string[];
+  }): PreparationDraftPreview {
+    return createPreparationDraftPreview(opts);
+  }
+
+  /**
+   * Importa o descarta un borrador de preparación con aislamiento de persistencia y preservación de origen.
+   * Spec S13: "Cancelar no escribe; editar conserva source correcto; proveedor no ve ficha completada (CM-LLM-009)."
+   * RF-LLM-05, HU-QR-02/CA-01, CA-02.
+   */
+  async importDraft(
+    userId: string,
+    dto: ImportPreparationDraftDto,
+  ): Promise<DraftActionOutcome & { sheet?: PreparationSheetDto }> {
+    // 1. Cancelar/Descartar no escribe (0 llamadas a la base de datos)
+    if (dto.action === "DISCARD") {
+      const outcome = handleDraftActionContract("DISCARD");
+      return outcome;
+    }
+
+    // 2. Aplicar borrador a una ficha existente
+    if (dto.sheetId) {
+      const sheet = await this.prisma.preparationSheet.findUnique({
+        where: { id: dto.sheetId },
+      });
+
+      if (!sheet) {
+        throw new NotFoundException("Ficha de preparación no encontrada.");
+      }
+
+      // Anti-IDOR (RNF-SEC-04, S1)
+      if (sheet.userId !== userId) {
+        throw new ForbiddenException(
+          "OWNERSHIP_VIOLATION_IDOR: No tiene autorización para modificar esta ficha de preparación (RNF-SEC-04, S1).",
+        );
+      }
+
+      // Concurrencia optimista
+      if (dto.expectedRevision !== undefined) {
+        const revCheck = validatePreparationSheetRevision(
+          sheet.revision,
+          dto.expectedRevision,
+        );
+        if (!revCheck.match) {
+          throw new ConflictException({
+            code: "OPTIMISTIC_CONCURRENCY_CONFLICT",
+            message: revCheck.error,
+            currentRevision: sheet.revision,
+          });
+        }
+      }
+
+      const sanitized = sanitizePreparationSheetTexts(dto);
+      const val = validatePreparationSheetInput(sanitized);
+      if (!val.valid) {
+        throw new BadRequestException(val.errors.join("; "));
+      }
+
+      const nextRevision = sheet.revision + 1;
+      const targetSource = resolvePreparationSheetSource({
+        currentSource: sheet.source,
+        isFromLlmDraft: true,
+        hasManualEdits: dto.hasManualEdits ?? false,
+      });
+
+      const updated = await this.prisma.preparationSheet.update({
+        where: { id: dto.sheetId },
+        data: {
+          ...(sanitized.concerns !== undefined && { concerns: sanitized.concerns }),
+          ...(sanitized.questions !== undefined && { questions: sanitized.questions }),
+          ...(sanitized.goals !== undefined && { goals: sanitized.goals }),
+          ...(sanitized.selectedTopicIds !== undefined && {
+            selectedTopicIds: sanitized.selectedTopicIds,
+          }),
+          source: targetSource,
+          revision: nextRevision,
+        },
+      });
+
+      return {
+        action: "APPLY",
+        persisted: true,
+        discarded: false,
+        message: "Borrador aplicado exitosamente a la ficha existente.",
+        sheet: this.mapSheet(updated),
+      };
+    }
+
+    // 3. Aplicar borrador creando una nueva ficha privada
+    const sanitized = sanitizePreparationSheetTexts(dto);
+    const val = validatePreparationSheetInput(sanitized);
+    if (!val.valid) {
+      throw new BadRequestException(val.errors.join("; "));
+    }
+
+    const computedSource = resolvePreparationSheetSource({
+      isFromLlmDraft: true,
+      hasManualEdits: dto.hasManualEdits ?? false,
+    });
+
+    const created = await this.prisma.preparationSheet.create({
+      data: {
+        userId,
+        concerns: sanitized.concerns ?? null,
+        questions: sanitized.questions ?? null,
+        goals: sanitized.goals ?? null,
+        selectedTopicIds: sanitized.selectedTopicIds ?? [],
+        source: computedSource,
+        revision: 1,
+      },
+    });
+
+    return {
+      action: "APPLY",
+      persisted: true,
+      discarded: false,
+      message: "Borrador aplicado exitosamente creando una nueva ficha privada.",
+      sheet: this.mapSheet(created),
     };
   }
 
