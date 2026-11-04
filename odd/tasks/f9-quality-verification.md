@@ -15,7 +15,7 @@ Branch: `feature/f9-quality-verification`
 
 ## Tasks
 
-- [ ] **CM-QAL-001**: Verificar accesibilidad en todos los flujos (linked `S1`, route `inline`, commit `pending`)
+- [x] **CM-QAL-001**: Verificar accesibilidad en todos los flujos (linked `S1`, route `inline`, commit `de47065`)
 - [ ] **CM-QAL-002**: Medir rendimiento con protocolo reproducible (linked `S2`, route `inline`, commit `pending`)
 - [ ] **CM-QAL-003**: Verificar conexión lenta y reintentos (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-QAL-004**: Verificar móvil y navegadores soportados (linked `S4`, route `inline`, commit `pending`)
@@ -27,3 +27,4 @@ Branch: `feature/f9-quality-verification`
 ## Log
 
 - **L1 (Original):** "adelante" -> Autorización explícita para iniciar el Bloque F9 (Verificación Integrada de Calidad) con ejecución estricta tarea por tarea bajo TDD y ODD, iniciando con CM-QAL-001.
+- **L2 (CM-QAL-001 Completado):** Verificación integral de accesibilidad web (WCAG 2.1 AA / RNF-ACC-01 a RNF-ACC-08). Corregidos DEF-ACC-01 (tecla Escape en modal de privacidad) y DEF-ACC-02 (aria-hidden decorativo en home). Creada suite apps/web/src/app/accessibility.spec.tsx (17/17 pruebas pasadas), reporte docs/accesibilidad/reporte-auditoria-accesibilidad-wcag.md y evidencia docs/evidencias/qal-001-accessibility-verification-and-audit.md. Commit de feature: de47065.
