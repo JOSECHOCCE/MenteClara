@@ -1,0 +1,29 @@
+# Bloque F9 — Verificación Integrada de Calidad
+Feature: Auditoría transversal de accesibilidad, rendimiento, resiliencia a redes lentas, compatibilidad multidispositivo, seguridad, arquitectura de contratos, ética editorial y tolerancia a fallos.
+Branch: `feature/f9-quality-verification`
+
+## Specs
+
+- S1: "Reporte por flujo y criterio, defectos corregidos o bloqueo; axe solo no acredita todo (CM-QAL-001)."
+- S2: "Informe muestra muestras suficientes y p95<metas o bloqueos; diez repeticiones exploratorias no acreditan capacidad productiva (CM-QAL-002)."
+- S3: "Borrador/checklist/ficha no pierden confirmado; QR/envío no duplicados; error no expone stack (CM-QAL-003)."
+- S4: "Recorridos sin overflow horizontal; matriz de motor/dispositivo con resultados reales y limitaciones (CM-QAL-004)."
+- S5: "Ningún fallo crítico abierto; reporte por control con evidencia real, sin declarar prueba de penetración profesional (CM-QAL-005)."
+- S6: "No endpoints documentados ausentes sin pendiente; no imports invertidos; lista diff contrato-real resuelta (CM-QAL-006)."
+- S7: "Checklist editorial con capturas; no diagnóstico ni promesas; usuario distingue local/mock/Gemini real (CM-QAL-007)."
+- S8: "Flujos centrales continúan en caída parcial; DB ausente estado claro sin inventar contacto; mantenimiento no se confunde con cierre clínico (CM-QAL-008)."
+
+## Tasks
+
+- [ ] **CM-QAL-001**: Verificar accesibilidad en todos los flujos (linked `S1`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-002**: Medir rendimiento con protocolo reproducible (linked `S2`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-003**: Verificar conexión lenta y reintentos (linked `S3`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-004**: Verificar móvil y navegadores soportados (linked `S4`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-005**: Auditar seguridad integrada y privacidad (linked `S5`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-006**: Comprobar arquitectura y contratos completos (linked `S6`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-007**: Comprobar transparencia y lenguaje del producto (linked `S7`, route `inline`, commit `pending`)
+- [ ] **CM-QAL-008**: Verificar resiliencia y mantenimiento (linked `S8`, route `inline`, commit `pending`)
+
+## Log
+
+- **L1 (Original):** "adelante" -> Autorización explícita para iniciar el Bloque F9 (Verificación Integrada de Calidad) con ejecución estricta tarea por tarea bajo TDD y ODD, iniciando con CM-QAL-001.
