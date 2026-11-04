@@ -64,4 +64,46 @@ describe("Prisma Session physical mapping", () => {
       expect(copilotAudit?.fields.some((f) => f.name === col)).toBe(false);
     }
   });
+
+  it("mapea UsageMetricEvent a usage_metric_events con eventId único y sin columnas de texto clínico ni PII (CM-ADM-001 / S1 / RF-ADMIN-03)", () => {
+    const metricModel = Prisma.dmmf.datamodel.models.find(
+      (model) => model.name === "UsageMetricEvent",
+    );
+
+    expect(metricModel).toBeDefined();
+    expect(metricModel?.dbName).toBe("usage_metric_events");
+
+    const eventIdField = metricModel?.fields.find((f) => f.name === "eventId");
+    expect(eventIdField?.dbName).toBe("event_id");
+    expect(eventIdField?.isUnique).toBe(true);
+
+    const eventCodeField = metricModel?.fields.find((f) => f.name === "eventCode");
+    expect(eventCodeField?.dbName).toBe("event_code");
+
+    const moduleField = metricModel?.fields.find((f) => f.name === "module");
+    expect(moduleField).toBeDefined();
+
+    const actorHashField = metricModel?.fields.find((f) => f.name === "actorHash");
+    expect(actorHashField?.dbName).toBe("actor_hash");
+    expect(actorHashField?.relationName).toBeUndefined(); // Sin FK que enlace o fuerce reidentificación
+
+    // Prohibición terminante de campos de texto clínico, PII, respuestas y puntajes
+    const forbiddenFields = [
+      "userId",
+      "studentName",
+      "email",
+      "concerns",
+      "questions",
+      "goals",
+      "clinicalNotes",
+      "diagnosis",
+      "answers",
+      "scores",
+      "score",
+      "freeText",
+    ];
+    for (const forbidden of forbiddenFields) {
+      expect(metricModel?.fields.some((f) => f.name === forbidden)).toBe(false);
+    }
+  });
 });

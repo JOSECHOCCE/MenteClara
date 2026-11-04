@@ -1,6 +1,6 @@
 # CM-ADM-001 — Crear catálogo de eventos y medidas de uso
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-001-event-catalog-and-usage-metrics](../../evidencias/adm-001-event-catalog-and-usage-metrics.md).
 
 ## Preparación
 

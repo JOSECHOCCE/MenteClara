@@ -2421,4 +2421,8 @@ export * from "./embeddings";
 // Dominio Copilot / Tareas Autorizadas, Prompts Versionados y DTOs Seguros (Bloque F7 / CM-LLM-001)
 export * from "./copilot";
 
+// Dominio Administration / Catálogo de Eventos y Métricas de Uso (Bloque F8 / CM-ADM-001)
+export * from "./administration";
+
+
 

@@ -899,5 +899,29 @@ model QrPass {
   @@map("qr_passes")
 }
 
+// ------------------------------------------------------------------------------
+// Dominio Administración / Métricas de Uso Agregadas (RF-ADMIN-03 / RNF-OBS-02 / CM-ADM-001 / S1)
+// Conteo único, idempotencia por eventId/dedupKey, sin PII ni datos clínicos
+// ------------------------------------------------------------------------------
+model UsageMetricEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @unique(map: "uq_usage_metric_events_event_id") @map("event_id") @db.VarChar(128)
+  eventCode   String   @map("event_code") @db.VarChar(100)
+  module      String   @db.VarChar(50) // ASSESSMENT, SIMULATOR, LIBRARY, PREPARATION, QR, COPILOT, SYSTEM
+  source      String   @default("DIRECT") @db.VarChar(50) // DIRECT, DRAFT, SYSTEM, BATCH
+  actorHash   String?  @map("actor_hash") @db.VarChar(128)
+  facultyCode String?  @map("faculty_code") @db.VarChar(50)
+  campus      String?  @db.VarChar(50)
+  metadata    Json?    @db.JsonB
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([eventCode, occurredAt], map: "idx_usage_metrics_code_occurred")
+  @@index([occurredAt], map: "idx_usage_metrics_occurred")
+  @@index([module], map: "idx_usage_metrics_module")
+  @@map("usage_metric_events")
+}
+
+
 
 
