@@ -1,6 +1,6 @@
 # CM-QAL-002 — Medir rendimiento con protocolo reproducible
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-002-reproducible-performance-and-p95-metrics.md](../../evidencias/qal-002-reproducible-performance-and-p95-metrics.md), [protocolo-y-reporte-rendimiento-p95.md](../../rendimiento/protocolo-y-reporte-rendimiento-p95.md).
 
 ## Preparación
 
@@ -45,4 +45,12 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencias registradas:**
+  - [qal-002-reproducible-performance-and-p95-metrics.md](../../evidencias/qal-002-reproducible-performance-and-p95-metrics.md)
+  - [protocolo-y-reporte-rendimiento-p95.md](../../rendimiento/protocolo-y-reporte-rendimiento-p95.md)
+- **Suite de pruebas:** `tests/performance/performance-benchmark.spec.ts` (10 pruebas pasadas).
+- **Muestras reproducibles:** $N = 50$ iteraciones por criterio con warmup y monotonic clock.
+- **Veredicto:** ACREDITADA (100% de criterios con $p95 < \text{SLA Target}$).
+- **Criterios cubiertos:** RNF-PERF-01 a RNF-PERF-07, HU-QA-07/CA-01, HU-QA-07/CA-02.
+- **Riesgo:** `Risk: none`.

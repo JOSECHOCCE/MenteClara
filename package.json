@@ -17,6 +17,8 @@
     "test": "pnpm --recursive run test",
     "test:unit": "pnpm --recursive run test:unit",
     "test:api": "pnpm --filter @campusmente/api run test:api",
+    "test:perf": "pnpm --filter @campusmente/contracts exec vitest run --root ../.. tests/performance",
+    "benchmark:perf": "tsx tests/performance/run-benchmark.ts",
     "test:e2e": "playwright test",
     "db:generate": "pnpm --filter @campusmente/api run db:generate",
     "db:migrate": "pnpm --filter @campusmente/api run db:migrate",
