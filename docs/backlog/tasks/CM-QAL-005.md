@@ -1,6 +1,6 @@
 # CM-QAL-005 — Auditar seguridad integrada y privacidad
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-005-integrated-security-and-privacy-audit.md](../../evidencias/qal-005-integrated-security-and-privacy-audit.md), [reporte-auditoria-seguridad-y-privacidad.md](../../seguridad/reporte-auditoria-seguridad-y-privacidad.md).
 
 ## Preparación
 
@@ -64,4 +64,16 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha:** 2026-11-04.
+- **Entorno de Verificación:** Node.js v22+, Vitest v3, pnpm.
+- **Comandos Ejecutados:**
+  - `pnpm --filter @campusmente/api test test/security-audit.api.spec.ts` (25/25 pruebas pasadas en 2.38s).
+  - `pnpm run scan:secrets` (Cero secretos rastreados o en bundles estáticos).
+  - `pnpm run audit:deps` (0 vulnerabilidades de runtime, políticas de riesgos mitigados validadas).
+- **Artefactos y Evidencias:**
+  - Suite de pruebas de seguridad: `apps/api/test/security-audit.api.spec.ts`.
+  - Reporte de auditoría de controles: `docs/seguridad/reporte-auditoria-seguridad-y-privacidad.md`.
+  - Evidencia formal: `docs/evidencias/qal-005-integrated-security-and-privacy-audit.md`.
+- **Criterios Comprobados:** RNF-SEC-01 (CA-01, CA-02, CA-03), RNF-SEC-03 (CA-01, CA-02, CA-03, CA-04), RNF-SEC-04 (CA-01, CA-02, CA-03), RNF-SEC-07 (CA-01, CA-02, CA-03, CA-04), RNF-SEC-08 (CA-01, CA-02, CA-03, CA-04), RNF-SEC-09 (CA-01, CA-02, CA-03), RNF-SEC-10 (CA-01, CA-02, CA-03), RNF-SEC-11, RNF-SEC-12 (CA-01, CA-02), HU-QA-04 (CA-01, CA-02).
+- **Declaración de Alcance Técnico Honesto (Spec S5):** Se certifica la ausencia de fallos críticos abiertos mediante análisis y suites automatizadas de controles, declarando explícitamente que esto no constituye una prueba de penetración profesional externa de terceros.
