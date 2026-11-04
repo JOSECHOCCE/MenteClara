@@ -10,7 +10,11 @@ import {
   Inject,
 } from "@nestjs/common";
 import type { Request } from "express";
-import { UserRole, type AuthenticatedUser } from "@campusmente/contracts";
+import {
+  UserRole,
+  type AuthenticatedUser,
+  getOperationalQrPolicySummary,
+} from "@campusmente/contracts";
 import { RolesGuard } from "../common/security/guards/roles.guard.js";
 import { Roles } from "../common/security/decorators/roles.decorator.js";
 import { CurrentUser } from "../common/security/decorators/current-user.decorator.js";
@@ -24,10 +28,10 @@ import {
 } from "./dto/admin-user.dto.js";
 
 /**
- * Controlador administrativo de gestión de usuarios, roles y estados (CM-IDN-005 / RF-AUTH-05 / RF-ADMIN-01)
+ * Controlador administrativo de gestión de usuarios, roles y estados (CM-IDN-005, CM-ADM-009 / S9 / RF-ADMIN-01)
  * Protegido estrictamente con RolesGuard restringido a UserRole.ADMIN.
  */
-@Controller("admin/users")
+@Controller(["admin/users", "administration/users"])
 @UseGuards(RolesGuard)
 @Roles(UserRole.ADMIN)
 export class AdminUsersController {
@@ -35,6 +39,17 @@ export class AdminUsersController {
     @Inject(IdentityService)
     private readonly identityService: IdentityService,
   ) {}
+
+  /**
+   * Consulta el resumen operativo de la política de QR (Spec S9: "TTL vigente claramente siete días")
+   */
+  @Get("qr-policy/summary")
+  getQrPolicySummary() {
+    return {
+      success: true,
+      policy: getOperationalQrPolicySummary(),
+    };
+  }
 
   /**
    * Lista usuarios del sistema para administración general (RF-ADMIN-01/CA-01, RNF-SEC-01)
@@ -50,7 +65,21 @@ export class AdminUsersController {
   }
 
   /**
-   * Actualiza el rol institucional de un usuario con trazabilidad append-only (RF-AUTH-05/CA-02, CA-03)
+   * Consulta detalle de usuario para administración garantizando exclusión de secretos y datos clínicos (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9)
+   */
+  @Get(":id")
+  async getUserById(
+    @Param("id", new ParseUUIDPipe({ version: "4" })) id: string,
+  ) {
+    const user = await this.identityService.getUserForAdmin(id);
+    return {
+      success: true,
+      user,
+    };
+  }
+
+  /**
+   * Actualiza el rol institucional de un usuario con trazabilidad append-only y revocación inmediata de sesiones (RF-AUTH-05/CA-02, S9)
    */
   @Patch(":id/role")
   async updateUserRole(
@@ -67,6 +96,9 @@ export class AdminUsersController {
       adminUser,
       targetUserId: id,
       newRole: body.role,
+      clinicalAuthorizationEvidence:
+        body.clinicalAuthorizationEvidence || body.licenseNumber,
+      licenseNumber: body.licenseNumber,
       clientIp,
       requestId,
     });
@@ -79,7 +111,7 @@ export class AdminUsersController {
   }
 
   /**
-   * Modifica el estado de cuenta y revoca sesiones activas ante suspensión (RF-ADMIN-01/CA-02, RNF-SEC-03, RNF-SEC-05)
+   * Modifica el estado de cuenta y revoca sesiones activas inmediatamente (RF-ADMIN-01/CA-02, RNF-SEC-03, S9)
    */
   @Patch(":id/status")
   async updateUserStatus(
@@ -108,3 +140,4 @@ export class AdminUsersController {
     };
   }
 }
+

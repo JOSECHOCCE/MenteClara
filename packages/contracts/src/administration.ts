@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ValidationResult } from "./embeddings.js";
+import { UserRole } from "./index.js";
 
 /**
  * Cláusula de descargo legal obligatoria conforme a la Ley N° 30947 (RF-ADMIN-03/CA-03, DOC-22 §8)
@@ -1583,4 +1584,144 @@ export function assertSettingUpdatePreservesExistingPasses(
     );
   }
 }
+
+// ==============================================================================
+// 14. Gestión de Cuentas, Roles y Revocación Inmediata de Sesiones (CM-ADM-009 / S9 / RF-ADMIN-01, RF-ADMIN-02, RF-ADMIN-06)
+// ==============================================================================
+
+/**
+ * Error lanzado cuando se intenta asignar un rol clínico (PSYCHOLOGIST o CLINICAL_REVIEWER) sin aportar evidencia de autorización clínica (HU-ADMIN-01/CA-01, S9)
+ */
+export class MissingClinicalAuthorizationEvidenceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MissingClinicalAuthorizationEvidenceError";
+  }
+}
+
+/**
+ * Resumen administrativo de la política operativa y TTL de pases QR (DEC-P01)
+ */
+export interface OperationalQrPolicySummary {
+  ttlMinutes: number;
+  validityDays: number;
+  formattedTtl: string;
+  decP01Active: boolean;
+  policyDescription: string;
+}
+
+/**
+ * Retorna la especificación canónica y vigente de TTL para pases QR en Fase 1 (Spec S9: "TTL vigente claramente siete días")
+ */
+export function getOperationalQrPolicySummary(): OperationalQrPolicySummary {
+  return {
+    ttlMinutes: DEFAULT_QR_TTL_MINUTES,
+    validityDays: 7,
+    formattedTtl: "7 días (10080 minutos)",
+    decP01Active: true,
+    policyDescription:
+      "Vigencia predeterminada e inmutable de 7 días calendario (10080 minutos) para pases QR emitidos en Fase 1 (DEC-P01).",
+  };
+}
+
+/**
+ * Valida el payload para asignación de rol asegurando evidencia clínica cuando aplique (HU-ADMIN-01/CA-01, S9)
+ */
+export function validateAssignRolePayload(data: unknown): {
+  role: UserRole;
+  clinicalAuthorizationEvidence?: string;
+  licenseNumber?: string;
+} {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("El payload para asignación de rol debe ser un objeto JSON válido.");
+  }
+
+  const record = data as Record<string, unknown>;
+  const role = record.role as UserRole;
+
+  if (!role || !Object.values(UserRole).includes(role)) {
+    throw new Error(
+      `Rol de usuario no válido: '${record.role}'. Roles permitidos: ${Object.values(UserRole).join(", ")}.`,
+    );
+  }
+
+  const clinicalAuthorizationEvidence =
+    typeof record.clinicalAuthorizationEvidence === "string"
+      ? record.clinicalAuthorizationEvidence.trim()
+      : typeof record.licenseNumber === "string"
+        ? record.licenseNumber.trim()
+        : undefined;
+
+  // Regla S9 / HU-ADMIN-01/CA-01: Evidencia de colegiatura o credencial clínica al asignar roles clínicos
+  if (role === UserRole.PSYCHOLOGIST || role === UserRole.CLINICAL_REVIEWER) {
+    if (!clinicalAuthorizationEvidence || clinicalAuthorizationEvidence.length < 5) {
+      throw new MissingClinicalAuthorizationEvidenceError(
+        `La asignación del rol ${role} requiere evidencia de colegiatura o autorización clínica formal (mínimo 5 caracteres) (HU-ADMIN-01/CA-01, S9).`,
+      );
+    }
+  }
+
+  return {
+    role,
+    clinicalAuthorizationEvidence,
+    licenseNumber: typeof record.licenseNumber === "string" ? record.licenseNumber.trim() : undefined,
+  };
+}
+
+/**
+ * Lista negra de claves que representan datos clínicos individuales, respuestas o narrativas de fichas
+ * que un administrador jamás debe visualizar (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9).
+ * No prohíbe fullName ni email porque son datos identificadores administrativos legítimos.
+ */
+export const PROHIBITED_ADMIN_USER_CLINICAL_KEYS = new Set([
+  "topics",
+  "concerns",
+  "goals",
+  "questions",
+  "clinicalnotes",
+  "answers",
+  "itemresponses",
+  "phq9",
+  "gad7",
+  "scores",
+  "score",
+  "symptoms",
+  "narrative",
+  "diagnosis",
+  "prompttext",
+  "responsetext",
+  "confidentialnote",
+  "preparationsheet",
+  "preparation_sheet",
+  "assessment",
+  "assessments",
+  "clinicaldata",
+]);
+
+/**
+ * Valida de forma estricta que los datos de un usuario expuestos para administración general
+ * NO contengan secretos técnicos ni respuestas/fichas/datos clínicos individuales (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9)
+ */
+export function assertAdminUserExcludesSecretsAndClinicalData(user: unknown): void {
+  if (!user || typeof user !== "object") return;
+
+  const jsonStr = JSON.stringify(user).toLowerCase();
+
+  // 1. Prohibición estricta de secretos técnicos (passwordHash, salt, tokens, keys)
+  for (const secretToken of PROHIBITED_AUDIT_SECRET_KEYS) {
+    if (jsonStr.includes(`"${secretToken}"`) || jsonStr.includes(`"${secretToken}":`)) {
+      throw new Error(`Secreto técnico detectado en datos de usuario para administración: "${secretToken}" (S9).`);
+    }
+  }
+
+  // 2. Prohibición estricta de respuestas o datos clínicos individuales (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02)
+  for (const clinicalToken of PROHIBITED_ADMIN_USER_CLINICAL_KEYS) {
+    if (jsonStr.includes(`"${clinicalToken}"`) || jsonStr.includes(`"${clinicalToken}":`)) {
+      throw new Error(
+        `Dato clínico individual detectado en datos de usuario para administración: "${clinicalToken}" (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9).`,
+      );
+    }
+  }
+}
+
 

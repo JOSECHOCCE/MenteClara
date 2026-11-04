@@ -6,6 +6,14 @@ export const updateUserRoleSchema = z
     role: z.nativeEnum(UserRole, {
       errorMap: () => ({ message: "Rol institucional inválido" }),
     }),
+    clinicalAuthorizationEvidence: z
+      .string()
+      .max(255, { message: "La evidencia no puede exceder 255 caracteres" })
+      .optional(),
+    licenseNumber: z
+      .string()
+      .max(50, { message: "El número de colegiatura no puede exceder 50 caracteres" })
+      .optional(),
   })
   .strict();
 

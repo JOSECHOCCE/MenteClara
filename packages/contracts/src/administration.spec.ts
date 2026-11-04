@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UserRole, AccountStatus } from "./index.js";
 import {
   MetricEventCode,
   MetricModuleCode,
@@ -35,6 +36,10 @@ import {
   validateUpdateSystemSetting,
   assertNoClinicalOrSecretSetting,
   assertSettingUpdatePreservesExistingPasses,
+  MissingClinicalAuthorizationEvidenceError,
+  getOperationalQrPolicySummary,
+  validateAssignRolePayload,
+  assertAdminUserExcludesSecretsAndClinicalData,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
@@ -1321,6 +1326,124 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         expect(() => assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 5)).toThrow(
           /Violación de invariante: la actualización de la política de QR modificó o reactivó 5 pases existentes/i,
         );
+      });
+    });
+  });
+
+  describe("14. Gestión de roles de usuario, evidencia clínica y exclusión de secretos (CM-ADM-009 / S9 / RF-ADMIN-01, RF-ADMIN-02, RF-ADMIN-06)", () => {
+    describe("14.1 Asignación de rol y exigencia de evidencia clínica (HU-ADMIN-01/CA-01, S9)", () => {
+      it("permite asignar rol STUDENT o ADMIN sin exigir evidencia clínica", () => {
+        const studentPayload = validateAssignRolePayload({ role: UserRole.STUDENT });
+        expect(studentPayload.role).toBe(UserRole.STUDENT);
+
+        const adminPayload = validateAssignRolePayload({ role: UserRole.ADMIN });
+        expect(adminPayload.role).toBe(UserRole.ADMIN);
+      });
+
+      it("exige evidencia clínica válida al asignar rol PSYCHOLOGIST (HU-ADMIN-01/CA-01)", () => {
+        expect(() => validateAssignRolePayload({ role: UserRole.PSYCHOLOGIST })).toThrow(
+          MissingClinicalAuthorizationEvidenceError,
+        );
+        expect(() => validateAssignRolePayload({ role: UserRole.PSYCHOLOGIST })).toThrow(
+          /requiere evidencia de colegiatura o autorización clínica formal/i,
+        );
+
+        expect(() =>
+          validateAssignRolePayload({
+            role: UserRole.PSYCHOLOGIST,
+            clinicalAuthorizationEvidence: "ab", // muy corta
+          }),
+        ).toThrow(MissingClinicalAuthorizationEvidenceError);
+      });
+
+      it("acepta asignación de rol PSYCHOLOGIST con colegiatura o evidencia válida", () => {
+        const payload = validateAssignRolePayload({
+          role: UserRole.PSYCHOLOGIST,
+          clinicalAuthorizationEvidence: "Colegiatura C.Ps.P. N° 45821",
+        });
+
+        expect(payload.role).toBe(UserRole.PSYCHOLOGIST);
+        expect(payload.clinicalAuthorizationEvidence).toBe("Colegiatura C.Ps.P. N° 45821");
+      });
+
+      it("acepta asignación de rol PSYCHOLOGIST con licenseNumber", () => {
+        const payload = validateAssignRolePayload({
+          role: UserRole.PSYCHOLOGIST,
+          licenseNumber: "CPSP-99124",
+        });
+
+        expect(payload.role).toBe(UserRole.PSYCHOLOGIST);
+        expect(payload.clinicalAuthorizationEvidence).toBe("CPSP-99124");
+      });
+
+      it("rechaza roles inexistentes o no autorizados", () => {
+        expect(() => validateAssignRolePayload({ role: "SUPER_HACKER_ROLE" })).toThrow(
+          /Rol de usuario no válido/,
+        );
+      });
+    });
+
+    describe("14.2 Secreto nunca devuelto y protección de datos clínicos (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9)", () => {
+      it("permite objetos de usuario administrativos limpios", () => {
+        const cleanUser = {
+          id: "user-uuid-1",
+          email: "estudiante@unsch.edu.pe",
+          fullName: "Estudiante Ejemplo",
+          roles: [UserRole.STUDENT],
+          status: AccountStatus.ACTIVE,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        expect(() => assertAdminUserExcludesSecretsAndClinicalData(cleanUser)).not.toThrow();
+      });
+
+      it("rechaza terminantemente la presencia de passwordHash, salt o secretos técnicos (S9: secreto nunca devuelto)", () => {
+        const userWithPassword = {
+          id: "user-uuid-2",
+          email: "admin@unsch.edu.pe",
+          passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$leak",
+        };
+        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithPassword)).toThrow(
+          /Secreto técnico detectado en datos de usuario para administración: "passwordhash"/i,
+        );
+
+        const userWithToken = {
+          id: "user-uuid-3",
+          token: "jwt-secret-leak",
+        };
+        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithToken)).toThrow(
+          /Secreto técnico detectado/i,
+        );
+      });
+
+      it("rechaza terminantemente datos clínicos o respuestas individuales en vistas administrativas (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02)", () => {
+        const userWithClinicalData = {
+          id: "user-uuid-4",
+          fullName: "Estudiante con fuga clínica",
+          phq9: { score: 14 },
+        };
+        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithClinicalData)).toThrow(
+          /Dato clínico individual detectado en datos de usuario para administración: "phq9"/i,
+        );
+
+        const userWithAnswers = {
+          id: "user-uuid-5",
+          answers: [3, 2, 3],
+        };
+        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithAnswers)).toThrow(
+          /Dato clínico individual detectado en datos de usuario para administración: "answers"/i,
+        );
+      });
+    });
+
+    describe("14.3 TTL vigente claramente siete días (Spec S9 / DEC-P01)", () => {
+      it("getOperationalQrPolicySummary confirma vigencia de exactamente 7 días (10080 minutos)", () => {
+        const summary = getOperationalQrPolicySummary();
+        expect(summary.ttlMinutes).toBe(10080);
+        expect(summary.validityDays).toBe(7);
+        expect(summary.formattedTtl).toBe("7 días (10080 minutos)");
+        expect(summary.decP01Active).toBe(true);
       });
     });
   });

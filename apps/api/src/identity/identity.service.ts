@@ -22,6 +22,7 @@ import {
   sanitizeUserDto,
   UserProfileDto,
   AdminUserListItemDto,
+  assertAdminUserExcludesSecretsAndClinicalData,
   AuthenticatedUser,
   ApiErrorCode,
   AuditAction,
@@ -110,6 +111,8 @@ export interface UpdateUserRoleParams {
   adminUser: AuthenticatedUser;
   targetUserId: string;
   newRole: UserRole;
+  clinicalAuthorizationEvidence?: string;
+  licenseNumber?: string;
   clientIp?: string;
   requestId?: string;
 }
@@ -759,6 +762,43 @@ export class IdentityService {
   }
 
   /**
+   * Consulta detalle de usuario para administración garantizando exclusión de secretos y datos clínicos (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9)
+   */
+  async getUserForAdmin(targetUserId: string): Promise<AdminUserListItemDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      include: {
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("Usuario no encontrado.");
+    }
+
+    const roles = Array.isArray(user.userRoles)
+      ? user.userRoles.map((ur) => ur.role.code as UserRole)
+      : [UserRole.STUDENT];
+
+    const dto: AdminUserListItemDto = {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      roles,
+      status: user.status as AccountStatus,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+
+    assertAdminUserExcludesSecretsAndClinicalData(dto);
+    return dto;
+  }
+
+  /**
    * Actualiza el rol institucional de un usuario con auditoría inmutable (RF-AUTH-05, RF-ADMIN-01)
    * Previene la auto-degradación del último administrador activo.
    */
@@ -787,6 +827,19 @@ export class IdentityService {
           "No puedes degradar tu propia cuenta ya que eres el único administrador activo del sistema.",
         );
       }
+    }
+
+    // Regla S9 / HU-ADMIN-01/CA-01: Evidencia de colegiatura o credencial clínica al asignar roles clínicos
+    const clinicalEvidence =
+      params.clinicalAuthorizationEvidence || params.licenseNumber;
+    if (
+      (newRole === UserRole.PSYCHOLOGIST ||
+        newRole === UserRole.CLINICAL_REVIEWER) &&
+      (!clinicalEvidence || clinicalEvidence.trim().length < 5)
+    ) {
+      throw new BadRequestException(
+        `La asignación del rol ${newRole} requiere evidencia de colegiatura o autorización clínica formal (mínimo 5 caracteres) (HU-ADMIN-01/CA-01, S9).`,
+      );
     }
 
     const role = await this.prisma.role.findUnique({
@@ -824,6 +877,9 @@ export class IdentityService {
       });
     });
 
+    // Invalida inmediatamente todas las sesiones activas del usuario (Spec S9: "corta acceso actual")
+    await this.sessionService.invalidateAllUserSessions(targetUserId);
+
     // Auditoría inmutable de cambio de rol (RF-AUTH-05/CA-03, RF-ADMIN-01/CA-02)
     if (this.auditService) {
       try {
@@ -839,6 +895,7 @@ export class IdentityService {
           metadata: {
             previousRoles,
             newRole,
+            clinicalAuthorizationEvidence: clinicalEvidence || undefined,
           },
         });
       } catch {
@@ -909,13 +966,8 @@ export class IdentityService {
       },
     });
 
-    // Invalida inmediatamente todas las sesiones activas ante suspensión o desactivación (RNF-SEC-05)
-    if (
-      newStatus === AccountStatus.SUSPENDED ||
-      newStatus === AccountStatus.DEACTIVATED
-    ) {
-      await this.sessionService.invalidateAllUserSessions(targetUserId);
-    }
+    // Invalida inmediatamente todas las sesiones activas ante cambio de estado (RNF-SEC-05, Spec S9: "corta acceso actual")
+    await this.sessionService.invalidateAllUserSessions(targetUserId);
 
     // Auditoría inmutable de cambio de estado (RF-ADMIN-01/CA-02)
     if (this.auditService) {

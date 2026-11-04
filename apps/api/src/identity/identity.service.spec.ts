@@ -872,9 +872,11 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
         adminUser,
         targetUserId: "target-uuid-1",
         newRole: UserRole.PSYCHOLOGIST,
+        clinicalAuthorizationEvidence: "Colegiatura C.Ps.P. N° 12345",
       });
 
       expect(updated.roles).toContain(UserRole.PSYCHOLOGIST);
+      expect(mockSessionService.invalidateAllUserSessions).toHaveBeenCalledWith("target-uuid-1");
       expect(mockAudit.record).toHaveBeenCalledWith(
         expect.objectContaining({
           action: "ROLE_ASSIGNED",
@@ -883,6 +885,27 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
           actorId: adminUser.id,
         }),
       );
+    });
+
+    it("updateUserRole rechaza asignar rol PSYCHOLOGIST sin evidencia clínica (HU-ADMIN-01/CA-01, S9)", async () => {
+      const targetUser = {
+        id: "target-uuid-no-ev",
+        email: "est@unsch.edu.pe",
+        fullName: "Estudiante",
+        passwordHash: "hash",
+        status: AccountStatus.ACTIVE,
+        userRoles: [{ role: { code: UserRole.STUDENT } }],
+      };
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce(targetUser);
+
+      await expect(
+        service.updateUserRole({
+          adminUser,
+          targetUserId: "target-uuid-no-ev",
+          newRole: UserRole.PSYCHOLOGIST,
+        }),
+      ).rejects.toThrow(/requiere evidencia de colegiatura o autorización clínica formal/i);
     });
 
     it("updateUserRole rechaza auto-degradación si es el único admin activo (RF-AUTH-05)", async () => {

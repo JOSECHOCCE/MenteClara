@@ -1,6 +1,6 @@
 # CM-ADM-009 — Construir cuentas, roles y configuración
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-009-user-roles-and-immediate-session-revocation.md](../../evidencias/adm-009-user-roles-and-immediate-session-revocation.md).
 
 ## Preparación
 
