@@ -19,7 +19,7 @@ Branch: `feature/f8-admin-metrics`
 ## Tasks
 
 - [x] **CM-ADM-001**: Crear catálogo de eventos y medidas de uso (linked `S1`, route `inline`, commit `d8c8c7b`, evidence: `docs/evidencias/adm-001-event-catalog-and-usage-metrics.md`)
-- [x] **CM-ADM-002**: Registrar eventos de uso sin reidentificación (linked `S2`, route `inline`, commit `pending`, evidence: `docs/evidencias/adm-002-usage-event-capture-and-anti-idor.md`)
+- [x] **CM-ADM-002**: Registrar eventos de uso sin reidentificación (linked `S2`, route `inline`, commit `2dcfc06`, evidence: `docs/evidencias/adm-002-usage-event-capture-and-anti-idor.md`)
 - [ ] **CM-ADM-003**: Generar métricas agregadas por período y privacidad k-anónima (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-ADM-004**: Panel de visualización de métricas para administración (linked `S4`, route `inline`, commit `pending`)
 - [ ] **CM-ADM-005**: Exportar métricas agregadas en CSV/JSON con control de acceso (linked `S5`, route `inline`, commit `pending`)
