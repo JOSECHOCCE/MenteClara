@@ -1,6 +1,6 @@
 # CM-ADM-010 — Gestionar incidentes y alertas técnicas
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado inicial: **COMPLETADO**. Evidencia: [adm-010-incident-management-and-technical-alerts.md](../../evidencias/adm-010-incident-management-and-technical-alerts.md).
 
 ## Preparación
 

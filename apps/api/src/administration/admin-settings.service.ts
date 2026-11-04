@@ -3,7 +3,6 @@ import {
   Inject,
   BadRequestException,
   ConflictException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
@@ -157,7 +156,7 @@ export class AdminSettingsService {
       where: { key: validatedKey },
       update: {
         valueJson: {
-          value: validatedDto.value,
+          value: validatedDto.value as any,
           revision: nextRevision,
           explicitScopeDecision: validatedDto.explicitScopeDecision || null,
         },
@@ -167,7 +166,7 @@ export class AdminSettingsService {
       create: {
         key: validatedKey,
         valueJson: {
-          value: validatedDto.value,
+          value: validatedDto.value as any,
           revision: nextRevision,
           explicitScopeDecision: validatedDto.explicitScopeDecision || null,
         },

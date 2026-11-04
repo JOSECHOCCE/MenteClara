@@ -1724,4 +1724,296 @@ export function assertAdminUserExcludesSecretsAndClinicalData(user: unknown): vo
   }
 }
 
+// ==============================================================================
+// 15. Gestión de Incidentes Técnicos y Alertas de Observabilidad (CM-ADM-010 / S10 / RF-ADMIN-07, RNF-OBS-03, HU-ADMIN-05)
+// ==============================================================================
+
+export enum IncidentStatus {
+  OPEN = "OPEN",
+  IN_REVIEW = "IN_REVIEW",
+  MITIGATED = "MITIGATED",
+  CLOSED = "CLOSED",
+}
+
+export enum IncidentCategory {
+  SECURITY = "SECURITY",
+  LLM = "LLM",
+  AVAILABILITY = "AVAILABILITY",
+  DATA = "DATA",
+  OTHER = "OTHER",
+}
+
+export enum IncidentSeverity {
+  LOW = "LOW",
+  MEDIUM = "MEDIUM",
+  HIGH = "HIGH",
+  CRITICAL = "CRITICAL",
+}
+
+export interface IncidentDto {
+  id: string;
+  title: string;
+  description?: string | null;
+  category: IncidentCategory;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  reportedByUserId?: string | null;
+  assignedToUserId?: string | null;
+  fingerprint?: string | null;
+  occurrenceCount: number;
+  lastOccurredAt?: string | null;
+  resolutionSummary?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateIncidentDto {
+  title: string;
+  description?: string;
+  category: IncidentCategory;
+  severity: IncidentSeverity;
+  assignedToUserId?: string;
+  fingerprint?: string;
+}
+
+export interface UpdateIncidentDto {
+  status?: IncidentStatus;
+  assignedToUserId?: string | null;
+  severity?: IncidentSeverity;
+  resolutionSummary?: string;
+}
+
+export interface IncidentFilterQuery {
+  status?: IncidentStatus;
+  category?: IncidentCategory;
+  severity?: IncidentSeverity;
+}
+
+export class IncidentHealthDataExposureError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IncidentHealthDataExposureError";
+  }
+}
+
+export class InvalidIncidentTransitionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidIncidentTransitionError";
+  }
+}
+
+export class MissingIncidentResolutionSummaryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MissingIncidentResolutionSummaryError";
+  }
+}
+
+/**
+ * Lista negra estricta de términos de salud mental, diagnósticos clínicos y datos médicos
+ * que JAMÁS deben figurar en títulos, descripciones o alertas de incidentes técnicos (RNF-OBS-03, Spec S10: "alerta no muestra salud").
+ */
+export const PROHIBITED_INCIDENT_HEALTH_KEYS = new Set([
+  "phq9",
+  "phq_9",
+  "gad7",
+  "gad_7",
+  "depression",
+  "depresion",
+  "ansiedad",
+  "anxiety",
+  "suicid",
+  "ideacion",
+  "autolesion",
+  "diagnostico",
+  "diagnosis",
+  "clinicalnotes",
+  "clinical_notes",
+  "clinicaldata",
+  "puntaje",
+  "score",
+  "scores",
+  "symptoms",
+  "sintomas",
+  "patient",
+  "paciente",
+  "therapy",
+  "terapia",
+  "treatment",
+  "tratamiento",
+  "preparationsheet",
+  "preparation_sheet",
+]);
+
+/**
+ * Aserción estricta de que una alerta o incidente técnico excluye totalmente datos de salud mental y secretos (Spec S10)
+ */
+export function assertIncidentExcludesHealthAndSecrets(data: unknown): void {
+  if (!data || typeof data !== "object") return;
+
+  const jsonStr = JSON.stringify(data).toLowerCase();
+
+  // 1. Prohibición estricta de secretos técnicos (passwordHash, jwt, tokens, etc.)
+  for (const secretToken of PROHIBITED_AUDIT_SECRET_KEYS) {
+    if (
+      jsonStr.includes(`"${secretToken}"`) ||
+      jsonStr.includes(`"${secretToken}":`) ||
+      (secretToken.length >= 6 && jsonStr.includes(secretToken))
+    ) {
+      throw new Error(`Secreto técnico detectado en incidente/alerta: "${secretToken}" (RNF-SEC-01, S10).`);
+    }
+  }
+
+  // 2. Prohibición estricta de datos de salud y diagnósticos clínicos (RNF-OBS-03, Spec S10: "alerta no muestra salud")
+  for (const healthToken of PROHIBITED_INCIDENT_HEALTH_KEYS) {
+    if (jsonStr.includes(healthToken)) {
+      throw new IncidentHealthDataExposureError(
+        `Violación de privacidad: la alerta o incidente técnico contiene datos o términos de salud confidenciales: "${healthToken}" (Spec S10 / RNF-OBS-03 / Ley N° 30947).`,
+      );
+    }
+  }
+}
+
+/**
+ * Valida la transición de estado del ciclo de vida de un incidente:
+ * OPEN -> IN_REVIEW -> MITIGATED -> CLOSED (RF-ADMIN-07/CA-01, S10)
+ * Requiere resolutionSummary al transicionar a CLOSED (HU-ADMIN-05/CA-02).
+ */
+export function validateIncidentTransition(
+  currentStatus: IncidentStatus,
+  targetStatus: IncidentStatus,
+  resolutionSummary?: string,
+): void {
+  if (currentStatus === targetStatus) {
+    return;
+  }
+
+  // Transiciones válidas en el ciclo de vida
+  const allowedTransitions: Record<IncidentStatus, IncidentStatus[]> = {
+    [IncidentStatus.OPEN]: [IncidentStatus.IN_REVIEW, IncidentStatus.MITIGATED, IncidentStatus.CLOSED],
+    [IncidentStatus.IN_REVIEW]: [IncidentStatus.OPEN, IncidentStatus.MITIGATED, IncidentStatus.CLOSED],
+    [IncidentStatus.MITIGATED]: [IncidentStatus.OPEN, IncidentStatus.IN_REVIEW, IncidentStatus.CLOSED],
+    [IncidentStatus.CLOSED]: [IncidentStatus.OPEN], // Solo reapertura explícita
+  };
+
+  const allowed = allowedTransitions[currentStatus] || [];
+  if (!allowed.includes(targetStatus)) {
+    throw new InvalidIncidentTransitionError(
+      `Transición no permitida de estado ${currentStatus} a ${targetStatus}. Transiciones válidas: ${allowed.join(", ")} (RF-ADMIN-07/CA-01, S10).`,
+    );
+  }
+
+  // Al cerrar, se exige resumen de resolución (HU-ADMIN-05/CA-02)
+  if (targetStatus === IncidentStatus.CLOSED) {
+    if (!resolutionSummary || resolutionSummary.trim().length < 5) {
+      throw new MissingIncidentResolutionSummaryError(
+        "El cierre de un incidente requiere un resumen de resolución técnico de al menos 5 caracteres (HU-ADMIN-05/CA-02, Spec S10).",
+      );
+    }
+  }
+}
+
+/**
+ * Valida el payload de creación de un incidente técnico garantizando exclusión de salud y secretos
+ */
+export function validateCreateIncidentPayload(data: unknown): CreateIncidentDto {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("El payload de creación de incidente debe ser un objeto JSON válido.");
+  }
+
+  const record = data as Record<string, unknown>;
+
+  if (typeof record.title !== "string" || record.title.trim().length === 0) {
+    throw new Error("El título del incidente es obligatorio y debe ser una cadena no vacía.");
+  }
+
+  if (record.title.length > 250) {
+    throw new Error("El título del incidente no puede exceder 250 caracteres (DOC-09 §12.2).");
+  }
+
+  const category = record.category as IncidentCategory;
+  if (!category || !Object.values(IncidentCategory).includes(category)) {
+    throw new Error(
+      `Categoría de incidente inválida: '${record.category}'. Categorías válidas: ${Object.values(IncidentCategory).join(", ")}.`,
+    );
+  }
+
+  const severity = record.severity as IncidentSeverity;
+  if (!severity || !Object.values(IncidentSeverity).includes(severity)) {
+    throw new Error(
+      `Severidad de incidente inválida: '${record.severity}'. Severidades válidas: ${Object.values(IncidentSeverity).join(", ")}.`,
+    );
+  }
+
+  // Validación estricta anti-fuga de salud y secretos (Spec S10)
+  assertIncidentExcludesHealthAndSecrets(record);
+
+  return {
+    title: record.title.trim(),
+    description: typeof record.description === "string" ? record.description.trim() : undefined,
+    category,
+    severity,
+    assignedToUserId: typeof record.assignedToUserId === "string" ? record.assignedToUserId.trim() : undefined,
+    fingerprint: typeof record.fingerprint === "string" ? record.fingerprint.trim() : undefined,
+  };
+}
+
+/**
+ * Valida el payload de actualización de un incidente técnico
+ */
+export function validateUpdateIncidentPayload(
+  data: unknown,
+  currentStatus: IncidentStatus,
+): UpdateIncidentDto {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("El payload de actualización de incidente debe ser un objeto JSON válido.");
+  }
+
+  const record = data as Record<string, unknown>;
+
+  // Validación estricta anti-fuga de salud y secretos (Spec S10)
+  assertIncidentExcludesHealthAndSecrets(record);
+
+  let targetStatus: IncidentStatus | undefined;
+  if (record.status !== undefined) {
+    targetStatus = record.status as IncidentStatus;
+    if (!Object.values(IncidentStatus).includes(targetStatus)) {
+      throw new Error(
+        `Estado de incidente inválido: '${record.status}'. Estados válidos: ${Object.values(IncidentStatus).join(", ")}.`,
+      );
+    }
+  }
+
+  let severity: IncidentSeverity | undefined;
+  if (record.severity !== undefined) {
+    severity = record.severity as IncidentSeverity;
+    if (!Object.values(IncidentSeverity).includes(severity)) {
+      throw new Error(
+        `Severidad de incidente inválida: '${record.severity}'. Severidades válidas: ${Object.values(IncidentSeverity).join(", ")}.`,
+      );
+    }
+  }
+
+  const resolutionSummary =
+    typeof record.resolutionSummary === "string" ? record.resolutionSummary.trim() : undefined;
+
+  if (targetStatus) {
+    validateIncidentTransition(currentStatus, targetStatus, resolutionSummary);
+  }
+
+  return {
+    status: targetStatus,
+    assignedToUserId:
+      record.assignedToUserId === null
+        ? null
+        : typeof record.assignedToUserId === "string"
+          ? record.assignedToUserId.trim()
+          : undefined,
+    severity,
+    resolutionSummary,
+  };
+}
+
 

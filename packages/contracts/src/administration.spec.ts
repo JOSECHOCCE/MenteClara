@@ -40,6 +40,19 @@ import {
   getOperationalQrPolicySummary,
   validateAssignRolePayload,
   assertAdminUserExcludesSecretsAndClinicalData,
+  IncidentStatus,
+  IncidentCategory,
+  IncidentSeverity,
+  IncidentHealthDataExposureError,
+  InvalidIncidentTransitionError,
+  MissingIncidentResolutionSummaryError,
+  assertIncidentExcludesHealthAndSecrets,
+  validateIncidentTransition,
+  validateCreateIncidentPayload,
+  validateUpdateIncidentPayload,
+  type IncidentDto,
+  type CreateIncidentDto,
+  type UpdateIncidentDto,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
@@ -1444,6 +1457,166 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         expect(summary.validityDays).toBe(7);
         expect(summary.formattedTtl).toBe("7 días (10080 minutos)");
         expect(summary.decP01Active).toBe(true);
+      });
+    });
+  });
+
+  describe("15. Gestión de Incidentes Técnicos y Alertas de Observabilidad (CM-ADM-010 / S10 / RF-ADMIN-07, RNF-OBS-03, HU-ADMIN-05)", () => {
+    describe("15.1 Ciclo de estados y validación de transiciones (RF-ADMIN-07/CA-01, S10)", () => {
+      it("permite transiciones válidas: OPEN -> IN_REVIEW -> MITIGATED -> CLOSED", () => {
+        expect(() => validateIncidentTransition(IncidentStatus.OPEN, IncidentStatus.IN_REVIEW)).not.toThrow();
+        expect(() => validateIncidentTransition(IncidentStatus.IN_REVIEW, IncidentStatus.MITIGATED)).not.toThrow();
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.MITIGATED,
+            IncidentStatus.CLOSED,
+            "Resuelto tras parche de configuración de cuotas Gemini",
+          ),
+        ).not.toThrow();
+      });
+
+      it("permite transición idempotente (mismo estado)", () => {
+        expect(() => validateIncidentTransition(IncidentStatus.OPEN, IncidentStatus.OPEN)).not.toThrow();
+      });
+
+      it("rechaza transiciones inválidas desde CLOSED excepto reapertura explícita a OPEN", () => {
+        expect(() => validateIncidentTransition(IncidentStatus.CLOSED, IncidentStatus.IN_REVIEW)).toThrow(
+          InvalidIncidentTransitionError,
+        );
+        expect(() => validateIncidentTransition(IncidentStatus.CLOSED, IncidentStatus.MITIGATED)).toThrow(
+          InvalidIncidentTransitionError,
+        );
+        expect(() => validateIncidentTransition(IncidentStatus.CLOSED, IncidentStatus.OPEN)).not.toThrow();
+      });
+
+      it("rechaza transiciones con estados no enumerados", () => {
+        expect(() => validateIncidentTransition(IncidentStatus.OPEN, "RESOLVED" as unknown as IncidentStatus)).toThrow(
+          InvalidIncidentTransitionError,
+        );
+      });
+    });
+
+    describe("15.2 Exigencia estricta de resumen de resolución al cerrar incidente (HU-ADMIN-05/CA-02, S10)", () => {
+      it("rechaza cerrar incidente si falta el resumen de resolución", () => {
+        expect(() => validateIncidentTransition(IncidentStatus.MITIGATED, IncidentStatus.CLOSED)).toThrow(
+          MissingIncidentResolutionSummaryError,
+        );
+        expect(() => validateIncidentTransition(IncidentStatus.MITIGATED, IncidentStatus.CLOSED, "")).toThrow(
+          MissingIncidentResolutionSummaryError,
+        );
+        expect(() => validateIncidentTransition(IncidentStatus.MITIGATED, IncidentStatus.CLOSED, "   ok ")).toThrow(
+          MissingIncidentResolutionSummaryError,
+        );
+      });
+
+      it("acepta cerrar incidente con un resumen técnico válido de al menos 5 caracteres", () => {
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.MITIGATED,
+            IncidentStatus.CLOSED,
+            "Se implementó backoff exponencial y reintento en llamadas LLM",
+          ),
+        ).not.toThrow();
+      });
+    });
+
+    describe("15.3 Alerta no muestra salud ni secretos técnicos (RNF-OBS-03, Spec S10: 'alerta no muestra salud')", () => {
+      it("rechaza alertas o incidentes que contengan términos de salud mental, síntomas o puntajes PHQ/GAD", () => {
+        const incidentWithHealth = {
+          title: "Error en endpoint",
+          description: "Estudiante reportó depresión severa en su evaluación phq9",
+        };
+        expect(() => assertIncidentExcludesHealthAndSecrets(incidentWithHealth)).toThrow(
+          IncidentHealthDataExposureError,
+        );
+      });
+
+      it("rechaza alertas con términos diagnósticos o ideación suicida", () => {
+        const incidentWithCrisis = {
+          title: "Falla de red durante crisis",
+          description: "Se detectó ideacion suicida en payload",
+        };
+        expect(() => assertIncidentExcludesHealthAndSecrets(incidentWithCrisis)).toThrow(
+          IncidentHealthDataExposureError,
+        );
+      });
+
+      it("rechaza alertas con secretos técnicos como tokens o passwordHash", () => {
+        const incidentWithSecret = {
+          title: "Falla en autenticación",
+          description: "Error al validar passwordHash con hash $2b$10$...",
+        };
+        expect(() => assertIncidentExcludesHealthAndSecrets(incidentWithSecret)).toThrow(
+          /Secreto técnico detectado en incidente\/alerta/i,
+        );
+      });
+
+      it("permite incidentes técnicos legítimos con vocabulario de observabilidad", () => {
+        const legitimateTechnicalIncident = {
+          title: "Timeout en llamada a proveedor Gemini 2.0 Flash",
+          description: "Latencia excedió 5000ms en 15 peticiones consecutivas del módulo orientador",
+          category: IncidentCategory.LLM,
+          severity: IncidentSeverity.HIGH,
+        };
+        expect(() => assertIncidentExcludesHealthAndSecrets(legitimateTechnicalIncident)).not.toThrow();
+      });
+    });
+
+    describe("15.4 Validación de payloads de creación y actualización (RF-ADMIN-07, HU-ADMIN-05)", () => {
+      it("valida payload de creación técnico legítimo", () => {
+        const validPayload = {
+          title: "Tasa elevada de respuestas bloqueadas por seguridad RAG",
+          description: "Monitoreo detectó 12 bloqueos de prompt injection en 10 minutos",
+          category: IncidentCategory.SECURITY,
+          severity: IncidentSeverity.HIGH,
+          assignedToUserId: "admin-uuid-1",
+          fingerprint: "rag-sec-blocked-fingerprint-001",
+        };
+        const validated = validateCreateIncidentPayload(validPayload);
+        expect(validated.title).toBe(validPayload.title);
+        expect(validated.category).toBe(IncidentCategory.SECURITY);
+        expect(validated.severity).toBe(IncidentSeverity.HIGH);
+        expect(validated.assignedToUserId).toBe("admin-uuid-1");
+        expect(validated.fingerprint).toBe("rag-sec-blocked-fingerprint-001");
+      });
+
+      it("rechaza creación si el título excede 250 caracteres", () => {
+        const longTitle = "A".repeat(251);
+        expect(() =>
+          validateCreateIncidentPayload({
+            title: longTitle,
+            category: IncidentCategory.AVAILABILITY,
+            severity: IncidentSeverity.LOW,
+          }),
+        ).toThrow(/no puede exceder 250 caracteres/i);
+      });
+
+      it("valida actualización y cambio de estado con resolución", () => {
+        const updatePayload = {
+          status: IncidentStatus.CLOSED,
+          resolutionSummary: "Se ajustó el filtro de seguridad y se mitigó la tasa de falsos positivos",
+        };
+        const validated = validateUpdateIncidentPayload(updatePayload, IncidentStatus.MITIGATED);
+        expect(validated.status).toBe(IncidentStatus.CLOSED);
+        expect(validated.resolutionSummary).toBe(updatePayload.resolutionSummary);
+      });
+
+      it("rechaza actualización si intenta cerrar sin resumen", () => {
+        const invalidUpdate = {
+          status: IncidentStatus.CLOSED,
+        };
+        expect(() => validateUpdateIncidentPayload(invalidUpdate, IncidentStatus.IN_REVIEW)).toThrow(
+          MissingIncidentResolutionSummaryError,
+        );
+      });
+
+      it("rechaza actualización si contiene términos clínicos prohibidos", () => {
+        const leakUpdate = {
+          description: "Se evaluó puntaje de ansiedad del paciente",
+        };
+        expect(() => validateUpdateIncidentPayload(leakUpdate, IncidentStatus.OPEN)).toThrow(
+          IncidentHealthDataExposureError,
+        );
       });
     });
   });

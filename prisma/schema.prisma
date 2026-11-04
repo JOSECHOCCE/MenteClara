@@ -53,6 +53,33 @@ model SystemSetting {
 }
 
 // ------------------------------------------------------------------------------
+// Dominio Administration / Incidentes y Observabilidad (DOC-09 §12.2 / CM-ADM-010)
+// ------------------------------------------------------------------------------
+model Incident {
+  id                 String    @id @default(uuid()) @db.Uuid
+  title              String    @db.VarChar(250)
+  description        String?   @db.Text
+  category           String    @db.VarChar(50) // SECURITY, LLM, AVAILABILITY, DATA, OTHER
+  severity           String    @db.VarChar(50) // LOW, MEDIUM, HIGH, CRITICAL
+  status             String    @default("OPEN") @db.VarChar(50) // OPEN, IN_REVIEW, MITIGATED, CLOSED
+  reportedByUserId   String?   @map("reported_by_user_id") @db.VarChar(100)
+  assignedToUserId   String?   @map("assigned_to_user_id") @db.VarChar(100)
+  fingerprint        String?   @db.VarChar(128)
+  occurrenceCount    Int       @default(1) @map("occurrence_count")
+  lastOccurredAt     DateTime  @default(now()) @map("last_occurred_at") @db.Timestamptz(6)
+  resolutionSummary  String?   @map("resolution_summary") @db.Text
+  resolvedAt         DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status], map: "idx_incidents_status")
+  @@index([category], map: "idx_incidents_category")
+  @@index([severity], map: "idx_incidents_severity")
+  @@index([fingerprint], map: "idx_incidents_fingerprint")
+  @@map("incidents")
+}
+
+// ------------------------------------------------------------------------------
 // Dominio Seguridad / Transversal — Registros de Idempotencia (DOC-09 / DOC-22 / CM-SEC-005)
 // ------------------------------------------------------------------------------
 model IdempotencyRecord {

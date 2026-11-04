@@ -14,7 +14,6 @@ import {
   buildDashboardMetricsViewModel,
   formatAggregatedMetricsToCsv,
   type MetricAggregatedSummaryDto,
-  type MetricGroupEntryDto,
   type DashboardMetricsViewModel,
   type AuthenticatedUser,
 } from "@campusmente/contracts";
