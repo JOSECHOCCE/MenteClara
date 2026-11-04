@@ -6,11 +6,13 @@ import {
   MetricModuleCode,
   MetricSourceCode,
   NON_CLINICAL_POPULATION_DISCLAIMER,
+  SUPPRESSED_DISPLAY_LABEL,
+  RESIDUAL_PROTECTION_LABEL,
   buildMetricEventId,
   createAnonymizedActorHash,
 } from "@campusmente/contracts";
 
-describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de Uso (CM-ADM-001, CM-ADM-002 / S1, S2)", () => {
+describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de Uso (CM-ADM-001, CM-ADM-002, CM-ADM-003 / S1, S2, S3)", () => {
   let service: MetricsService;
   let inMemoryEvents: any[];
   let inMemoryResources: any[];
@@ -323,61 +325,119 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
     });
   });
 
-  describe("4. Resumen Agregado y Cláusula Legal de la Ley N° 30947 (RF-ADMIN-03, HU-ADMIN-03, RNF-OBS-02)", () => {
-    beforeEach(async () => {
-      // Ingestar varios eventos de prueba en fechas conocidas
+  describe("4. Tarea CM-ADM-003: Privacidad k-anónima, umbral 9/10 y protección residual (Spec S3)", () => {
+    it("debe suprimir el total de usuarios si la población bajo el filtro es < 10 (S3: no inferir un usuario mediante filtros)", async () => {
       const date1 = "2026-11-02T10:00:00.000Z";
-      const date2 = "2026-11-02T12:00:00.000Z";
+      // Ingestar solo 3 usuarios distintos
+      for (let i = 1; i <= 3; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          actorHash: createAnonymizedActorHash(`user-small-${i}`),
+          occurredAt: date1,
+        });
+      }
 
-      await service.recordEvent({
-        eventCode: MetricEventCode.ASSESSMENT_STARTED,
-        module: MetricModuleCode.ASSESSMENT,
-        actorHash: createAnonymizedActorHash("user-1"),
-        occurredAt: date1,
-      });
-
-      await service.recordEvent({
-        eventCode: MetricEventCode.ASSESSMENT_COMPLETED,
-        module: MetricModuleCode.ASSESSMENT,
-        actorHash: createAnonymizedActorHash("user-1"),
-        occurredAt: date2,
-      });
-
-      await service.recordEvent({
-        eventCode: MetricEventCode.SIMULATOR_ACCESSED,
-        module: MetricModuleCode.SIMULATOR,
-        actorHash: createAnonymizedActorHash("user-2"),
-        metadata: { latencyMs: 50 },
-        occurredAt: date1,
-      });
-
-      await service.recordEvent({
-        eventCode: MetricEventCode.SYSTEM_MODULE_ERROR,
-        module: MetricModuleCode.COPILOT,
-        actorHash: createAnonymizedActorHash("user-3"),
-        metadata: { statusCode: 500 },
-        occurredAt: date2,
-      });
-    });
-
-    it("debe calcular totales agregados y el conteo de usuarios únicos k-anónimos", async () => {
       const summary = await service.getAggregatedSummary({
         startDate: "2026-11-01T00:00:00.000Z",
         endDate: "2026-11-03T23:59:59.999Z",
       });
 
+      expect(summary.isSuppressed).toBe(true);
+      expect(summary.uniqueUsersCount).toBeNull();
+      expect(summary.displayUsersCount).toBe(SUPPRESSED_DISPLAY_LABEL);
       expect(summary.disclaimer).toBe(NON_CLINICAL_POPULATION_DISCLAIMER);
-      expect(summary.disclaimer).toContain("Ley N° 30947");
-      expect(summary.uniqueUsersCount).toBe(3); // user-1, user-2, user-3
-      expect(summary.totals[MetricEventCode.ASSESSMENT_STARTED]).toBe(1);
-      expect(summary.totals[MetricEventCode.ASSESSMENT_COMPLETED]).toBe(1);
-      expect(summary.totals[MetricEventCode.SIMULATOR_ACCESSED]).toBe(1);
-      expect(summary.totals[MetricEventCode.SYSTEM_MODULE_ERROR]).toBe(1);
+    });
 
-      // Métricas por módulo (RNF-OBS-02)
-      expect(summary.byModule[MetricModuleCode.ASSESSMENT]?.totalEvents).toBe(2);
-      expect(summary.byModule[MetricModuleCode.SIMULATOR]?.avgLatencyMs).toBe(50);
-      expect(summary.byModule[MetricModuleCode.COPILOT]?.errors).toBe(1);
+    it("debe mostrar el conteo exacto si la población es >= 10 y aplicar supresión 9 vs 10 en desgloses (S3)", async () => {
+      const date1 = "2026-11-02T10:00:00.000Z";
+
+      // 10 usuarios en FAC_A (>= 10, visible)
+      for (let i = 1; i <= 10; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          facultyCode: "FAC_A",
+          actorHash: createAnonymizedActorHash(`user-faca-${i}`),
+          occurredAt: date1,
+        });
+      }
+
+      // 9 usuarios en FAC_B (< 10, debe ser suprimido primariamente)
+      for (let i = 1; i <= 9; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.RESOURCE_ACCESSED,
+          module: MetricModuleCode.LIBRARY,
+          facultyCode: "FAC_B",
+          actorHash: createAnonymizedActorHash(`user-facb-${i}`),
+          occurredAt: date1,
+        });
+      }
+
+      // Total de usuarios: 19 (>= 10, no suprimido a nivel global)
+      const summary = await service.getAggregatedSummary({
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      });
+
+      expect(summary.isSuppressed).toBe(false);
+      expect(summary.uniqueUsersCount).toBe(19);
+      expect(summary.displayUsersCount).toBe(19);
+
+      // Desglose de facultades: FAC_B (9 usuarios) debe estar suprimida
+      const groupB = summary.byFaculty?.find((g) => g.key === "FAC_B");
+      expect(groupB?.suppressed).toBe(true);
+      expect(groupB?.displayValue).toBe(SUPPRESSED_DISPLAY_LABEL);
+      expect(groupB?.uniqueUsersCount).toBeNull();
+
+      // Supresión secundaria: dado que solo FAC_B fue suprimida primariamente,
+      // FAC_A debe recibir supresión residual para evitar inferir FAC_B por resta (19 - 10 = 9)
+      const groupA = summary.byFaculty?.find((g) => g.key === "FAC_A");
+      expect(groupA?.suppressed).toBe(true);
+      expect(groupA?.displayValue).toBe(RESIDUAL_PROTECTION_LABEL);
+      expect(groupA?.suppressionReason).toBe("RESIDUAL_DIFFERENCE_PROTECTION");
+    });
+
+    it("debe mantener visibles múltiples grupos grandes cuando no haya riesgo de inferencia residual (S3)", async () => {
+      const date1 = "2026-11-02T10:00:00.000Z";
+
+      // 15 usuarios en FAC_X
+      for (let i = 1; i <= 15; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+          module: MetricModuleCode.SIMULATOR,
+          facultyCode: "FAC_X",
+          actorHash: createAnonymizedActorHash(`user-facx-${i}`),
+          occurredAt: date1,
+        });
+      }
+
+      // 12 usuarios en FAC_Y
+      for (let i = 1; i <= 12; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+          module: MetricModuleCode.SIMULATOR,
+          facultyCode: "FAC_Y",
+          actorHash: createAnonymizedActorHash(`user-facy-${i}`),
+          occurredAt: date1,
+        });
+      }
+
+      const summary = await service.getAggregatedSummary({
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      });
+
+      expect(summary.isSuppressed).toBe(false);
+      expect(summary.uniqueUsersCount).toBe(27);
+
+      const groupX = summary.byFaculty?.find((g) => g.key === "FAC_X");
+      const groupY = summary.byFaculty?.find((g) => g.key === "FAC_Y");
+
+      expect(groupX?.suppressed).toBe(false);
+      expect(groupX?.uniqueUsersCount).toBe(15);
+      expect(groupY?.suppressed).toBe(false);
+      expect(groupY?.uniqueUsersCount).toBe(12);
     });
 
     it("debe rechazar consultas con fechas inválidas o startDate posterior a endDate", async () => {

@@ -1,6 +1,6 @@
 # CM-ADM-003 — Agregar y suprimir grupos pequeños
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-003-k-anonymity-and-small-group-suppression](../../evidencias/adm-003-k-anonymity-and-small-group-suppression.md).
 
 ## Preparación
 

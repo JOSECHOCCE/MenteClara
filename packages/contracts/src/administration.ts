@@ -124,7 +124,34 @@ export interface MetricSummaryQueryDto {
 }
 
 /**
- * DTO para respuesta agregada de métricas
+ * Umbral mínimo de usuarios distintos para el criterio demo de k-anonimato y supresión de grupos pequeños (DOC-22 §8 / CM-ADM-003 / S3)
+ */
+export const K_ANONYMITY_THRESHOLD = 10;
+
+/**
+ * Etiqueta mostrada para grupos pequeños suprimidos primariamente (< 10)
+ */
+export const SUPPRESSED_DISPLAY_LABEL = "< 10";
+
+/**
+ * Etiqueta mostrada para grupos suprimidos secundariamente para prevenir inferencia por diferencia residual
+ */
+export const RESIDUAL_PROTECTION_LABEL = "PROTEGIDO_RESIDUAL";
+
+/**
+ * Entrada de desglose agrupado con k-anonimato y supresión de grupos pequeños (RNF-PRI-07, CM-ADM-003)
+ */
+export interface MetricGroupEntryDto {
+  key: string;
+  totalEvents: number;
+  uniqueUsersCount: number | null;
+  suppressed: boolean;
+  displayValue: string | number;
+  suppressionReason?: "PRIMARY_SMALL_GROUP" | "RESIDUAL_DIFFERENCE_PROTECTION";
+}
+
+/**
+ * DTO para respuesta agregada de métricas con salvaguardas k-anónimas y no inferencia por filtros (CM-ADM-003)
  */
 export interface MetricAggregatedSummaryDto {
   period: {
@@ -132,6 +159,9 @@ export interface MetricAggregatedSummaryDto {
     endDate: string;
   };
   disclaimer: string;
+  isSuppressed: boolean;
+  uniqueUsersCount: number | null;
+  displayUsersCount: string | number;
   totals: Partial<Record<MetricEventCode, number>>;
   byModule: Partial<
     Record<
@@ -143,9 +173,101 @@ export interface MetricAggregatedSummaryDto {
       }
     >
   >;
-  uniqueUsersCount: number;
+  byFaculty?: MetricGroupEntryDto[];
+  byCampus?: MetricGroupEntryDto[];
   generatedAt: string;
 }
+
+/**
+ * Evalúa si una población cumple el umbral k-anónimo o debe ser suprimida
+ */
+export function computeSafePopulationDisplay(
+  uniqueUsersCount: number,
+  threshold: number = K_ANONYMITY_THRESHOLD,
+): { isSuppressed: boolean; count: number | null; displayValue: string | number } {
+  if (uniqueUsersCount < threshold) {
+    return {
+      isSuppressed: true,
+      count: null,
+      displayValue: SUPPRESSED_DISPLAY_LABEL,
+    };
+  }
+  return {
+    isSuppressed: false,
+    count: uniqueUsersCount,
+    displayValue: uniqueUsersCount,
+  };
+}
+
+/**
+ * Algoritmo de supresión de grupos pequeños con protección residual contra inferencias por diferencia (DOC-22 §8, S3).
+ * Mismo algoritmo usado en backend, API, UI y CSV (CM-ADM-003..006).
+ */
+export function applyKAnonymitySuppression(
+  groups: Array<{ key: string; totalEvents: number; uniqueUsersCount: number }>,
+  totalUniqueUsers?: number,
+  threshold: number = K_ANONYMITY_THRESHOLD,
+): MetricGroupEntryDto[] {
+  if (!groups || groups.length === 0) {
+    return [];
+  }
+
+  // Si la población total bajo el filtro actual es menor al umbral, se suprimen todos los grupos
+  // para evitar inferir identidad mediante combinaciones de filtros estrechos (S3: no inferir un usuario mediante filtros)
+  const isGlobalPopulationSuppressed =
+    totalUniqueUsers !== undefined && totalUniqueUsers < threshold;
+
+  const result: MetricGroupEntryDto[] = groups.map((g) => {
+    const isSmall = isGlobalPopulationSuppressed || g.uniqueUsersCount < threshold;
+    return {
+      key: g.key,
+      totalEvents: g.totalEvents,
+      uniqueUsersCount: isSmall ? null : g.uniqueUsersCount,
+      suppressed: isSmall,
+      displayValue: isSmall ? SUPPRESSED_DISPLAY_LABEL : g.uniqueUsersCount,
+      suppressionReason: isSmall ? "PRIMARY_SMALL_GROUP" : undefined,
+    };
+  });
+
+  if (isGlobalPopulationSuppressed) {
+    return result;
+  }
+
+  // Supresión secundaria / complementaria (DOC-22 §8: "suprimir residuales y restringir filtros/diferencias"):
+  // Si exactamente UN grupo fue suprimido primariamente y existen grupos visibles, un atacante podría restar:
+  // Total - sum(Visibles) = GrupoSuprimido.
+  // Para impedirlo, se suprime complementariamente el grupo visible con menor cantidad de usuarios.
+  const primarilySuppressedCount = result.filter(
+    (r) => r.suppressed && r.suppressionReason === "PRIMARY_SMALL_GROUP",
+  ).length;
+
+  if (primarilySuppressedCount === 1) {
+    // Buscar el grupo no suprimido más pequeño para aplicar supresión secundaria
+    let candidateIndex = -1;
+    let minUsers = Infinity;
+
+    for (let i = 0; i < result.length; i++) {
+      const entry = result[i];
+      if (entry && !entry.suppressed && entry.uniqueUsersCount !== null) {
+        if (entry.uniqueUsersCount < minUsers) {
+          minUsers = entry.uniqueUsersCount;
+          candidateIndex = i;
+        }
+      }
+    }
+
+    if (candidateIndex !== -1 && result[candidateIndex]) {
+      const candidate = result[candidateIndex]!;
+      candidate.suppressed = true;
+      candidate.uniqueUsersCount = null;
+      candidate.displayValue = RESIDUAL_PROTECTION_LABEL;
+      candidate.suppressionReason = "RESIDUAL_DIFFERENCE_PROTECTION";
+    }
+  }
+
+  return result;
+}
+
 
 /**
  * Genera un hash determinista de actor para agregación k-anónima sin exponer userId ni PII
@@ -461,8 +583,11 @@ export function validateMetricAggregatedSummary(data: unknown): ValidationResult
     return { success: false, error: "El resumen debe especificar el período consultado." };
   }
 
-  if (typeof record.uniqueUsersCount !== "number" || record.uniqueUsersCount < 0) {
-    return { success: false, error: "uniqueUsersCount debe ser un número entero no negativo." };
+  const isSuppressed = Boolean(record.isSuppressed);
+  if (!isSuppressed) {
+    if (typeof record.uniqueUsersCount !== "number" || record.uniqueUsersCount < 0) {
+      return { success: false, error: "uniqueUsersCount debe ser un número entero no negativo cuando no está suprimido." };
+    }
   }
 
   return {

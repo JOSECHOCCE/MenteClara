@@ -4,6 +4,9 @@ import {
   MetricModuleCode,
   MetricSourceCode,
   NON_CLINICAL_POPULATION_DISCLAIMER,
+  K_ANONYMITY_THRESHOLD,
+  SUPPRESSED_DISPLAY_LABEL,
+  RESIDUAL_PROTECTION_LABEL,
   ProhibitedMetricPayloadError,
   InvalidMetricPeriodError,
   assertSafeUsageMetricPayload,
@@ -12,6 +15,8 @@ import {
   validateRecordMetricEvent,
   validateMetricSummaryQuery,
   validateMetricAggregatedSummary,
+  applyKAnonymitySuppression,
+  computeSafePopulationDisplay,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
@@ -395,6 +400,124 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       expect(id1).toBe(id2);
       expect(id1).toMatch(/^evt_[a-f0-9]{32}$/);
+    });
+  });
+
+  describe("8. Tarea CM-ADM-003: Privacidad k-anónima, umbral 9 vs 10 y protección residual (Spec S3)", () => {
+    it("debe suprimir estrictamente grupos con 9 usuarios distintos (umbral < 10) (S3)", () => {
+      const groups = [
+        { key: "FAC_INGENIERIA", totalEvents: 15, uniqueUsersCount: 9 },
+      ];
+
+      const suppressed = applyKAnonymitySuppression(groups, 50, K_ANONYMITY_THRESHOLD);
+
+      expect(suppressed).toHaveLength(1);
+      expect(suppressed[0].suppressed).toBe(true);
+      expect(suppressed[0].uniqueUsersCount).toBeNull();
+      expect(suppressed[0].displayValue).toBe(SUPPRESSED_DISPLAY_LABEL);
+      expect(suppressed[0].suppressionReason).toBe("PRIMARY_SMALL_GROUP");
+    });
+
+    it("debe permitir visibilidad normal para grupos con exactamente 10 usuarios distintos (S3)", () => {
+      const groups = [
+        { key: "FAC_CIENCIAS", totalEvents: 20, uniqueUsersCount: 10 },
+        { key: "FAC_LETRAS", totalEvents: 30, uniqueUsersCount: 15 },
+      ];
+
+      const suppressed = applyKAnonymitySuppression(groups, 25, K_ANONYMITY_THRESHOLD);
+
+      expect(suppressed[0].suppressed).toBe(false);
+      expect(suppressed[0].uniqueUsersCount).toBe(10);
+      expect(suppressed[0].displayValue).toBe(10);
+      expect(suppressed[1].suppressed).toBe(false);
+      expect(suppressed[1].uniqueUsersCount).toBe(15);
+      expect(suppressed[1].displayValue).toBe(15);
+    });
+
+    it("debe aplicar supresión secundaria al total residual para impedir inferir un grupo pequeño por resta (S3)", () => {
+      // Caso de prueba contra ataque por inferencia:
+      // Total: 70 usuarios
+      // Fac A: 50 usuarios (>= 10, visible)
+      // Fac B: 15 usuarios (>= 10, pero es el menor visible)
+      // Fac C: 5 usuarios (< 10, supresión primaria)
+      // Si solo se suprime Fac C, el observador calcula 70 - 50 - 15 = 5 (reidentificación por diferencia).
+      // Por ende, la regla S3 exige suprimir secundariamente Fac B como protección residual.
+      const groups = [
+        { key: "FAC_A", totalEvents: 60, uniqueUsersCount: 50 },
+        { key: "FAC_B", totalEvents: 20, uniqueUsersCount: 15 },
+        { key: "FAC_C", totalEvents: 8, uniqueUsersCount: 5 },
+      ];
+
+      const processed = applyKAnonymitySuppression(groups, 70, K_ANONYMITY_THRESHOLD);
+
+      // Fac C suprimida primariamente
+      const groupC = processed.find((g) => g.key === "FAC_C");
+      expect(groupC?.suppressed).toBe(true);
+      expect(groupC?.suppressionReason).toBe("PRIMARY_SMALL_GROUP");
+      expect(groupC?.uniqueUsersCount).toBeNull();
+      expect(groupC?.displayValue).toBe(SUPPRESSED_DISPLAY_LABEL);
+
+      // Fac B suprimida complementariamente por protección residual
+      const groupB = processed.find((g) => g.key === "FAC_B");
+      expect(groupB?.suppressed).toBe(true);
+      expect(groupB?.suppressionReason).toBe("RESIDUAL_DIFFERENCE_PROTECTION");
+      expect(groupB?.uniqueUsersCount).toBeNull();
+      expect(groupB?.displayValue).toBe(RESIDUAL_PROTECTION_LABEL);
+
+      // Fac A se mantiene visible
+      const groupA = processed.find((g) => g.key === "FAC_A");
+      expect(groupA?.suppressed).toBe(false);
+      expect(groupA?.uniqueUsersCount).toBe(50);
+    });
+
+    it("debe suprimir todos los desgloses si la población total bajo el filtro es < 10 (S3: no inferir un usuario mediante filtros)", () => {
+      // Escenario: Administrador filtra por medicina + sede huanta, resultando en solo 6 usuarios totales
+      const groups = [
+        { key: "CICLO_1", totalEvents: 3, uniqueUsersCount: 3 },
+        { key: "CICLO_2", totalEvents: 3, uniqueUsersCount: 3 },
+      ];
+
+      const processed = applyKAnonymitySuppression(groups, 6, K_ANONYMITY_THRESHOLD);
+
+      expect(processed[0].suppressed).toBe(true);
+      expect(processed[1].suppressed).toBe(true);
+
+      const popDisplay = computeSafePopulationDisplay(6, K_ANONYMITY_THRESHOLD);
+      expect(popDisplay.isSuppressed).toBe(true);
+      expect(popDisplay.count).toBeNull();
+      expect(popDisplay.displayValue).toBe(SUPPRESSED_DISPLAY_LABEL);
+    });
+
+    it("debe validar un resumen agregado suprimido con disclaimer de la Ley N° 30947", () => {
+      const summary: MetricAggregatedSummaryDto = {
+        period: {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+        },
+        disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+        isSuppressed: true,
+        uniqueUsersCount: null,
+        displayUsersCount: SUPPRESSED_DISPLAY_LABEL,
+        totals: { [MetricEventCode.SIMULATOR_ACCESSED]: 5 },
+        byModule: {
+          [MetricModuleCode.SIMULATOR]: { totalEvents: 5, errors: 0 },
+        },
+        byFaculty: [
+          {
+            key: "FAC_ING",
+            totalEvents: 5,
+            uniqueUsersCount: null,
+            suppressed: true,
+            displayValue: SUPPRESSED_DISPLAY_LABEL,
+            suppressionReason: "PRIMARY_SMALL_GROUP",
+          },
+        ],
+        generatedAt: new Date().toISOString(),
+      };
+
+      const result = validateMetricAggregatedSummary(summary);
+      expect(result.success).toBe(true);
+      expect(result.data?.isSuppressed).toBe(true);
     });
   });
 });

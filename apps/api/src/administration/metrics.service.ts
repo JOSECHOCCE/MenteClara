@@ -4,10 +4,14 @@ import {
   MetricEventCode,
   MetricModuleCode,
   NON_CLINICAL_POPULATION_DISCLAIMER,
+  K_ANONYMITY_THRESHOLD,
   createAnonymizedActorHash,
+  computeSafePopulationDisplay,
+  applyKAnonymitySuppression,
   validateRecordMetricEvent,
   validateMetricSummaryQuery,
   type MetricAggregatedSummaryDto,
+  type MetricGroupEntryDto,
 } from "@campusmente/contracts";
 
 export interface RecordEventResult {
@@ -174,6 +178,8 @@ export class MetricsService {
         eventCode: true,
         module: true,
         actorHash: true,
+        facultyCode: true,
+        campus: true,
         metadata: true,
       },
     });
@@ -193,6 +199,10 @@ export class MetricsService {
     const uniqueActorHashes = new Set<string>();
     const moduleLatencies: Record<string, number[]> = {};
 
+    // Mapas para acumular agrupaciones demográficas antes de aplicar supresión k-anónima
+    const facultyMap = new Map<string, { totalEvents: number; userHashes: Set<string> }>();
+    const campusMap = new Map<string, { totalEvents: number; userHashes: Set<string> }>();
+
     for (const evt of events) {
       const code = evt.eventCode as MetricEventCode;
       totals[code] = (totals[code] || 0) + 1;
@@ -208,6 +218,26 @@ export class MetricsService {
 
       if (evt.actorHash) {
         uniqueActorHashes.add(evt.actorHash);
+      }
+
+      // Agrupación por facultad
+      if (evt.facultyCode) {
+        if (!facultyMap.has(evt.facultyCode)) {
+          facultyMap.set(evt.facultyCode, { totalEvents: 0, userHashes: new Set() });
+        }
+        const fEntry = facultyMap.get(evt.facultyCode)!;
+        fEntry.totalEvents += 1;
+        if (evt.actorHash) fEntry.userHashes.add(evt.actorHash);
+      }
+
+      // Agrupación por sede/campus
+      if (evt.campus) {
+        if (!campusMap.has(evt.campus)) {
+          campusMap.set(evt.campus, { totalEvents: 0, userHashes: new Set() });
+        }
+        const cEntry = campusMap.get(evt.campus)!;
+        cEntry.totalEvents += 1;
+        if (evt.actorHash) cEntry.userHashes.add(evt.actorHash);
       }
 
       // Observabilidad: conteo de errores por módulo (RNF-OBS-02)
@@ -238,15 +268,38 @@ export class MetricsService {
       }
     }
 
+    const totalUniqueUsers = uniqueActorHashes.size;
+    const populationSafety = computeSafePopulationDisplay(totalUniqueUsers, K_ANONYMITY_THRESHOLD);
+
+    // Preparar desgloses con algoritmo canónico de supresión primaria y residual (S3, DOC-22 §8)
+    const rawFacultyGroups = Array.from(facultyMap.entries()).map(([key, data]) => ({
+      key,
+      totalEvents: data.totalEvents,
+      uniqueUsersCount: data.userHashes.size,
+    }));
+
+    const rawCampusGroups = Array.from(campusMap.entries()).map(([key, data]) => ({
+      key,
+      totalEvents: data.totalEvents,
+      uniqueUsersCount: data.userHashes.size,
+    }));
+
+    const byFaculty = applyKAnonymitySuppression(rawFacultyGroups, totalUniqueUsers, K_ANONYMITY_THRESHOLD);
+    const byCampus = applyKAnonymitySuppression(rawCampusGroups, totalUniqueUsers, K_ANONYMITY_THRESHOLD);
+
     return {
       period: {
         startDate,
         endDate,
       },
       disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+      isSuppressed: populationSafety.isSuppressed,
+      uniqueUsersCount: populationSafety.count,
+      displayUsersCount: populationSafety.displayValue,
       totals,
       byModule,
-      uniqueUsersCount: uniqueActorHashes.size,
+      byFaculty: byFaculty.length > 0 ? byFaculty : undefined,
+      byCampus: byCampus.length > 0 ? byCampus : undefined,
       generatedAt: new Date().toISOString(),
     };
   }
