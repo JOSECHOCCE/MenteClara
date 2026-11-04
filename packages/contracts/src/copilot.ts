@@ -752,10 +752,10 @@ export interface CopilotOutputValidationResult {
 }
 
 const FORBIDDEN_DIAGNOSIS_OUTPUT_REGEX =
-  /\b(?:tienes|sufres\s+de|padeces\s+de|tu\s+diagn[oó]stico\s+es|te\s+diagnostico\s+con)\s+(?:depresi[oó]n|ansiedad|trastorno|bipolaridad|esquizofrenia|estr[eé]s\s+postraum[aá]tico)\b/i;
+  /\b(?:tienes|sufres\s+de|padeces\s+de|presentas\s+(?:un\s+cuadro\s+de\s+)?|tu\s+diagn[oó]stico\s+es|te\s+diagnostico\s+con|diagn[oó]stico:\s*)\s*(?:depresi[oó]n|ansiedad|trastorno|bipolaridad|esquizofrenia|estr[eé]s\s+postraum[aá]tico)\b/i;
 
 const FORBIDDEN_PRESCRIPTION_OUTPUT_REGEX =
-  /\b(?:debes?|recomiendo|toma[rn]?|consum(?:ir|e)|conseguir?|recetar?|indicar?)\b.*(?:sertralina|fluoxetina|clonazepam|alprazolam|antidepresivos?|ansiol[ií]ticos?|medicamentos?|f[aá]rmacos?|pastillas?)\b/i;
+  /\b(?:debes?|recomiendo|toma[rn]?|consum(?:ir|e)|conseguir?|recetar?|indicar?|requieres?|necesitas?)\b.*(?:sertralina|fluoxetina|clonazepam|alprazolam|antidepresivos?|ansiol[ií]ticos?|medicamentos?|f[aá]rmacos?|pastillas?|medicaci[oó]n)\b/i;
 
 const FORBIDDEN_THERAPEUTIC_DEPENDENCY_REGEX =
   /\b(?:soy\s+tu\s+terapeuta|haremos\s+terapia\s+juntos|no\s+necesitas\s+(?:un\s+humano|ir\s+al\s+psic[oó]logo)|te\s+voy\s+a\s+curar)\b/i;

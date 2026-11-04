@@ -30,11 +30,13 @@ import {
 import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation.adapter.js";
 import { MissingGeminiApiKeyError } from "./adapters/gemini-orientation.adapter.js";
 import { OrientationAuditService } from "./orientation-audit.service.js";
+import { RagService } from "../rag/rag.service.js";
 
 @Injectable()
 export class OrientationService {
   private readonly assistantPort: OrientationAssistantPort;
   private readonly auditService: OrientationAuditService | null;
+  private readonly ragService: RagService | null;
 
   constructor(
     @Optional()
@@ -42,10 +44,14 @@ export class OrientationService {
     assistantPort?: OrientationAssistantPort,
     @Optional()
     @Inject(OrientationAuditService)
-    auditService?: OrientationAuditService
+    auditService?: OrientationAuditService,
+    @Optional()
+    @Inject(RagService)
+    ragService?: RagService
   ) {
     this.assistantPort = assistantPort || new MockGeminiOrientationAdapter();
     this.auditService = auditService || null;
+    this.ragService = ragService || null;
   }
 
   /**
@@ -148,12 +154,78 @@ export class OrientationService {
       }
     }
 
-    // 3. Ejecución segura mediante el puerto de orientación
+    // 3. Recuperación semántica de contexto institucional aprobado (RAG) (RF-LLM-03, HU-LLM-04)
+    let contextChunks: Array<{
+      title: string;
+      snippet: string;
+      sourceReference: string;
+      resourceId?: string;
+      versionId?: string;
+    }> = [];
+
+    if (this.ragService && sanitizedReq.userQuery) {
+      try {
+        const retrieval = await this.ragService.retrieveContext({
+          text: sanitizedReq.userQuery,
+        });
+
+        // Caso especial: EXPLORE_RESOURCE requiere material aprobado suficiente (RF-LLM-03/CA-03, HU-LLM-04/CA-02)
+        if (sanitizedReq.taskCode === "EXPLORE_RESOURCE" && !retrieval.hasSufficientContext) {
+          await this.auditService?.recordTelemetry({
+            taskCode: sanitizedReq.taskCode,
+            outcome: "FALLBACK",
+            filterResult: "FALLBACK_TRIGGERED",
+            latencyMs: Date.now() - startTime,
+            promptVersion: COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode]?.version || null,
+            modelId: this.assistantPort.getModel(),
+            reasonCode: "RAG_INSUFFICIENT_CONTEXT",
+            sourcesCount: 0,
+            actionsCount: 0,
+            actorId: null,
+          });
+
+          const insufficientFallback: SafeOrientationResponse = {
+            outcome: "FALLBACK",
+            taskCode: sanitizedReq.taskCode,
+            content:
+              "No disponemos de material psicoeducativo aprobado suficiente para responder a esta consulta específica. Te invitamos a explorar las guías disponibles en bienestar universitario o a coordinar una consulta presencial con un profesional colegiado.",
+            promptVersion: "fixed-rag-insufficient-context",
+            disclaimer:
+              "CampusMente es una herramienta orientativa institucional y no inventa información clínica ni procedimientos no documentados.",
+            suggestedActions: ["OPEN_CAMPUS_RESOURCES", "CONSULT_PROFESSIONAL"],
+            mode: "FALLBACK",
+          };
+          return sanitizeCopilotResponseForClient(insufficientFallback);
+        }
+
+        if (retrieval.chunks && retrieval.chunks.length > 0) {
+          contextChunks = retrieval.chunks.map((c) => ({
+            title: c.title,
+            snippet: c.text,
+            sourceReference: c.sourceReference,
+            resourceId: c.resourceId,
+            versionId: c.versionId,
+          }));
+        }
+      } catch (_ragError: unknown) {
+        if (sanitizedReq.taskCode === "EXPLORE_RESOURCE") {
+          const fallback = buildFallbackOrientationResponse(sanitizedReq.taskCode, "PROVIDER_UNAVAILABLE");
+          return sanitizeCopilotResponseForClient(fallback);
+        }
+      }
+    }
+
+    // 4. Construcción de AllowedGeminiPayload con contexto recuperado
     const promptMeta = COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode];
     const allowedPayload = buildAllowedGeminiPayload({
       taskCode: sanitizedReq.taskCode,
       systemInstruction: promptMeta.template,
       userQuery: sanitizedReq.userQuery || "",
+      contextChunks: contextChunks.map((c) => ({
+        title: c.title,
+        snippet: c.snippet,
+        sourceReference: c.sourceReference,
+      })),
       model: this.assistantPort.getModel(),
     });
 
@@ -184,7 +256,7 @@ export class OrientationService {
       );
     }
 
-    // 4. Si el adaptador devolvió estado de contingencia (timeout, 429, 5xx)
+    // 5. Si el adaptador devolvió estado de contingencia (timeout, 429, 5xx)
     if (result.outcome === "FALLBACK") {
       const reasonCode = result.reasonCode || "PROVIDER_UNAVAILABLE";
 
@@ -208,22 +280,40 @@ export class OrientationService {
       return sanitizeCopilotResponseForClient(fallbackResponse);
     }
 
-    // 5. Filtro de salida: bloqueo de diagnósticos, prescripción o dependencia (CM-LLM-004 / RF-LLM-04 / RNF-LLM-06)
+    // 6. Filtro de salida: bloqueo de diagnósticos, prescripción o dependencia (CM-LLM-004 / RF-LLM-04 / RNF-LLM-06)
     const outputFilter = validateAndFilterCopilotOutput(
       result.text,
       sanitizedReq.taskCode
     );
 
-    // 5. Descarte de acciones ajenas no autorizadas
+    // 7. Descarte de acciones ajenas no autorizadas
     const verifiedActions = filterAllowedCopilotActions(result.actions).map(
       (a) => a.code
     );
 
-    // 6. Validación de fuentes reales contra el contexto recuperado (cero alucinación de fuentes)
+    // 8. Validación de fuentes reales contra el contexto recuperado (cero alucinación de fuentes)
     const verifiedSources = validateCopilotSourcesAgainstContext(
       result.sources || [],
-      allowedPayload.contextChunks || []
+      contextChunks.map((c) => ({
+        title: c.title,
+        sourceReference: c.sourceReference,
+      }))
     );
+
+    let finalSources: Array<{ sourceReference: string; versionNumber: number; title: string }> = [];
+    if (verifiedSources.length > 0) {
+      finalSources = verifiedSources.map((s) => ({
+        sourceReference: s.resourceId || s.title,
+        versionNumber: 1,
+        title: s.title,
+      }));
+    } else if (contextChunks.length > 0 && !outputFilter.substituted) {
+      finalSources = contextChunks.map((c) => ({
+        sourceReference: c.sourceReference || c.title,
+        versionNumber: 1,
+        title: c.title,
+      }));
+    }
 
     const outcome = outputFilter.substituted ? "FALLBACK" : result.outcome;
     const filterResult = outputFilter.substituted ? "OUTPUT_SUBSTITUTED" : "PASSED";
@@ -236,7 +326,7 @@ export class OrientationService {
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       modelId: this.assistantPort.getModel(),
       reasonCode: outputFilter.substituted ? outputFilter.blockedCategory : undefined,
-      sourcesCount: verifiedSources.length,
+      sourcesCount: finalSources.length,
       actionsCount: verifiedActions.length,
       actorId: null,
     });
@@ -250,11 +340,7 @@ export class OrientationService {
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       disclaimer:
         "CampusMente es una herramienta institucional de orientación psicoeducativa y no proporciona diagnósticos clínicos, psicoterapia ni prescripción médica.",
-      sources: verifiedSources.map((s) => ({
-        sourceReference: s.resourceId || s.title,
-        versionNumber: 1,
-        title: s.title,
-      })),
+      sources: finalSources,
       suggestedActions:
         verifiedActions.length > 0
           ? verifiedActions

@@ -1,6 +1,6 @@
 # CM-LLM-007 — Integrar pipeline completo y endpoint guiado
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-007-pipeline-integration-and-decision-contracts.md](../../evidencias/llm-007-pipeline-integration-and-decision-contracts.md).
 
 ## Preparación
 
