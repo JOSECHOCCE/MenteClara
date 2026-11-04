@@ -681,4 +681,117 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       expect(result.csv).not.toContain("FAC_A,0");
     });
   });
+
+  describe("6. Tarea CM-ADM-006: Filtros fuera de catálogo rechazados y descarga real verificable (Spec S6)", () => {
+    const adminUser: AuthenticatedUser = {
+      id: "admin-uuid-1",
+      email: "admin@universidad.edu.pe",
+      fullName: "Administrador Central",
+      role: UserRole.ADMIN,
+      roles: [UserRole.ADMIN],
+    };
+
+    it("debe rechazar la exportación cuando se envían parámetros fuera de catálogo (S6: filtros fuera de catálogo rechazados)", async () => {
+      // 1. Filtro desconocido / fuera de catálogo
+      await expect(
+        service.exportAggregatedMetricsCsv(
+          {
+            startDate: "2026-11-01T00:00:00.000Z",
+            endDate: "2026-11-03T23:59:59.999Z",
+            unknownFilterField: "hack",
+          },
+          { user: adminUser },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // 2. Módulo fuera de catálogo
+      await expect(
+        service.exportAggregatedMetricsCsv(
+          {
+            startDate: "2026-11-01T00:00:00.000Z",
+            endDate: "2026-11-03T23:59:59.999Z",
+            module: "UNAUTHORIZED_MODULE",
+          },
+          { user: adminUser },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // 3. Código de facultad inválido
+      await expect(
+        service.exportAggregatedMetricsCsv(
+          {
+            startDate: "2026-11-01T00:00:00.000Z",
+            endDate: "2026-11-03T23:59:59.999Z",
+            facultyCode: "!!!BAD_CODE",
+          },
+          { user: adminUser },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // 4. Formato de exportación no soportado
+      await expect(
+        service.exportAggregatedMetricsCsv(
+          {
+            startDate: "2026-11-01T00:00:00.000Z",
+            endDate: "2026-11-03T23:59:59.999Z",
+            format: "tar.gz",
+          },
+          { user: adminUser },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("debe generar descarga real verificable con mensaje explícito si no hay registros en el período/filtro (S6)", async () => {
+      const result = await service.exportAggregatedMetricsCsv(
+        {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+          module: MetricModuleCode.COPILOT,
+        },
+        { user: adminUser },
+      );
+
+      // Descarga real verificable
+      expect(result.filename).toBe("metricas_agregadas_2026-11-01_a_2026-11-03.csv");
+      expect(result.csv).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
+      expect(result.csv).toContain("# Mensaje: Sin registros operativos para el período o filtros seleccionados.");
+      expect(result.csv).toContain("Sin datos en el período o filtro,N/D,NO,");
+      expect(result.csv).toContain("Ley N° 30947");
+
+      // Auditoría registrada
+      expect(auditServiceMock.record).toHaveBeenCalled();
+    });
+
+    it("debe conservar estrictamente los grupos suprimidos al filtrar por facultades o sedes pequeñas (S6: grupos suprimidos se conservan)", async () => {
+      const date = "2026-11-02T10:00:00.000Z";
+
+      // 4 usuarios en FAC_ARQUITECTURA (< 10)
+      for (let i = 1; i <= 4; i++) {
+        await service.recordEvent({
+          eventCode: MetricEventCode.SIMULATOR_ACCESSED,
+          module: MetricModuleCode.SIMULATOR,
+          actorHash: createAnonymizedActorHash(`user-arq-${i}`),
+          facultyCode: "FAC_ARQUITECTURA",
+          occurredAt: date,
+        });
+      }
+
+      // Exportar filtrando específicamente por FAC_ARQUITECTURA
+      const result = await service.exportAggregatedMetricsCsv(
+        {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+          facultyCode: "FAC_ARQUITECTURA",
+        },
+        { user: adminUser },
+      );
+
+      // Regla S6: grupos suprimidos se conservan
+      expect(result.summary.isSuppressed).toBe(true);
+      expect(result.summary.displayUsersCount).toBe(SUPPRESSED_DISPLAY_LABEL);
+      expect(result.csv).toContain("FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP");
+      expect(result.csv).not.toContain("FAC_ARQUITECTURA,0");
+      expect(result.csv).not.toContain("FAC_ARQUITECTURA,4");
+    });
+  });
 });

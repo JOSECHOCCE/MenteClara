@@ -21,6 +21,7 @@ import {
   assertDashboardExcludesIndividualDetail,
   sanitizeCsvCell,
   formatAggregatedMetricsToCsv,
+  ALLOWED_METRIC_QUERY_KEYS,
   type RecordMetricEventDto,
   type MetricSummaryQueryDto,
   type MetricAggregatedSummaryDto,
@@ -819,6 +820,143 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         studentId: "student-12345",
       };
       expect(() => formatAggregatedMetricsToCsv(taintedSummary as any)).toThrow(/Propiedad prohibida/);
+    });
+  });
+
+  describe("11. Tarea CM-ADM-006: Filtros fuera de catálogo rechazados y preservación de grupos suprimidos en descarga (Spec S6)", () => {
+    const validBaseFilter = {
+      startDate: "2026-11-01T00:00:00.000Z",
+      endDate: "2026-11-03T23:59:59.999Z",
+    };
+
+    it("validateMetricSummaryQuery debe rechazar terminantemente filtros que no pertenezcan al catálogo permitido (S6)", () => {
+      // Intento de inyectar filtros ajenos o de diagnóstico clínico
+      const tainted1 = { ...validBaseFilter, diagnosticCategory: "DEPRESSION" };
+      const res1 = validateMetricSummaryQuery(tainted1);
+      expect(res1.success).toBe(false);
+      expect(res1.error).toContain("Filtro fuera de catálogo no permitido: 'diagnosticCategory' (S6).");
+
+      const tainted2 = { ...validBaseFilter, studentId: "usr_12345" };
+      const res2 = validateMetricSummaryQuery(tainted2);
+      expect(res2.success).toBe(false);
+      expect(res2.error).toContain("Filtro fuera de catálogo no permitido: 'studentId' (S6).");
+
+      const tainted3 = { ...validBaseFilter, extraParam: "malicious" };
+      const res3 = validateMetricSummaryQuery(tainted3);
+      expect(res3.success).toBe(false);
+      expect(res3.error).toContain("Filtro fuera de catálogo no permitido: 'extraParam' (S6).");
+    });
+
+    it("validateMetricSummaryQuery debe rechazar módulos no autorizados o fuera de catálogo (S6)", () => {
+      const invalidModuleFilter = {
+        ...validBaseFilter,
+        module: "PSYCHOLOGICAL_EVALUATIONS_UNAUTHORIZED",
+      };
+      const res = validateMetricSummaryQuery(invalidModuleFilter);
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("Módulo fuera de catálogo: 'PSYCHOLOGICAL_EVALUATIONS_UNAUTHORIZED' (S6).");
+    });
+
+    it("validateMetricSummaryQuery debe rechazar códigos de facultad o sedes inválidos o con caracteres peligrosos (S6)", () => {
+      // Facultad inválida o con inyección de código
+      const invalidFaculty = { ...validBaseFilter, facultyCode: "!!!DROP TABLE" };
+      const res1 = validateMetricSummaryQuery(invalidFaculty);
+      expect(res1.success).toBe(false);
+      expect(res1.error).toContain("Código de facultad fuera de catálogo o inválido");
+
+      // Sede inválida
+      const invalidCampus = { ...validBaseFilter, campus: "???<script>" };
+      const res2 = validateMetricSummaryQuery(invalidCampus);
+      expect(res2.success).toBe(false);
+      expect(res2.error).toContain("Sede/campus fuera de catálogo o inválido");
+
+      // Formato no soportado
+      const invalidFormat = { ...validBaseFilter, format: "xml" };
+      const res3 = validateMetricSummaryQuery(invalidFormat);
+      expect(res3.success).toBe(false);
+      expect(res3.error).toContain("Formato de exportación no soportado: 'xml'");
+    });
+
+    it("validateMetricSummaryQuery debe aceptar filtros válidos combinados del catálogo (S6)", () => {
+      const validCompleteFilter = {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+        module: MetricModuleCode.SIMULATOR,
+        facultyCode: "FAC_INGENIERIA",
+        campus: "CAMPUS_CENTRAL",
+        format: "csv",
+      };
+
+      const res = validateMetricSummaryQuery(validCompleteFilter);
+      expect(res.success).toBe(true);
+      expect(res.data?.module).toBe(MetricModuleCode.SIMULATOR);
+      expect(res.data?.facultyCode).toBe("FAC_INGENIERIA");
+      expect(res.data?.campus).toBe("CAMPUS_CENTRAL");
+      expect(res.data?.format).toBe("csv");
+    });
+
+    it("formatAggregatedMetricsToCsv incluye mensaje accesible cuando no hay registros para el período o filtros (S6)", () => {
+      const emptySummary: MetricAggregatedSummaryDto = {
+        period: {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+        },
+        disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+        isSuppressed: false,
+        uniqueUsersCount: 0,
+        displayUsersCount: 0,
+        totals: {},
+        byModule: {},
+        byFaculty: [],
+        byCampus: [],
+        generatedAt: "2026-11-04T00:00:00.000Z",
+      };
+
+      const csv = formatAggregatedMetricsToCsv(emptySummary);
+
+      expect(csv).toContain("# Mensaje: Sin registros operativos para el período o filtros seleccionados.");
+      expect(csv).toContain("Sin datos en el período o filtro,N/D,NO,");
+      expect(csv).toContain("Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida");
+      expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,0,NO");
+      expect(csv).toContain("Ley N° 30947");
+    });
+
+    it("formatAggregatedMetricsToCsv conserva estrictamente grupos suprimidos al filtrar cohortes pequeñas (S6)", () => {
+      const filteredNarrowSummary: MetricAggregatedSummaryDto = {
+        period: {
+          startDate: "2026-11-01T00:00:00.000Z",
+          endDate: "2026-11-03T23:59:59.999Z",
+        },
+        disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
+        isSuppressed: true,
+        uniqueUsersCount: null,
+        displayUsersCount: SUPPRESSED_DISPLAY_LABEL,
+        totals: {
+          [MetricEventCode.SIMULATOR_ACCESSED]: 4,
+        },
+        byModule: {
+          [MetricModuleCode.SIMULATOR]: { totalEvents: 4, errors: 0 },
+        },
+        byFaculty: [
+          {
+            key: "FAC_ARQUITECTURA",
+            totalEvents: 4,
+            uniqueUsersCount: null,
+            suppressed: true,
+            displayValue: SUPPRESSED_DISPLAY_LABEL,
+            suppressionReason: "PRIMARY_SMALL_GROUP",
+          },
+        ],
+        generatedAt: "2026-11-04T00:00:00.000Z",
+      };
+
+      const csv = formatAggregatedMetricsToCsv(filteredNarrowSummary);
+
+      // Grupos suprimidos se conservan fielmente en la exportación CSV
+      expect(csv).toContain("FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP");
+      expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,< 10,SI");
+      expect(csv).not.toContain("FAC_ARQUITECTURA,0");
+      expect(csv).not.toContain("FAC_ARQUITECTURA,4");
     });
   });
 });

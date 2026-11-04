@@ -121,7 +121,20 @@ export interface MetricSummaryQueryDto {
   module?: MetricModuleCode;
   facultyCode?: string;
   campus?: string;
+  format?: "csv" | "json";
 }
+
+/**
+ * Lista blanca de parámetros de consulta permitidos en filtros de métricas (CM-ADM-006 / S6 / RF-ADMIN-05)
+ */
+export const ALLOWED_METRIC_QUERY_KEYS = new Set([
+  "startDate",
+  "endDate",
+  "module",
+  "facultyCode",
+  "campus",
+  "format",
+]);
 
 /**
  * Umbral mínimo de usuarios distintos para el criterio demo de k-anonimato y supresión de grupos pequeños (DOC-22 §8 / CM-ADM-003 / S3)
@@ -691,7 +704,8 @@ export function validateRecordMetricEvent(data: unknown): ValidationResult<Recor
 }
 
 /**
- * Valida un filtro de consulta por período de métricas (RF-ADMIN-03/CA-02, HU-ADMIN-03/CA-01)
+ * Valida un filtro de consulta por período de métricas (RF-ADMIN-03/CA-02, HU-ADMIN-03/CA-01, S6)
+ * Regla S6: "Filtros fuera de catálogo rechazados".
  */
 export function validateMetricSummaryQuery(data: unknown): ValidationResult<MetricSummaryQueryDto> {
   if (!data || typeof data !== "object") {
@@ -699,6 +713,17 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
   }
 
   const record = data as Record<string, unknown>;
+
+  // Regla S6: Filtros fuera de catálogo rechazados
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_METRIC_QUERY_KEYS.has(key)) {
+      return {
+        success: false,
+        error: `Filtro fuera de catálogo no permitido: '${key}' (S6).`,
+      };
+    }
+  }
+
   const startDateStr = record.startDate;
   const endDateStr = record.endDate;
 
@@ -720,9 +745,45 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
   let moduleVal: MetricModuleCode | undefined;
   if (record.module) {
     if (!Object.values(MetricModuleCode).includes(record.module as MetricModuleCode)) {
-      return { success: false, error: `Módulo inválido: '${String(record.module)}'.` };
+      return { success: false, error: `Módulo fuera de catálogo: '${String(record.module)}' (S6).` };
     }
     moduleVal = record.module as MetricModuleCode;
+  }
+
+  let facultyVal: string | undefined;
+  if (record.facultyCode !== undefined && record.facultyCode !== null) {
+    if (typeof record.facultyCode !== "string" || !record.facultyCode.trim()) {
+      return { success: false, error: "El filtro facultyCode debe ser un texto no vacío." };
+    }
+    const trimmed = record.facultyCode.trim();
+    if (!/^[A-Za-z0-9_-]{2,60}$/.test(trimmed)) {
+      return { success: false, error: `Código de facultad fuera de catálogo o inválido: '${trimmed}' (S6).` };
+    }
+    facultyVal = trimmed;
+  }
+
+  let campusVal: string | undefined;
+  if (record.campus !== undefined && record.campus !== null) {
+    if (typeof record.campus !== "string" || !record.campus.trim()) {
+      return { success: false, error: "El filtro campus debe ser un texto no vacío." };
+    }
+    const trimmed = record.campus.trim();
+    if (!/^[A-Za-z0-9_-]{2,60}$/.test(trimmed)) {
+      return { success: false, error: `Sede/campus fuera de catálogo o inválido: '${trimmed}' (S6).` };
+    }
+    campusVal = trimmed;
+  }
+
+  let formatVal: "csv" | "json" | undefined;
+  if (record.format !== undefined && record.format !== null) {
+    if (typeof record.format !== "string") {
+      return { success: false, error: "El formato debe ser 'csv' o 'json'." };
+    }
+    const lower = record.format.toLowerCase();
+    if (lower !== "csv" && lower !== "json") {
+      return { success: false, error: `Formato de exportación no soportado: '${record.format}'. Use 'csv' o 'json'.` };
+    }
+    formatVal = lower as "csv" | "json";
   }
 
   return {
@@ -731,8 +792,9 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
       startDate: new Date(start).toISOString(),
       endDate: new Date(end).toISOString(),
       module: moduleVal,
-      facultyCode: typeof record.facultyCode === "string" ? record.facultyCode : undefined,
-      campus: typeof record.campus === "string" ? record.campus : undefined,
+      facultyCode: facultyVal,
+      campus: campusVal,
+      format: formatVal,
     },
   };
 }
@@ -809,6 +871,18 @@ export function formatAggregatedMetricsToCsv(summary: MetricAggregatedSummaryDto
   lines.push("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
   lines.push(`# Descargo Legal: ${sanitizeCsvCell(summary.disclaimer)}`);
   lines.push("# K-Anonimato: Umbral k=10 conforme a la Ley N° 29733 y DOC-22 §8. Grupos con menos de 10 usuarios distintos se encuentran suprimidos (< 10).");
+
+  // Mensaje si no hay registros en el período o filtros seleccionados (CM-ADM-006 / S6)
+  const hasNoData =
+    summary.uniqueUsersCount === 0 ||
+    summary.displayUsersCount === 0 ||
+    summary.displayUsersCount === "0" ||
+    (typeof summary.displayUsersCount === "number" && summary.displayUsersCount === 0) ||
+    Object.values(summary.totals).every((v) => !v || v === 0);
+
+  if (hasNoData) {
+    lines.push("# Mensaje: Sin registros operativos para el período o filtros seleccionados.");
+  }
   lines.push("");
 
   // Sección 1: Resumen Ejecutivo

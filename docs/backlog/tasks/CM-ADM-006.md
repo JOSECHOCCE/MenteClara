@@ -1,6 +1,6 @@
 # CM-ADM-006 — Construir exportación y filtros de métricas
 
-Bloque: F8. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F8. Estado: **COMPLETADO**. Evidencia: [adm-006-export-filters-and-accessible-download.md](../../evidencias/adm-006-export-filters-and-accessible-download.md).
 
 ## Preparación
 

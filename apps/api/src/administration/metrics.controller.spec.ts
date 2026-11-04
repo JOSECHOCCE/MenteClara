@@ -161,5 +161,42 @@ describe("Administration & Usage Controllers (CM-ADM-001, CM-ADM-002 / S1, S2)",
       );
       expect(csvContent).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS");
     });
+
+    it("debe rechazar exportación cuando el servicio detecta filtros fuera de catálogo (CM-ADM-006 / S6)", async () => {
+      const queryWithOutOfCatalogFilter = {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+        forbiddenFilter: "injection_attempt",
+      };
+
+      metricsServiceMock.exportAggregatedMetricsCsv.mockRejectedValueOnce(
+        new Error("Filtro fuera de catálogo no permitido: 'forbiddenFilter' (S6)."),
+      );
+
+      await expect(
+        metricsController.exportCsvFile(queryWithOutOfCatalogFilter, mockUser),
+      ).rejects.toThrow(/Filtro fuera de catálogo/);
+    });
+
+    it("debe permitir descarga accesible mediante alias GET /admin/metrics/export (CM-ADM-006 / S6)", async () => {
+      const query = {
+        startDate: "2026-11-01T00:00:00.000Z",
+        endDate: "2026-11-03T23:59:59.999Z",
+      };
+
+      const setHeaderMock = vi.fn();
+      const mockRes: any = {
+        setHeader: setHeaderMock,
+      };
+
+      const csvContent = await metricsController.exportCsv(query, mockUser, mockRes);
+
+      expect(metricsServiceMock.exportAggregatedMetricsCsv).toHaveBeenCalledWith(query, {
+        user: mockUser,
+      });
+      expect(setHeaderMock).toHaveBeenCalledWith("Content-Type", "text/csv; charset=utf-8");
+      expect(setHeaderMock).toHaveBeenCalledWith("Cache-Control", "no-store, no-cache, must-revalidate");
+      expect(csvContent).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS");
+    });
   });
 });
