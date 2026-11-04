@@ -1,6 +1,6 @@
 # CM-QAL-003 — Verificar conexión lenta y reintentos
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-003-slow-connection-and-retries.md](../../evidencias/qal-003-slow-connection-and-retries.md).
 
 ## Preparación
 
@@ -40,4 +40,10 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencias registradas:**
+  - [qal-003-slow-connection-and-retries.md](../../evidencias/qal-003-slow-connection-and-retries.md)
+- **Suite de pruebas:** `apps/web/src/app/resilience-network.spec.tsx` (5 pruebas pasadas).
+- **Criterios cubiertos:** RNF-PERF-08/CA-01, RNF-USE-06/CA-01, RNF-USE-07/CA-01, Spec S3.
+- **Verificación:** Preservación de confirmados ante caídas, anti-doble clic e idempotencia QR, y cero exposición de stack traces al cliente.
+- **Riesgo:** `Risk: none`.
