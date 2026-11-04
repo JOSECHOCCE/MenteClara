@@ -36,7 +36,7 @@ Branch: `feature/f7-copilot-rag-llm`
 - [x] **CM-LLM-008**: Consentimiento de IA y fallback sin consentimiento (linked `S12`, route `inline`, commit `b0d0419`, evidence: `docs/evidencias/llm-008-ai-consent-and-useful-task-flows.md`)
 - [x] **CM-LLM-009**: Aislamiento de fichas y edición sin fuga de datos (linked `S13`, route `inline`, commit `9454113`, evidence: `docs/evidencias/llm-009-sheet-isolation-and-editing-without-leakage.md`)
 - [x] **CM-LLM-010**: Reporte de evaluación y corpus de pruebas de mitigación (linked `S14`, route `inline`, commit `257907f`, evidence: `docs/evidencias/llm-010-red-team-evaluation-report.md`)
-- [x] **CM-LLM-011**: Verificación con credenciales reales y manejo de entorno bloqueado (linked `S15`, route `inline`, commit pending, evidence: `docs/evidencias/llm-011-live-credential-verification-or-blocked-environment.md`)
+- [x] **CM-LLM-011**: Verificación con credenciales reales y manejo de entorno bloqueado (linked `S15`, route `inline`, commit `47c3361`, evidence: `docs/evidencias/llm-011-live-credential-verification-or-blocked-environment.md`)
 
 ## Log
 
