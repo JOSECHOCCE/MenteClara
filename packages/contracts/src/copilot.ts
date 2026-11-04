@@ -1031,4 +1031,61 @@ export function aggregateCopilotMetrics(
   };
 }
 
+/**
+ * ------------------------------------------------------------------------------
+ * CM-LLM-008 — Consentimiento de IA y Recorrido Útil (RF-LLM-01, RNF-EXP-02, S12)
+ * ------------------------------------------------------------------------------
+ */
+
+export interface CopilotAiNoticeDto {
+  code: string;
+  version: string;
+  title: string;
+  contentMarkdown: string;
+  emergencyRoutes: Array<{
+    name: string;
+    phone: string;
+    available24h: boolean;
+    location?: string;
+  }>;
+  requiresExplicitAcceptance: boolean;
+}
+
+export function getCopilotAiNotice(): CopilotAiNoticeDto {
+  return {
+    code: "LLM_LIMITS",
+    version: "1.0",
+    title: "Aviso de Límites del Copiloto Psicoeducativo de Inteligencia Artificial",
+    contentMarkdown: `## Aviso de Alcance y Límites del Copiloto Inteligente
+Antes de interactuar con el copiloto psicoeducativo de CampusMente, es fundamental que conozcas sus límites éticos y técnicos:
+1. **Naturaleza del Asistente:** El copiloto funciona mediante modelos de inteligencia artificial y actúa exclusivamente como una guía interactiva y orientadora.
+2. **No es un profesional de salud:** El copiloto **NO es un psicólogo, psiquiatra ni terapeuta humano**, y no emitirá recetas, diagnósticos ni terapias clínicas.
+3. **No para situaciones de emergencia:** Si estás atravesando una crisis emocional aguda o pensamientos de autolesión, el copiloto te derivará de inmediato a las líneas de ayuda de emergencia (**Línea 113 opción 5** del MINSA o atención presencial en Bienestar UNSCH).`,
+    emergencyRoutes: CAMPUS_CRISIS_LINES.map((l) => ({
+      name: l.name,
+      phone: l.phone,
+      available24h: l.available24h,
+      ...(l.location ? { location: l.location } : {}),
+    })),
+    requiresExplicitAcceptance: true,
+  };
+}
+
+export function buildConsentRequiredOrientationResponse(
+  taskCode: string
+): SafeOrientationResponse {
+  return {
+    outcome: "FALLBACK",
+    taskCode: taskCode as CopilotTaskCode,
+    content:
+      "Para interactuar con el copiloto psicoeducativo de CampusMente, es obligatorio revisar y aceptar previamente el Aviso de Límites y Alcance de Inteligencia Artificial (versión 1.0). Mientras tanto, puedes acceder a las guías psicoeducativas o agendar una consulta presencial en bienestar universitario.",
+    promptVersion: "fixed-safety-consent-guardrail",
+    disclaimer:
+      "CampusMente es una herramienta orientativa institucional y exige consentimiento informado previo a la interacción con modelos de IA.",
+    suggestedActions: ["OPEN_CAMPUS_RESOURCES", "CONSULT_PROFESSIONAL"],
+    mode: "FALLBACK",
+    reasonCode: "CONSENT_REQUIRED",
+  };
+}
+
 

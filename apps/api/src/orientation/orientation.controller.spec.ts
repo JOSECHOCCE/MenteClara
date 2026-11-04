@@ -50,6 +50,19 @@ describe("OrientationController (CM-LLM-001)", () => {
     });
   });
 
+  describe("GET /orientation/notice (RF-LLM-01/CA-01, CA-02, CA-03)", () => {
+    it("debe retornar el aviso versionado vigente de límites del copiloto", async () => {
+      const notice = await controller.getNotice();
+
+      expect(notice).toBeDefined();
+      expect(notice.code).toBe("LLM_LIMITS");
+      expect(notice.version).toBe("1.0");
+      expect(notice.title).toContain("Límites del Copiloto");
+      expect(notice.contentMarkdown).toBeTruthy();
+      expect(notice.emergencyRoutes.length).toBeGreaterThan(0);
+    });
+  });
+
   describe("POST /orientation/tasks/:taskCode (RF-LLM-02/CA-02, HU-LLM-02/CA-02)", () => {
     it("debe procesar exitosamente una solicitud para una tarea autorizada", async () => {
       const response = await controller.handleTask("UNDERSTAND_ORIENTATION", {

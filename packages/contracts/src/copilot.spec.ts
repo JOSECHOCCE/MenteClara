@@ -21,6 +21,8 @@ import {
   assertSafeCopilotTelemetry,
   CopilotTelemetryPrivacyViolationError,
   aggregateCopilotMetrics,
+  getCopilotAiNotice,
+  buildConsentRequiredOrientationResponse,
   type CopilotTaskCode,
   type CopilotFallbackReason,
   type SafeOrientationRequest,
@@ -658,6 +660,48 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       expect((metrics as any).userQuery).toBeUndefined();
       expect((metrics as any).conversations).toBeUndefined();
       expect((metrics as any).actorId).toBeUndefined();
+    });
+  });
+
+  describe("CM-LLM-008 — Consentimiento de IA y Recorrido Útil de las Seis Tareas (RF-LLM-01, RNF-EXP-02, S12)", () => {
+    it("getCopilotAiNotice debe entregar el aviso versionado vigente con rutas de emergencia y límites éticos (RF-LLM-01/CA-01, CA-02, CA-03)", () => {
+      const notice = getCopilotAiNotice();
+
+      expect(notice.code).toBe("LLM_LIMITS");
+      expect(notice.version).toBe("1.0");
+      expect(notice.title).toContain("Límites del Copiloto");
+      expect(notice.contentMarkdown).toContain("No es un profesional de salud");
+      expect(notice.requiresExplicitAcceptance).toBe(true);
+
+      // Rutas visibles de emergencia (Línea 113 y Línea 100)
+      expect(notice.emergencyRoutes.length).toBeGreaterThanOrEqual(2);
+      expect(notice.emergencyRoutes.some((r) => r.phone.includes("113"))).toBe(true);
+      expect(notice.emergencyRoutes.some((r) => r.phone.includes("100"))).toBe(true);
+    });
+
+    it("buildConsentRequiredOrientationResponse debe generar respuesta estructurada de fallback sin invocar al proveedor", () => {
+      const response = buildConsentRequiredOrientationResponse("UNDERSTAND_ORIENTATION");
+
+      expect(response.outcome).toBe("FALLBACK");
+      expect(response.mode).toBe("FALLBACK");
+      expect(response.reasonCode).toBe("CONSENT_REQUIRED");
+      expect(response.taskCode).toBe("UNDERSTAND_ORIENTATION");
+      expect(response.content).toContain("Aviso de Límites y Alcance de Inteligencia Artificial");
+      expect(response.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
+      expect(response.suggestedActions).toContain("CONSULT_PROFESSIONAL");
+    });
+
+    it("las seis tareas deben tener recorrido útil con límites explícitos y acciones de continuidad (RF-LLM-02/CA-03, S12)", () => {
+      const menu = getCopilotTaskMenuForClient();
+      expect(menu).toHaveLength(6);
+
+      for (const task of menu) {
+        expect(task.code).toBeDefined();
+        expect(task.title.length).toBeGreaterThan(5);
+        expect(task.description.length).toBeGreaterThan(15);
+        expect(task.purposeLimit.length).toBeGreaterThan(15);
+        expect(task.exampleQueries.length).toBeGreaterThanOrEqual(2);
+      }
     });
   });
 });

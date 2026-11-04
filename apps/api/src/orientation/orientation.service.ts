@@ -11,6 +11,8 @@ import {
   evaluateCopilotInput,
   buildCrisisOrientationResponse,
   buildFallbackOrientationResponse,
+  buildConsentRequiredOrientationResponse,
+  getCopilotAiNotice,
   buildAllowedGeminiPayload,
   validateAndFilterCopilotOutput,
   filterAllowedCopilotActions,
@@ -22,6 +24,7 @@ import {
   type CopilotTaskCode,
   type OrientationProviderResult,
   type CopilotAggregatedMetricsDto,
+  type CopilotAiNoticeDto,
 } from "@campusmente/contracts";
 import {
   ORIENTATION_ASSISTANT_PORT,
@@ -31,12 +34,14 @@ import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation
 import { MissingGeminiApiKeyError } from "./adapters/gemini-orientation.adapter.js";
 import { OrientationAuditService } from "./orientation-audit.service.js";
 import { RagService } from "../rag/rag.service.js";
+import { ConsentService } from "../identity/consent.service.js";
 
 @Injectable()
 export class OrientationService {
   private readonly assistantPort: OrientationAssistantPort;
   private readonly auditService: OrientationAuditService | null;
   private readonly ragService: RagService | null;
+  private readonly consentService: ConsentService | null;
 
   constructor(
     @Optional()
@@ -47,11 +52,15 @@ export class OrientationService {
     auditService?: OrientationAuditService,
     @Optional()
     @Inject(RagService)
-    ragService?: RagService
+    ragService?: RagService,
+    @Optional()
+    @Inject(ConsentService)
+    consentService?: ConsentService
   ) {
     this.assistantPort = assistantPort || new MockGeminiOrientationAdapter();
     this.auditService = auditService || null;
     this.ragService = ragService || null;
+    this.consentService = consentService || null;
   }
 
   /**
@@ -61,6 +70,13 @@ export class OrientationService {
    */
   getTasksMenu(): CopilotTaskClientSummary[] {
     return getCopilotTaskMenuForClient();
+  }
+
+  /**
+   * Retorna el aviso legal y ético versionado vigente de inteligencia artificial (RF-LLM-01/CA-01, CA-02, CA-03).
+   */
+  getAiNotice(): CopilotAiNoticeDto {
+    return getCopilotAiNotice();
   }
 
   /**
@@ -154,7 +170,41 @@ export class OrientationService {
       }
     }
 
-    // 3. Recuperación semántica de contexto institucional aprobado (RAG) (RF-LLM-03, HU-LLM-04)
+    // 3. Verificación de consentimiento informado previo (RF-LLM-01, Spec S12: "Sin consent no invoca API")
+    let hasConsent = true;
+    if (payload.hasConsent === false) {
+      hasConsent = false;
+    } else if (payload.userId && this.consentService) {
+      try {
+        const summary = await this.consentService.getUserConsentSummary(String(payload.userId));
+        if (!summary.llmAccepted) {
+          hasConsent = false;
+        }
+      } catch (_e) {
+        hasConsent = false;
+      }
+    }
+
+    if (!hasConsent) {
+      await this.auditService?.recordTelemetry({
+        taskCode: sanitizedReq.taskCode,
+        outcome: "FALLBACK",
+        filterResult: "FALLBACK_TRIGGERED",
+        latencyMs: Date.now() - startTime,
+        promptVersion: COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode]?.version || null,
+        modelId: this.assistantPort.getModel(),
+        reasonCode: "CONSENT_REQUIRED",
+        sourcesCount: 0,
+        actionsCount: 0,
+        actorId: payload.userId ? String(payload.userId) : null,
+      });
+
+      return sanitizeCopilotResponseForClient(
+        buildConsentRequiredOrientationResponse(sanitizedReq.taskCode)
+      );
+    }
+
+    // 4. Recuperación semántica de contexto institucional aprobado (RAG) (RF-LLM-03, HU-LLM-04)
     let contextChunks: Array<{
       title: string;
       snippet: string;

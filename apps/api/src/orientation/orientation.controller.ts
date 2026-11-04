@@ -13,6 +13,7 @@ import type {
   CopilotTaskClientSummary,
   SafeOrientationResponse,
   CopilotAggregatedMetricsDto,
+  CopilotAiNoticeDto,
 } from "@campusmente/contracts";
 
 @Controller("orientation")
@@ -28,6 +29,17 @@ export class OrientationController {
   @HttpCode(HttpStatus.OK)
   async getTasks(): Promise<CopilotTaskClientSummary[]> {
     return this.orientationService.getTasksMenu();
+  }
+
+  /**
+   * Retorna el aviso ético y legal versionado vigente de uso del copiloto IA con rutas de emergencia.
+   * RF-LLM-01/CA-01, CA-02, CA-03, HU-LLM-01/CA-01.
+   */
+  @Get("notice")
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async getNotice(): Promise<CopilotAiNoticeDto> {
+    return this.orientationService.getAiNotice();
   }
 
   /**

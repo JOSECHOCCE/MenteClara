@@ -1,6 +1,6 @@
 # CM-LLM-008 — Construir seis tareas y estados del copiloto
 
-Bloque: F7. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F7. Estado inicial: **COMPLETADO**. Evidencia: [llm-008-ai-consent-and-useful-task-flows.md](../../evidencias/llm-008-ai-consent-and-useful-task-flows.md).
 
 ## Preparación
 
