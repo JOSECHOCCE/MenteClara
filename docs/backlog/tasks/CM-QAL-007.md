@@ -1,6 +1,6 @@
 # CM-QAL-007 — Comprobar transparencia y lenguaje del producto
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-007-transparency-and-editorial-language.md](../../evidencias/qal-007-transparency-and-editorial-language.md), [checklist-transparencia-y-lenguaje.md](../../editorial/checklist-transparencia-y-lenguaje.md).
 
 ## Preparación
 
@@ -47,4 +47,20 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha:** 2026-11-04.
+- **Entorno de Verificación:** Node.js v22+, Vitest v3 + jsdom + `@testing-library/react`.
+- **Comandos Ejecutados:**
+  - `pnpm --filter web test src/app/transparency-editorial.spec.tsx` (12/12 pruebas pasadas en 7.28s, net 248ms).
+  - `pnpm --filter @campusmente/ui test` (44/44 pruebas pasadas en 6.09s, net 529ms).
+- **Artefactos y Evidencias:**
+  - Componente de procedencia: `packages/ui/src/index.tsx` (`ProvenanceBadge`).
+  - Suite de pruebas de transparencia y lenguaje: `apps/web/src/app/transparency-editorial.spec.tsx`.
+  - Checklist editorial y capturas ASCII: `docs/editorial/checklist-transparencia-y-lenguaje.md`.
+  - Evidencia formal: `docs/evidencias/qal-007-transparency-and-editorial-language.md`.
+- **Criterios Comprobados:** RNF-USE-01/CA-01, RNF-USE-02/CA-01, RNF-USE-02/CA-02, RNF-USE-08/CA-01, RNF-USE-09/CA-01, RNF-EXP-01/CA-01, RNF-EXP-02/CA-01, RNF-EXP-03/CA-01, RNF-EXP-04/CA-01, RNF-EXP-05/CA-01, RNF-EXP-06/CA-01, Spec S7.
+- **Conclusión Técnica (Spec S7):**
+  - Cero lenguaje diagnóstico estigmatizante o promesas de cura ("diagnosticado con", "tienes X", etc.).
+  - Cumplimiento estricto de la Ley N° 30947 con disclaimers explícitos de evaluación estrictamente orientativa.
+  - Implementación del componente `ProvenanceBadge` que permite al usuario distinguir con total transparencia si un texto proviene de reglas locales deterministas, de mock sintético, de Gemini asistido por IA o de fallback contingente.
+  - Difusión de líneas oficiales de emergencia (Línea 113 opción 5 MINSA) ante crisis emocionales agudas.

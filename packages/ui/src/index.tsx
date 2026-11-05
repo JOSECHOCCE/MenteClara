@@ -359,3 +359,81 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({
   );
 };
 
+// ------------------------------------------------------------------------------
+// Indicador de Procedencia y Transparencia de IA (CM-QAL-007 / Spec S7 / RNF-EXP-02)
+// ------------------------------------------------------------------------------
+
+export type ProvenanceMode = "LOCAL" | "MOCK" | "GEMINI" | "FALLBACK";
+
+export interface ProvenanceBadgeProps {
+  mode: ProvenanceMode;
+  modelName?: string;
+  showDisclaimer?: boolean;
+  className?: string;
+}
+
+/**
+ * ProvenanceBadge — Permite al usuario distinguir claramente entre resultados
+ * calculados por reglas locales deterministas, mocks sintéticos y respuestas generadas por Gemini.
+ */
+export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
+  mode,
+  modelName,
+  showDisclaimer = true,
+  className = "",
+}) => {
+  let badgeLabel = "";
+  let badgeColor = "";
+  let badgeDescription = "";
+
+  switch (mode) {
+    case "LOCAL":
+      badgeLabel = "Reglas Locales Deterministas";
+      badgeColor = "bg-slate-100 text-slate-800 border-slate-300";
+      badgeDescription =
+        "Resultado calculado mediante reglas psicométricas estandarizadas en el servidor, sin intervención de modelos generativos.";
+      break;
+    case "MOCK":
+      badgeLabel = "Entorno de Prueba (Mock Sintético)";
+      badgeColor = "bg-amber-50 text-amber-900 border-amber-300";
+      badgeDescription =
+        "Respuesta predeterminada sintética generada exclusivamente para verificación y pruebas.";
+      break;
+    case "GEMINI":
+      badgeLabel = modelName ? `Asistido por IA (${modelName})` : "Asistido por IA (Google Gemini)";
+      badgeColor = "bg-teal-50 text-teal-900 border-teal-300";
+      badgeDescription =
+        "Orientación psicoeducativa generada por inteligencia artificial. No sustituye la atención especializada de un profesional.";
+      break;
+    case "FALLBACK":
+    default:
+      badgeLabel = "Respuesta Segura de Contingencia";
+      badgeColor = "bg-blue-50 text-blue-900 border-blue-300";
+      badgeDescription =
+        "Mensaje institucional predefinido ante indisponibilidad temporal del proveedor generativo.";
+      break;
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label="Información de procedencia del contenido"
+      className={`inline-flex flex-col gap-1 text-xs p-2.5 rounded-lg border ${badgeColor} ${className}`}
+    >
+      <div className="flex items-center gap-1.5 font-semibold">
+        <span
+          className="inline-block w-2 h-2 rounded-full bg-current opacity-75"
+          aria-hidden="true"
+        />
+        <span>{badgeLabel}</span>
+      </div>
+      {showDisclaimer && (
+        <p className="text-[11px] opacity-90 leading-tight">
+          {badgeDescription}
+        </p>
+      )}
+    </div>
+  );
+};
+
+
