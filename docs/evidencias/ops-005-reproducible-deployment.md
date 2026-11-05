@@ -76,3 +76,4 @@ $ node scripts/check-boundaries.mjs ; node scripts/scan-secrets.mjs
 | **Guía operacional formal** | Aprobado | `docs/operacion/guia-despliegue-reproducible.md` (`GUIA-OPS-005-DEP`). |
 
 **Línea de Riesgo:** `Risk: none` (No altera contratos públicos ni estructuras de persistencia existentes; añade validación anti-placeholder en configuración, contenedorización multi-stage, scripts de verificación y documentación operacional).
+

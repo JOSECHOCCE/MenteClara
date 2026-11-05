@@ -1,6 +1,6 @@
 # CM-OPS-007 — Ensayar rollback y respuesta a incidentes
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-007-incident-response-rollback.md`.
 
 ## Preparación
 
@@ -38,4 +38,24 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha de cierre:** 2026-11-04.
+- **Rama:** `feature/f10-operations-deployment`.
+- **Línea de Riesgo:** `Risk: none`.
+- **Evidencia formal:** [`docs/evidencias/ops-007-incident-response-rollback.md`](../../evidencias/ops-007-incident-response-rollback.md).
+- **Runbook Operacional:** [`docs/operacion/runbooks-incidentes-y-rollback.md`](../../operacion/runbooks-incidentes-y-rollback.md) (`RUNBOOK-OPS-007-INC`).
+- **Motor CLI de Simulacro:** [`scripts/incident-drill.mjs`](../../../scripts/incident-drill.mjs).
+- **Comandos de verificación ejecutados:**
+  - `pnpm --filter @campusmente/api test test/ops-incident-rollback.api.spec.ts` (10/10 passed).
+  - `node scripts/incident-drill.mjs` (100% de simulacros operacionales aprobados).
+  - `node scripts/check-boundaries.mjs` (límites arquitectónicos respetados).
+  - `node scripts/scan-secrets.mjs` (0 fugas de secretos en git y bundles estáticos).
+- **Criterios comprobados:**
+  - `RNF-DISP-06/CA-01`: Procedimiento demostrado y documentado de restauración en ambiente de prueba con datos ficticios.
+  - Invariante Spec S6: Principio de no asumir rollback automático de migraciones (restauración deliberada desde backup o migración hacia adelante compatible).
+  - Playbook Secreto Expuesto: Rotación, revocación e invalidación masiva sin filtrar credenciales en bitácora de incidentes.
+  - Playbook QR Comprometido: Retiro de clave (*old-key retirement*) y respuesta segura HTTP 503 (`QR_CRYPTO_KEY_UNAVAILABLE`).
+  - Playbook Caída LLM: Adaptador de contingencia `GeminiFallbackService` con cálculo psicométrico local asegurado y orientación no diagnóstica.
+  - Playbook Protocolo de Crisis: Desvío prioritario a ayuda humana (Línea 113 Minsa / Bienestar UNSCH 066-312230) con suspensión estricta de IA generativa.
+  - Seguridad en entorno demo: Bloqueo de simulacros destructivos en entornos de producción no autorizados (`ACCESO_DENEGADO`).
+  - Cero datos de salud en bitácora técnica: Cumplimiento de Ley N° 30947 y Ley N° 29733 mediante `assertIncidentClean`.
