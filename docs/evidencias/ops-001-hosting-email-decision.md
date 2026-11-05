@@ -63,3 +63,4 @@ $ node scripts/scan-secrets.mjs
 ## 3. Declaración de Riesgo
 `Risk: none`  
 *(Se trata de decisiones documentales de arquitectura, contratos de entorno y pruebas automatizadas de verificación de políticas. No se alteraron esquemas de persistencia ni contratos de dominio preexistentes).*
+

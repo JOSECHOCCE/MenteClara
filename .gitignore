@@ -47,3 +47,10 @@ Thumbs.db
 
 # Warp Terminal
 .warp/
+
+# Backups y volcados de base de datos
+backups/
+*.dump
+*.backup
+*.enc
+

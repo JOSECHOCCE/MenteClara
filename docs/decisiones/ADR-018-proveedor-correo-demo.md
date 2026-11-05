@@ -79,3 +79,4 @@ Se adopta una **estrategia desacoplada de correo de dos niveles** mediante el ad
   * Trazabilidad lista: Si se activa despliegue remoto en el futuro, el cambio requiere únicamente ajustar variables en `.env` sin alterar el código del servicio de autenticación.
 * **Límites Documentados**:
   * En entorno local o demo sin `SMTP_HOST` configurado, los correos son capturados por el adaptador local y visualizables por el desarrollador/evaluador.
+

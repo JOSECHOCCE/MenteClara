@@ -80,3 +80,4 @@ El sistema operará exclusivamente mediante configuración por variables de ento
   * Portabilidad total: El monorepo compila, corre y se prueba tanto en local como en CI/CD y en contenedores Docker estándar.
 * **Límite Explícito**:
   * Un despliegue externo a internet abierto queda condicionado a la aprobación institucional y al aprovisionamiento del gate `DESTINO-AUTORIZADO`.
+

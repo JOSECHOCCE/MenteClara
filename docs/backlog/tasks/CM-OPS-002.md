@@ -1,6 +1,6 @@
 # CM-OPS-002 — Implementar respaldos y restauración
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado inicial: **PLANIFICADO**. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-002-backup-restore.md`.
 
 ## Preparación
 
@@ -42,4 +42,10 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencia:** `docs/evidencias/ops-002-backup-restore.md`.
+- **Motor Implementado:** `scripts/db-backup-restore.mjs` (cifrado AES-256-GCM, orden topológico de FKs, hash SHA-256 de integridad, rotación a 7 días y sanitización de credenciales).
+- **Política Documentada:** `docs/operacion/politica-respaldos-y-restauracion.md` (código POL-OPS-002-BCK, RPO < 24 h, RTO < 30 min).
+- **Pruebas Automatizadas:** `apps/api/test/backup-restore.api.spec.ts` (12/12 pasadas).
+- **Protección de Secretos:** Exclusiones de Git actualizadas en `.gitignore` para `backups/`, `*.dump`, `*.backup`, `*.enc`.
+- **Siguiente tarea:** CM-OPS-003.
