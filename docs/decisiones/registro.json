@@ -1,5 +1,39 @@
 [
   {
+    "id": "ADR-018",
+    "status": "ACEPTADA",
+    "applies_to": [
+      "CM-OPS-001",
+      "CM-IDN-007"
+    ],
+    "decision": "Adaptador capturado en memoria/Mailpit como base local/CI ($0) y Resend/Brevo como candidato para demo externa autorizada",
+    "responsible": "Jose Yaranga",
+    "date": "2026-11-04",
+    "evidence": [
+      "docs/decisiones/ADR-018-proveedor-correo-demo.md",
+      "apps/api/src/identity/email/captured-email.adapter.ts",
+      "apps/api/test/identity-password-reset.api.spec.ts"
+    ],
+    "note": "Prohibición estricta de enviar datos clínicos o PII por correo electrónico. Credenciales externas bajo bloqueo de despliegue externo."
+  },
+  {
+    "id": "ADR-019",
+    "status": "ACEPTADA",
+    "applies_to": [
+      "CM-OPS-001",
+      "CM-OPS-005"
+    ],
+    "decision": "Docker Compose local / VPS institucional UNSCH ($0) como topología base y Railway como candidato PaaS para demo externa",
+    "responsible": "Jose Yaranga",
+    "date": "2026-11-04",
+    "evidence": [
+      "docs/decisiones/ADR-019-plataforma-despliegue-demo.md",
+      "docs/16-despliegue-y-operacion-campusmente.md",
+      "packages/config/src/env.ts"
+    ],
+    "note": "Soporte estricto de pgvector, HTTPS y cookies SameSite=Strict/Lax. Destino en la nube queda como bloqueo externo DESTINO-AUTORIZADO."
+  },
+  {
     "id": "ADR-020",
     "status": "ACEPTADA",
     "applies_to": [

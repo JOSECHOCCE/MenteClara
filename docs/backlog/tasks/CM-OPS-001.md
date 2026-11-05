@@ -1,6 +1,6 @@
 # CM-OPS-001 — Elegir hosting y correo público para demo externa
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado inicial: **PLANIFICADO**. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-001-hosting-email-decision.md`.
 
 ## Preparación
 
@@ -35,4 +35,9 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencia:** `docs/evidencias/ops-001-hosting-email-decision.md`.
+- **Decisiones Formalizadas:** ADR-018 (correo) y ADR-019 (hosting) en `docs/decisiones/` y `docs/08-adr-campusmente.md`.
+- **Pruebas Automatizadas:** `apps/api/test/ops-deployment-decision.api.spec.ts` (9/9 pasadas).
+- **Límites Documentados:** Destino/credenciales de nube bajo bloqueo de despliegue externo `DESTINO-AUTORIZADO`, sin bloquear desarrollo local.
+- **Siguiente tarea:** CM-OPS-002.

@@ -905,9 +905,9 @@ administration auditoría, incidentes y métricas
 |---|---|---|---|
 | ADR-016 | QR vinculado al primer psicólogo, revocable y reexhibible | Aceptado por decisión del usuario | Implementar y probar vinculación transaccional y autorización en cada consulta. |
 | ADR-017 | Vigencia QR de siete días desde creación | Aceptado por decisión del usuario | `10080` minutos; no reiniciar al consultar o descargar. |
-| ADR-018 | Proveedor de correo para demo | Propuesto | Evaluar costo, facilidad y disponibilidad. |
-| ADR-019 | Plataforma de despliegue demo | Propuesto | Validar compatibilidad con Next, Nest, PostgreSQL y presupuesto. |
-| ADR-020 | Modelo/proveedor de embeddings | Propuesto | Evaluar compatibilidad con pgvector, costo y privacidad. |
+| ADR-018 | Proveedor de correo para demo | Aceptado | Adaptador capturado en memoria/local ($0) y Resend/Brevo para demo externa autorizada (ADR-018). |
+| ADR-019 | Plataforma de despliegue demo | Aceptado | Docker Compose / VPS UNSCH ($0) y Railway como candidato PaaS nube (ADR-019). |
+| ADR-020 | Modelo/proveedor de embeddings | Aceptado | text-embedding-004 (768 dim) y synthetic-hash-768 determinista en CI (ADR-020). |
 | ADR-021 | Política de retención/eliminación de datos | Propuesto | Validar con contexto institucional/ético. |
 | ADR-022 | Reglas y contactos de crisis | Propuesto | Revisión profesional e institucional obligatoria. |
 | ADR-023 | Tokens visuales CampusMente | Propuesto | Completar iteraciones de Stitch y pruebas de accesibilidad. |
@@ -953,8 +953,18 @@ Definirá entidades, relaciones, campos sensibles, reglas de integridad, estados
 
 ADR-018..023 continúan diferenciando decisiones técnicas por cerrar de validaciones institucionales. Correo local capturado y despliegue Docker permiten empezar sin elegir proveedor público. Modelo de embeddings, hosting externo y diseño visual se deciden con evidencia durante los incrementos correspondientes. Reglas, contactos y retención para datos reales requieren validación externa; no se consideran aprobados porque una demo funcione.
 
----
+# ADR-018/019 — Hosting y Correo para Despliegue y Demostración
 
+**Estado:** aceptadas para la construcción (CM-OPS-001).
+
+**Contexto:** El sistema requiere un proveedor de mensajería para recuperación de contraseñas sin filtrar datos clínicos ni requerir compras forzadas, y una plataforma de despliegue que soporte Next.js SSR, NestJS API y PostgreSQL con extensión `pgvector` con costo cero obligatorio en Fase 1.
+
+**Decisión:** 
+- **ADR-018 (Correo):** Adopción de estrategia de dos niveles: nivel base local/CI con `CapturedEmailAdapter` en memoria ($0 y cero fugas a internet), y selección de **Resend / Brevo** como candidatos para demostración remota externa cuando se autorice institucionalmente. Prohibición estricta de incluir datos clínicos o de salud en correos electrónicos.
+- **ADR-019 (Hosting y Despliegue):** Adopción de **Docker Compose multi-stage** (ejecutable en máquina local o en servidor Ubuntu On-Premise de la UNSCH) como topología base de Fase 1 ($0 de costo y máxima soberanía de datos conforme a la Ley N° 29733). Selección de **Railway** (o Render) como candidato PaaS para demo externa en la nube bajo subdominios institucionales unificados (SameSite=Strict/Lax y HTTPS).
+- **Límite Operacional:** La ausencia de cuentas o tarjetas de crédito para despliegues en la nube queda documentada como bloqueo del despliegue externo (`DESTINO-AUTORIZADO`), sin bloquear en ningún momento el desarrollo, pruebas ni certificación del software.
+
+---
 
 ## Mapa de revisión 1.2
 
