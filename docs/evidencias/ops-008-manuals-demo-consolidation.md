@@ -70,3 +70,4 @@ $ node scripts/check-boundaries.mjs ; node scripts/scan-secrets.mjs
 | **Ausencia de PASS anticipado** | Aprobado | 10 aserciones unitarias y de integración ejecutan y observan resultados reales sin mocks estáticos triviales. |
 
 **Línea de Riesgo:** `Risk: none` (No modifica contratos existentes ni esquemas de persistencia; consolida manuales operativos, formaliza el guion de demostración y añade herramientas automatizadas de ensayo).
+
