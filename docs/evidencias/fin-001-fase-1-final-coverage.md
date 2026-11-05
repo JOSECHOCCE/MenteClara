@@ -135,3 +135,4 @@ Siguiendo el principio de honestidad técnica sin ocultamiento de pendientes:
 
 `Risk: none`  
 *(Tarea documental y de certificación integral; no modifica lógica de producción ni contratos de base de datos; resuelve y fija la concordancia completa de la matriz de trazabilidad y suites automatizadas del monorepo).*
+
