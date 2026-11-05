@@ -14,7 +14,7 @@ Branch: `feature/f10-operations-deployment`
 
 ## Tasks
 
-- [ ] **CM-OPS-001**: Elegir hosting y correo público para demo externa (linked `S1`, route `inline`, commit `pending`)
+- [x] **CM-OPS-001**: Elegir hosting y correo público para demo externa (linked `S1`, route `inline`, commit `7cd44e9`)
 - [ ] **CM-OPS-002**: Implementar respaldos y restauración (linked `S2`, route `inline`, commit `pending`)
 - [ ] **CM-OPS-003**: Implementar purga y retención técnica de demo (linked `S3`, route `inline`, commit `pending`)
 - [ ] **CM-OPS-004**: Rotar claves QR sin exponer tokens (linked `S4`, route `inline`, commit `pending`)
@@ -25,3 +25,4 @@ Branch: `feature/f10-operations-deployment`
 ## Log
 
 - **L1 (Original):** "aya entonces adelante" -> Autorización explícita del usuario para iniciar el Bloque F10 (Operación, Despliegue y Manuales) con ejecución estricta tarea por tarea bajo TDD y ODD, iniciando con CM-OPS-001.
+- **L2 (CM-OPS-001 Completado):** Formalización de decisiones arquitectónicas de hosting y correo (Spec S1 / ADR-018 y ADR-019). Cierre de ADR-018: estrategia de correo de dos niveles (adaptador en memoria/Mailpit como base $0 y Resend/Brevo como candidato para demo externa autorizada; prohibición estricta de incluir datos clínicos o de salud en correos). Cierre de ADR-019: topología base de Fase 1 en Docker Compose multi-stage con PostgreSQL 16 + pgvector en infraestructura local o servidor On-Premise UNSCH ($0 de costo y máxima soberanía de datos Ley 29733); selección de Railway como candidato PaaS en la nube bajo subdominios compartidos (SameSite=Strict/Lax y HTTPS). Condición de bloqueo explícito: destino y credenciales faltantes en la nube quedan como bloqueo del despliegue externo (DESTINO-AUTORIZADO), sin bloquear el desarrollo ni las pruebas locales. Registro actualizado en docs/decisiones/registro.json y docs/08-adr-campusmente.md. Creada suite apps/api/test/ops-deployment-decision.api.spec.ts (9/9 pasadas) y evidencia docs/evidencias/ops-001-hosting-email-decision.md. Commit de feature: 7cd44e9.
