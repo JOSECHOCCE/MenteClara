@@ -1,6 +1,6 @@
 # CM-OPS-003 — Implementar purga y retención técnica de demo
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado inicial: **PLANIFICADO**. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-003-data-retention-purge.md`.
 
 ## Preparación
 
@@ -46,4 +46,9 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencia:** `docs/evidencias/ops-003-data-retention-purge.md`.
+- **Motor Implementado:** `scripts/data-retention-purge.mjs` (previews 10 min, idempotencia 24 h, auditoría 30 d, respaldos 7 d, solicitudes de borrado y neutralización de copia cifrada QR con soporte nativo de reloj falso y CLI).
+- **Política Documentada:** `docs/operacion/politica-purga-retencion-datos.md` (código POL-OPS-003-PUR, con nota de alcance pendiente de homologación institucional para producción real).
+- **Pruebas Automatizadas:** `apps/api/test/data-retention-purge.api.spec.ts` (9/9 pasadas).
+- **Siguiente tarea:** CM-OPS-004.

@@ -101,3 +101,4 @@ El directorio `./backups/` y las extensiones `*.dump`, `*.backup` y `*.enc` est�
 | **Restauración de Prueba** | `node scripts/db-backup-restore.mjs restore` | Aplica en orden topológico y valida muestras sintéticas (Sample Check: PASS). |
 | **Rotación de Retención** | `node scripts/db-backup-restore.mjs prune` | Elimina copias > 7 días y libera espacio en disco. |
 | **Pruebas Automatizadas** | `pnpm --filter @campusmente/api test test/backup-restore.api.spec.ts` | 100% de aserciones de resiliencia y seguridad aprobadas. |
+

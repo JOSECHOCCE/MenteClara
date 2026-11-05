@@ -81,3 +81,4 @@ $ node scripts/scan-secrets.mjs
 ## 3. Declaración de Riesgo
 `Risk: none`  
 *(Se implementó un script de utilidad operacional independiente en `scripts/`, una política documental en `docs/operacion/`, reglas de exclusión en `.gitignore` y una suite de pruebas aislada en `apps/api/test/`. No se modificaron esquemas de persistencia existentes, endpoints de la API ni lógica del dominio clínico).*
+
