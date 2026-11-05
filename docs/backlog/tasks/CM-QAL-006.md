@@ -1,6 +1,6 @@
 # CM-QAL-006 — Comprobar arquitectura y contratos completos
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado inicial: **COMPLETADO**. Evidencia: [qal-006-architecture-and-contracts-verification.md](../../evidencias/qal-006-architecture-and-contracts-verification.md), [matriz-contratos-y-endpoints-completitud.md](../../arquitectura/matriz-contratos-y-endpoints-completitud.md).
 
 ## Preparación
 
@@ -41,4 +41,19 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha:** 2026-11-04.
+- **Entorno de Verificación:** Node.js v22+, Vitest v3, pnpm.
+- **Comandos Ejecutados:**
+  - `pnpm --filter @campusmente/api test test/architecture-contracts.api.spec.ts` (12/12 pruebas pasadas en 1.69s).
+  - `node scripts/check-boundaries.mjs` (0 violaciones de límites de capas).
+- **Artefactos y Evidencias:**
+  - Suite de pruebas arquitectónicas: `apps/api/test/architecture-contracts.api.spec.ts`.
+  - Matriz de contratos y endpoints: `docs/arquitectura/matriz-contratos-y-endpoints-completitud.md`.
+  - Evidencia formal: `docs/evidencias/qal-006-architecture-and-contracts-verification.md`.
+- **Criterios Comprobados:** RNF-MOD-01/CA-01, RNF-MOD-02/CA-01, RNF-MOD-06/CA-01, RNF-MOD-07/CA-01, Spec S6.
+- **Conclusión Técnica (Spec S6):**
+  - Cero importaciones invertidas verificadas entre contratos, UI, frontend y backend.
+  - El módulo de Orientación LLM opera mediante contratos sin mutar directamente evaluaciones, crisis ni datos QR.
+  - Todos los 10 módulos canónicos y más de 45 endpoints documentados se encuentran plenamente cubiertos e implementados en controladores con control de acceso (@Roles, @Public o @CurrentUser).
+  - La lista diff contrato-real quedó resuelta mediante alias canónicos y compatibilidad retroactiva.
