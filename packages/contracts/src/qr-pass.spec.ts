@@ -546,7 +546,7 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
   });
 
   describe("Revocación de Pase QR y salvaguarda de replay (CM-QRP-007 / S7)", () => {
-    const expiresAt = new Date("2026-11-05T17:00:00.000Z");
+    const expiresAt = new Date(Date.now() + 7 * 86400000);
 
     describe("assertCanRevokeQrPass (RF-QR-06 / S7)", () => {
       it("permite revocar un pase en estado ACTIVE", () => {

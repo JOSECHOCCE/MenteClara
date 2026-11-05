@@ -1,6 +1,6 @@
 # CM-FIN-001 — Comprobar cobertura final de toda Fase 1
 
-Bloque: F11. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F11. Estado: **COMPLETADO**. Evidencia: [fin-001-fase-1-final-coverage](../../evidencias/fin-001-fase-1-final-coverage.md).
 
 ## Preparación
 
