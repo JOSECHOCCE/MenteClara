@@ -171,4 +171,41 @@ describe("@campusmente/config - Validación de Entorno", () => {
     expect(parsed).not.toHaveProperty("SESSION_SECRET");
     expect(parsed.NEXT_PUBLIC_API_URL).toBe("http://localhost:4000");
   });
+
+  describe("Rechazo de placeholders en claves y secretos (CM-OPS-005 / Spec S5)", () => {
+    it.each([
+      "YOUR_API_KEY",
+      "your_gemini_api_key",
+      "CHANGE_ME",
+      "PLACEHOLDER",
+      "TODO",
+      "insert_key_here",
+      "tu_clave_aqui",
+    ])("rechaza GEMINI_API_KEY con valor placeholder '%s' (Spec S5)", (placeholder) => {
+      expect(() =>
+        validateApiEnv({
+          DATABASE_URL: "postgresql://localhost:5433/db",
+          SESSION_SECRET: "valid-session-secret-32-bytes-long",
+          GEMINI_API_KEY: placeholder,
+        }),
+      ).toThrowError(/GEMINI_API_KEY contiene un placeholder no válido/);
+    });
+
+    it("rechaza SESSION_SECRET con placeholders obvios (Spec S5)", () => {
+      expect(() =>
+        validateApiEnv({
+          DATABASE_URL: "postgresql://localhost:5433/db",
+          SESSION_SECRET: "placeholder-secret-change-me",
+        }),
+      ).toThrowError(/SESSION_SECRET contiene un placeholder no seguro/);
+    });
+
+    it("establece la zona horaria predeterminada en America/Lima (RNF-COMP-06)", () => {
+      const parsed = validateApiEnv({
+        DATABASE_URL: "postgresql://localhost:5433/db",
+        SESSION_SECRET: "valid-session-secret-32-bytes-long",
+      });
+      expect(parsed.TZ).toBe("America/Lima");
+    });
+  });
 });

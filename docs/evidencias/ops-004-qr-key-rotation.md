@@ -91,3 +91,4 @@ $ node scripts/scan-secrets.mjs
 ## 3. Declaración de Riesgo
 `Risk: none`  
 *(Se mejoró el servicio criptográfico `QrCryptoService` con un Keyring backend multiclave manteniendo total compatibilidad hacia atrás, se creó el script operacional `scripts/rotate-qr-keys.mjs`, se formalizó el procedimiento `PROC-OPS-004-KEY` y se añadió una suite de pruebas aislada. No se modificaron esquemas de persistencia existentes ni contratos de la API).*
+

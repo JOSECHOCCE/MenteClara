@@ -1,6 +1,6 @@
 # CM-OPS-005 — Preparar imágenes y despliegue reproducible
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-005-reproducible-deployment.md`.
 
 ## Preparación
 
@@ -44,4 +44,27 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha de cierre:** 2026-11-04.
+- **Rama:** `feature/f10-operations-deployment`.
+- **Línea de Riesgo:** `Risk: none`.
+- **Evidencia formal:** [`docs/evidencias/ops-005-reproducible-deployment.md`](../../evidencias/ops-005-reproducible-deployment.md).
+- **Guía Operacional:** [`docs/operacion/guia-despliegue-reproducible.md`](../../operacion/guia-despliegue-reproducible.md) (`GUIA-OPS-005-DEP`).
+- **Comandos de verificación ejecutados:**
+  - `pnpm --filter @campusmente/api test test/ops-deployment-reproducible.api.spec.ts` (10/10 passed).
+  - `pnpm --filter @campusmente/config test` (43/43 passed).
+  - `node scripts/smoke-test.mjs` (100% de verificaciones de smoke test pasadas).
+  - `node scripts/check-boundaries.mjs` (límites arquitectónicos respetados).
+  - `node scripts/scan-secrets.mjs` (0 fugas de secretos en git y bundles estáticos).
+- **Criterios comprobados:**
+  - `RNF-MOD-08/CA-01`: Configuración externa por variables de entorno y validación anti-placeholders sin alterar código para secretos.
+  - `RNF-COMP-04/CA-01`: Despliegue repetible mediante Dockerfiles multi-stage (`node:22-alpine`) y `docker-compose.yml`.
+  - `RNF-COMP-05/CA-01`: Configuración desacoplada por ambiente en API y Web.
+  - `RNF-COMP-06/CA-01`: Zona horaria estandarizada `TZ=America/Lima` configurada en env schema, contenedores y compose.
+  - `HU-QA-09/CA-01`: Variables de entorno de ejemplo documentadas; validación estricta que impide arrancar con placeholders de ejemplo.
+  - `HU-QA-09/CA-02`: Escaneo de secretos limpio en repositorio y bundles.
+- **Invariantes operacionales asegurados:**
+  - Dockerfiles con usuario no privilegiado (`USER node` y `USER nextjs`).
+  - Garantía migrations-before-serving en `apps/api/docker-entrypoint.sh` con `set -e`.
+  - UserDB sintético mínimo con roles `STUDENT`, `PSYCHOLOGIST`, `ADMIN`.
+  - Reverse proxy Nginx (`docker/nginx/nginx.conf`) para enrutamiento unificado de producción.

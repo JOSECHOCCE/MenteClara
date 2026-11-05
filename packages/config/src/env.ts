@@ -1,6 +1,43 @@
 import { z } from "zod";
 
 /**
+ * Lista canónica de placeholders de secretos no permitidos en configuraciones válidas (CM-OPS-005 / Spec S5)
+ */
+export const KNOWN_SECRET_PLACEHOLDERS = [
+  "your_api_key",
+  "your_gemini_api_key",
+  "your_api_key_here",
+  "your_secret_here",
+  "your_client_id",
+  "your_client_secret",
+  "change_me",
+  "changeme",
+  "replace_me",
+  "placeholder",
+  "todo",
+  "insert_key_here",
+  "insert_secret_here",
+  "tu_clave_aqui",
+  "tu_secreto_aqui",
+  "ejemplo",
+  "example_key",
+];
+
+/**
+ * Detecta si una cadena corresponde a un placeholder no configurado.
+ */
+export function isPlaceholderKey(val: unknown): boolean {
+  if (typeof val !== "string") return false;
+  const trimmed = val.trim();
+  if (trimmed.length === 0) return false;
+  const normalized = trimmed.toLowerCase().replace(/[-_ ]/g, "");
+  return KNOWN_SECRET_PLACEHOLDERS.some((ph) => {
+    const cleanPh = ph.replace(/[-_ ]/g, "");
+    return normalized === cleanPh || normalized.includes(cleanPh);
+  });
+}
+
+/**
  * Esquema de variables de entorno para el Backend (API)
  */
 export const ApiEnvSchema = z
@@ -17,6 +54,7 @@ export const ApiEnvSchema = z
       .min(16, "SESSION_SECRET debe tener al menos 16 caracteres")
       .default("demo-session-secret-at-least-16-chars"),
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
+    TZ: z.string().default("America/Lima"),
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL: z.string().default("gemini-1.5-flash"),
     EMBEDDING_PROVIDER: z.enum(["google", "synthetic"]).default("google"),
@@ -27,6 +65,38 @@ export const ApiEnvSchema = z
     GOOGLE_OIDC_REDIRECT_URI: z.string().max(2048).optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.GEMINI_API_KEY && isPlaceholderKey(env.GEMINI_API_KEY)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["GEMINI_API_KEY"],
+        message: "GEMINI_API_KEY contiene un placeholder no válido (CM-OPS-005)",
+      });
+    }
+
+    if (env.GOOGLE_OIDC_CLIENT_ID && isPlaceholderKey(env.GOOGLE_OIDC_CLIENT_ID)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["GOOGLE_OIDC_CLIENT_ID"],
+        message: "GOOGLE_OIDC_CLIENT_ID contiene un placeholder no válido (CM-OPS-005)",
+      });
+    }
+
+    if (env.GOOGLE_OIDC_CLIENT_SECRET && isPlaceholderKey(env.GOOGLE_OIDC_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["GOOGLE_OIDC_CLIENT_SECRET"],
+        message: "GOOGLE_OIDC_CLIENT_SECRET contiene un placeholder no válido (CM-OPS-005)",
+      });
+    }
+
+    if (env.SESSION_SECRET && isPlaceholderKey(env.SESSION_SECRET)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SESSION_SECRET"],
+        message: "SESSION_SECRET contiene un placeholder no seguro (CM-OPS-005)",
+      });
+    }
+
     if (
       (env.EMBEDDING_MODEL === "text-embedding-004" ||
         env.EMBEDDING_MODEL === "synthetic-hash-768") &&

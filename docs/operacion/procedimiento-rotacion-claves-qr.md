@@ -84,3 +84,4 @@ node scripts/rotate-qr-keys.mjs --from-key-id k-2026-q3 --to-key-id k-2026-q4
      "message": "El servicio de cifrado de pases QR no tiene disponible la clave requerida 'k-2026-q3'"
    }
    ```
+
