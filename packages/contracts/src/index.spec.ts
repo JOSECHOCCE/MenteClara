@@ -48,6 +48,8 @@ import {
   createCrisisResponsePayload,
   createLlmQuotaExceededPayload,
   buildSecurityHeaders,
+  CANONICAL_MAINTENANCE_CLINICAL_NOTICE,
+  createMaintenanceStatusPayload,
   buildSensitiveCacheHeaders,
   escapeHtml,
   sanitizeHtmlContent,
@@ -444,6 +446,7 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(ApiErrorCode.RATE_LIMIT_EXCEEDED).toBe("RATE_LIMIT_EXCEEDED");
       expect(ApiErrorCode.INTERNAL_ERROR).toBe("INTERNAL_ERROR");
       expect(ApiErrorCode.SERVICE_UNAVAILABLE).toBe("SERVICE_UNAVAILABLE");
+      expect(ApiErrorCode.MAINTENANCE_MODE).toBe("MAINTENANCE_MODE");
       expect(ApiErrorCode.FILE_UPLOAD_BLOCKED).toBe("FILE_UPLOAD_BLOCKED");
     });
 
@@ -461,6 +464,7 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       expect(getHttpCodeForError(ApiErrorCode.RATE_LIMIT_EXCEEDED)).toBe(429);
       expect(getHttpCodeForError(ApiErrorCode.INTERNAL_ERROR)).toBe(500);
       expect(getHttpCodeForError(ApiErrorCode.SERVICE_UNAVAILABLE)).toBe(503);
+      expect(getHttpCodeForError(ApiErrorCode.MAINTENANCE_MODE)).toBe(503);
       expect(getHttpCodeForError(ApiErrorCode.FILE_UPLOAD_BLOCKED)).toBe(415);
     });
 
@@ -1444,6 +1448,25 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
       );
       expect(summaryV2.generalAccepted).toBe(false); // Requiere nueva aceptación!
       expect(summaryV2.llmAccepted).toBe(true); // LLM sigue en 1.0, sigue aceptado
+    });
+  });
+
+  describe("CM-QAL-008 — Modo Mantenimiento y Resiliencia (RNF-DISP-07, S8)", () => {
+    it("debe garantizar que el aviso clínico de mantenimiento no se confunde con alta o cierre de caso", () => {
+      expect(CANONICAL_MAINTENANCE_CLINICAL_NOTICE).toContain(
+        "NO ha sido cerrado, cancelado ni dado de alta",
+      );
+      expect(CANONICAL_MAINTENANCE_CLINICAL_NOTICE).toContain(
+        "mantenimiento técnico de infraestructura",
+      );
+    });
+
+    it("debe generar payload de mantenimiento preservando incondicionalmente los canales oficiales de emergencia", () => {
+      const payload = createMaintenanceStatusPayload();
+      expect(payload.maintenance).toBe(true);
+      expect(payload.clinicalNotice).toBe(CANONICAL_MAINTENANCE_CLINICAL_NOTICE);
+      expect(payload.emergencyContacts.length).toBeGreaterThanOrEqual(4);
+      expect(payload.emergencyContacts.some((c) => c.phone.includes("113"))).toBe(true);
     });
   });
 });

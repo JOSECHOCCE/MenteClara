@@ -3,9 +3,11 @@ import { Response } from "express";
 import { HealthService } from "./health.service.js";
 import { Public } from "../common/security/decorators/public.decorator.js";
 import { CsrfExempt } from "../common/security/decorators/csrf-exempt.decorator.js";
+import { MaintenanceExempt } from "../common/security/decorators/maintenance-exempt.decorator.js";
 
 @Public()
 @CsrfExempt()
+@MaintenanceExempt()
 @Controller("health")
 export class HealthController {
   constructor(

@@ -1,6 +1,6 @@
 # CM-QAL-008 — Verificar resiliencia y mantenimiento
 
-Bloque: F9. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F9. Estado final: **COMPLETADO**. Evidencia: [Evidencia CM-QAL-008](../../evidencias/qal-008-resilience-and-maintenance.md) y [Reporte de Resiliencia](../../resiliencia/reporte-resiliencia-y-mantenimiento.md).
 
 ## Preparación
 
@@ -45,4 +45,13 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencia:** [`docs/evidencias/qal-008-resilience-and-maintenance.md`](../../evidencias/qal-008-resilience-and-maintenance.md).
+- **Reporte:** [`docs/resiliencia/reporte-resiliencia-y-mantenimiento.md`](../../resiliencia/reporte-resiliencia-y-mantenimiento.md).
+- **Suites de Pruebas:**
+  - `packages/contracts`: 525 pruebas pasadas (525/525).
+  - `packages/ui`: 46 pruebas pasadas (46/46).
+  - `apps/api/src/common/security/guards/maintenance.guard.spec.ts`: 6 pruebas pasadas (6/6).
+  - `apps/api/test/resilience-maintenance.api.spec.ts`: 15 pruebas pasadas (15/15).
+- **Límites arquitectónicos:** Validados con `scripts/check-boundaries.mjs` (0 violaciones).
+- **Declaración de riesgo:** `Risk: none`.

@@ -650,6 +650,7 @@ export enum ApiErrorCode {
   RATE_LIMIT_EXCEEDED = "RATE_LIMIT_EXCEEDED",
   INTERNAL_ERROR = "INTERNAL_ERROR",
   SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE",
+  MAINTENANCE_MODE = "MAINTENANCE_MODE",
   FILE_UPLOAD_BLOCKED = "FILE_UPLOAD_BLOCKED",
   USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS",
   INVALID_CREDENTIALS = "INVALID_CREDENTIALS",
@@ -692,6 +693,7 @@ export function getHttpCodeForError(errorCode: ApiErrorCode): number {
     case ApiErrorCode.RATE_LIMIT_EXCEEDED:
       return 429;
     case ApiErrorCode.SERVICE_UNAVAILABLE:
+    case ApiErrorCode.MAINTENANCE_MODE:
       return 503;
     case ApiErrorCode.INTERNAL_ERROR:
     default:
@@ -2425,6 +2427,9 @@ export * from "./copilot";
 
 // Dominio Administration / Catálogo de Eventos y Métricas de Uso (Bloque F8 / CM-ADM-001)
 export * from "./administration";
+
+// Dominio Mantenimiento y Resiliencia (Bloque F9 / CM-QAL-008 / RNF-DISP-07)
+export * from "./maintenance";
 
 
 

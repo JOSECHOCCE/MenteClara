@@ -156,6 +156,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           errorPayload.invalidItems = res.invalidItems;
           errorPayload.error.invalidItems = res.invalidItems;
         }
+        if (res.clinicalNotice) {
+          errorPayload.clinicalNotice = res.clinicalNotice;
+          errorPayload.error.clinicalNotice = res.clinicalNotice;
+        }
+        if (res.emergencyContacts) {
+          errorPayload.emergencyContacts = res.emergencyContacts;
+          errorPayload.error.emergencyContacts = res.emergencyContacts;
+        }
       }
     }
 

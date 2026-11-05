@@ -1,5 +1,11 @@
 import React from "react";
-import { sanitizeHtmlContent, sanitizeMarkdownText } from "@campusmente/contracts";
+import {
+  sanitizeHtmlContent,
+  sanitizeMarkdownText,
+  CANONICAL_MAINTENANCE_CLINICAL_NOTICE,
+  CANONICAL_EMERGENCY_CONTACTS,
+  type EmergencyContact,
+} from "@campusmente/contracts";
 
 /**
  * Tokens de diseño base de CampusMente (WCAG 2.1 AA)
@@ -435,5 +441,98 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
     </div>
   );
 };
+
+// ------------------------------------------------------------------------------
+// Aviso de Mantenimiento Controlado y Distinción Clínica (CM-QAL-008 / S8 / RNF-DISP-07)
+// ------------------------------------------------------------------------------
+
+export interface MaintenanceNoticeProps {
+  title?: string;
+  message?: string;
+  clinicalNotice?: string;
+  emergencyContacts?: readonly EmergencyContact[];
+  estimatedRestoration?: string;
+  className?: string;
+}
+
+/**
+ * MaintenanceNotice — Presenta el estado de mantenimiento programado de la plataforma
+ * asegurando explícitamente que no se confunda con un alta o cierre clínico (Spec S8 / RNF-RES-05),
+ * y preservando canales de emergencia inmutables (Línea 113 MINSA).
+ */
+export const MaintenanceNotice: React.FC<MaintenanceNoticeProps> = ({
+  title = "Mantenimiento Técnico Programado",
+  message = "Estamos realizando labores de optimización y mantenimiento en nuestros servidores para brindarte una mejor experiencia.",
+  clinicalNotice = CANONICAL_MAINTENANCE_CLINICAL_NOTICE,
+  emergencyContacts = CANONICAL_EMERGENCY_CONTACTS,
+  estimatedRestoration,
+  className = "",
+}) => {
+  return (
+    <section
+      role="status"
+      aria-live="polite"
+      className={`p-6 bg-slate-50 border border-slate-200 rounded-xl max-w-2xl mx-auto shadow-sm text-slate-800 ${className}`}
+    >
+      <div className="flex items-center gap-3 mb-4">
+        <span
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 text-amber-800 font-bold"
+          aria-hidden="true"
+        >
+          ⚙️
+        </span>
+        <h2 className="text-xl font-bold tracking-tight text-slate-900">
+          {title}
+        </h2>
+      </div>
+
+      <p className="text-sm text-slate-600 mb-4 leading-relaxed">
+        {message}
+      </p>
+
+      {estimatedRestoration && (
+        <div className="mb-4 text-xs font-medium text-slate-500 bg-slate-100 p-2.5 rounded-lg border border-slate-200">
+          <strong>Tiempo estimado de restablecimiento:</strong> {estimatedRestoration}
+        </div>
+      )}
+
+      {/* Aclaración clínica obligatoria: NUNCA confundir mantenimiento con cierre clínico */}
+      <div
+        role="note"
+        aria-label="Aclaración sobre tu proceso de atención"
+        className="mb-6 p-4 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-sm leading-relaxed"
+      >
+        <div className="flex items-start gap-2">
+          <span className="font-semibold text-teal-950">Aviso importante:</span>
+          <p>{clinicalNotice}</p>
+        </div>
+      </div>
+
+      {/* Canales oficiales estáticos de emergencia accesibles durante la ventana */}
+      <div className="pt-4 border-t border-slate-200">
+        <h3 className="text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+          Canales de emergencia y auxilio inmediato (24/7)
+        </h3>
+        <ul className="space-y-2 text-xs">
+          {emergencyContacts.slice(0, 3).map((contact, idx) => (
+            <li
+              key={contact.id || idx}
+              className="flex justify-between items-center py-1 border-b border-slate-100 last:border-b-0"
+            >
+              <span className="font-medium text-slate-800">{contact.name}</span>
+              <a
+                href={`tel:${contact.phone}`}
+                className="font-bold text-teal-700 hover:underline px-2 py-0.5 bg-teal-50 rounded border border-teal-200"
+              >
+                {contact.phone} {contact.secondaryPhone ? `(${contact.secondaryPhone})` : ""}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+};
+
 
 

@@ -10,6 +10,8 @@ export * from "./guards/ownership.guard.js";
 export * from "./guards/clinical-privacy.guard.js";
 export * from "./guards/csrf.guard.js";
 export * from "./guards/consent.guard.js";
+export * from "./guards/maintenance.guard.js";
+export * from "./decorators/maintenance-exempt.decorator.js";
 export * from "./cookies/cookie-security.js";
 export * from "./csrf.controller.js";
 export * from "./headers/security-headers.middleware.js";

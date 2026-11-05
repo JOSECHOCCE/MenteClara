@@ -1,7 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
-import { tokens, Button, Input, Alert, Card, SafeHtml, SafeMarkdown } from "./index.js";
+import {
+  tokens,
+  Button,
+  Input,
+  Alert,
+  Card,
+  SafeHtml,
+  SafeMarkdown,
+  ProvenanceBadge,
+  MaintenanceNotice,
+} from "./index.js";
 
 /* ==================================================================
    1. Tokens de Diseño — Completitud y Accesibilidad WCAG AA
@@ -366,6 +376,29 @@ describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
       expect(links[0].getAttribute("href")).toBe("https://unsch.edu.pe");
       expect(links[0].getAttribute("rel")).toContain("noopener noreferrer");
       expect(links[1].getAttribute("href")).toBe("#");
+    });
+  });
+
+  describe("MaintenanceNotice (CM-QAL-008 / S8 / RNF-DISP-07)", () => {
+    it("renderiza el aviso con rol de accesibilidad y distinción clínica obligatoria", () => {
+      render(<MaintenanceNotice />);
+      const statusRegion = screen.getByRole("status");
+      expect(statusRegion).toBeInTheDocument();
+      expect(screen.getByText("Mantenimiento Técnico Programado")).toBeInTheDocument();
+
+      // Regla S8: Mantenimiento NO se confunde con cierre clínico
+      expect(screen.getByText(/NO ha sido cerrado, cancelado ni dado de alta/i)).toBeInTheDocument();
+
+      // Canales de emergencia estáticos e inmutables (Línea 113)
+      expect(screen.getByText(/Línea 113 Salud/i)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /113/i })).toHaveAttribute("href", "tel:113");
+    });
+
+    it("muestra tiempo estimado si se proporciona", () => {
+      render(
+        <MaintenanceNotice estimatedRestoration="Domingo 03:00 AM UTC" />
+      );
+      expect(screen.getByText(/Domingo 03:00 AM UTC/i)).toBeInTheDocument();
     });
   });
 });

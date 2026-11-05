@@ -8,6 +8,7 @@ import {
   CsrfGuard,
   ConsentGuard,
   BlockFileUploadsGuard,
+  MaintenanceGuard,
   GlobalExceptionFilter,
   AuditModule,
   IdempotencyModule,
@@ -56,6 +57,10 @@ import { AdministrationModule } from "./administration/index.js";
     {
       provide: APP_INTERCEPTOR,
       useClass: IdempotencyInterceptor,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: MaintenanceGuard,
     },
     {
       provide: APP_GUARD,
