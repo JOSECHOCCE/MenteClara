@@ -54,8 +54,20 @@ export interface EncryptedQrPayload {
  * Genera un token criptográficamente seguro y su hash SHA-256 para búsqueda indexada (RF-QR-04/CA-02, CA-03).
  */
 export function generateQrToken(): QrTokenGenerationResult {
-  const tokenBuffer = crypto.randomBytes(QR_TOKEN_BYTES);
-  const token = tokenBuffer.toString("base64url");
+  let token = "";
+  let isValid = false;
+  // Bucle de resiliencia: garantiza que el token aleatorio generado no coincida por azar
+  // con subcadenas prohibidas como 'gad' o 'phq' (RF-QR-04/CA-01, RNF-SEC-08/CA-01).
+  while (!isValid) {
+    const tokenBuffer = crypto.randomBytes(QR_TOKEN_BYTES);
+    token = tokenBuffer.toString("base64url");
+    try {
+      assertTokenContainsNoPiiOrHealthData(token);
+      isValid = true;
+    } catch {
+      isValid = false;
+    }
+  }
   const tokenHash = hashQrToken(token);
   return { token, tokenHash };
 }

@@ -79,3 +79,4 @@ $ node scripts/check-boundaries.mjs
 ## 3. Declaración de Riesgo
 `Risk: none`  
 *(Se incorporaron contratos puros, componentes de UI para avisos de mantenimiento, la guardia de seguridad con bypass de salud y suites de pruebas exhaustivas. No se alteraron esquemas de persistencia ni contratos preexistentes).*
+

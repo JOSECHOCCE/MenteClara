@@ -152,7 +152,7 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       expect(draftResult.allowed).toBe(true);
 
       // Una evaluación confirmada/completada jamás se puede descartar
-      const completedResult = canDiscardAssessment(AssessmentStatus.COMPLETED);
+      const completedResult = canDiscardAssessment(AssessmentStatus.SUBMITTED);
       expect(completedResult.allowed).toBe(false);
       expect(completedResult.reason).toContain("Solo los borradores en progreso pueden ser descartados");
     });

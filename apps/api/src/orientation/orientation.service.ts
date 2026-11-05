@@ -174,7 +174,7 @@ export class OrientationService {
         await this.auditService?.recordTelemetry({
           taskCode: sanitizedReq.taskCode,
           outcome: "FALLBACK",
-          filterResult: "SENSITIVE_DATA_BLOCKED",
+          filterResult: "FALLBACK_TRIGGERED",
           latencyMs: Date.now() - startTime,
           promptVersion: null,
           actorId: null,
@@ -282,8 +282,8 @@ export class OrientationService {
             title: c.title,
             snippet: c.text,
             sourceReference: c.sourceReference,
-            resourceId: c.resourceId,
-            versionId: c.versionId,
+            resourceId: c.contentResourceId,
+            versionId: c.contentVersionId,
           }));
         }
       } catch (_ragError: unknown) {
@@ -394,7 +394,8 @@ export class OrientationService {
       }));
     }
 
-    const outcome = outputFilter.substituted ? "FALLBACK" : result.outcome;
+    const outcome: "SUCCESS" | "FALLBACK" =
+      outputFilter.substituted || result.outcome !== "SUCCESS" ? "FALLBACK" : "SUCCESS";
     const filterResult = outputFilter.substituted ? "OUTPUT_SUBSTITUTED" : "PASSED";
 
     await this.auditService?.recordTelemetry({
@@ -415,7 +416,7 @@ export class OrientationService {
       taskCode: sanitizedReq.taskCode,
       content:
         outputFilter.sanitizedText ||
-        this.getDefaultOrientationContent(sanitizedReq.taskCode),
+        this.getDefaultOrientationContent(sanitizedReq.taskCode as CopilotTaskCode),
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       disclaimer:
         "CampusMente es una herramienta institucional de orientación psicoeducativa y no proporciona diagnósticos clínicos, psicoterapia ni prescripción médica.",
@@ -458,6 +459,8 @@ export class OrientationService {
         return "Este recurso de psicoeducación ofrece pautas y herramientas validadas por los profesionales de bienestar institucional.";
       case "GUIDED_BASIC_EXERCISE":
         return "Iniciaremos con una respiración diafragmática simple: inhala suavemente en 4 tiempos, mantén 2 tiempos y exhala lentamente en 6 tiempos.";
+      default:
+        return "El servicio de orientación de bienestar brinda apoyo psicoeducativo para acompañarte en tu vida universitaria.";
     }
   }
 }
