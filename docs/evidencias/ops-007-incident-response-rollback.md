@@ -85,3 +85,4 @@ $ node scripts/check-boundaries.mjs ; node scripts/scan-secrets.mjs
 | **Guardas de seguridad en entorno demo** | Aprobado | Bloqueo preventivo de simulacros destructivos en producción no autorizada (`ACCESO_DENEGADO`). |
 
 **Línea de Riesgo:** `Risk: none` (No altera contratos públicos ni esquemas de persistencia; formaliza runbooks de contingencia, añade CLI de simulacros y suite de pruebas de respuesta a incidentes).
+

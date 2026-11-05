@@ -1,6 +1,6 @@
 # CM-OPS-008 — Consolidar manuales y demostración completa
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-008-manuals-demo-consolidation.md`.
 
 ## Preparación
 
@@ -38,4 +38,24 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Fecha de cierre:** 2026-11-04.
+- **Rama:** `feature/f10-operations-deployment`.
+- **Línea de Riesgo:** `Risk: none`.
+- **Evidencia formal:** [`docs/evidencias/ops-008-manuals-demo-consolidation.md`](../../evidencias/ops-008-manuals-demo-consolidation.md).
+- **Manuales consolidados:**
+  - Estudiante: [`docs/manuales/manual-estudiante.md`](../../manuales/manual-estudiante.md) (`MAN-OPS-008-EST`).
+  - Profesional y Admin: [`docs/manuales/manual-profesional-y-admin.md`](../../manuales/manual-profesional-y-admin.md) (`MAN-OPS-008-PRO`).
+  - Guion de demostración y Plan B: [`docs/manuales/guion-demostracion-y-plan-b.md`](../../manuales/guion-demostracion-y-plan-b.md) (`GUIA-OPS-008-DEMO`).
+- **Motor CLI de Ensayo:** [`scripts/demo-drill.mjs`](../../../scripts/demo-drill.mjs).
+- **Comandos de verificación ejecutados:**
+  - `pnpm --filter @campusmente/api test test/ops-manuals-demo.api.spec.ts` (10/10 passed).
+  - `node scripts/demo-drill.mjs` (100% de etapas del guion aprobadas sin PASS anticipado).
+  - `node scripts/check-boundaries.mjs` (límites arquitectónicos respetados).
+  - `node scripts/scan-secrets.mjs` (0 fugas de secretos en git y bundles estáticos).
+- **Criterios comprobados:**
+  - `HU-QA-10/CA-01`: Cuentas y datos 100% sintéticos identificados claramente para demo académica.
+  - `HU-QA-10/CA-02`: Guion de demostración estructurado en 6 etapas ordenadas más Plan B de contingencia ante fallos externos.
+  - Coincidencia con rutas reales del frontend en Next.js (`/login`, `/consent`, `/dashboard/student`, `/dashboard/psychologist`, `/dashboard/admin`, `/privacidad`).
+  - Formalización del principio de aislamiento clínico por arquitectura para administradores (`RNF-SEC-01`).
+  - Ausencia de PASS anticipado: verificación basada en ejecuciones y aserciones observables.
