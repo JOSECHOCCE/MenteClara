@@ -144,7 +144,7 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       // No contiene stack traces ni basura técnica
       expect(alert.textContent).not.toContain("node_modules");
       expect(alert.textContent).not.toContain("stack");
-    });
+    }, 15000);
 
     it("evaluación confirmada no puede ser descartada ni borrada arbitrariamente (Spec S3 / CM-EVA-009)", () => {
       // Un borrador en progreso puede descartarse

@@ -240,7 +240,10 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
       .set("Origin", "http://localhost:3000")
       .set("Cookie", `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`)
       .set(CSRF_HEADER_NAME, validCsrfToken)
-      .send({ role: UserRole.PSYCHOLOGIST });
+      .send({
+        role: UserRole.PSYCHOLOGIST,
+        clinicalAuthorizationEvidence: "CPsP-12345",
+      });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -267,6 +270,16 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
   });
 
   it("6. Permite a ADMIN suspender una cuenta, e invalida inmediatamente todas sus sesiones activas (RF-ADMIN-01/CA-02, RNF-SEC-03, RNF-SEC-05)", async () => {
+    // Restaurar sesión activa del usuario para probar la invalidación tras suspensión
+    inMemorySessions.set(hashSessionToken(studentToken), {
+      id: "sess-student-1",
+      userId: studentId,
+      tokenHash: hashSessionToken(studentToken),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      isValid: true,
+      user: inMemoryUsers.get(studentId),
+    });
+
     // Sesión previa del estudiante
     const sessionBefore = inMemorySessions.get(hashSessionToken(studentToken));
     expect(sessionBefore.isValid).toBe(true);
