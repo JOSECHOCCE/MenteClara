@@ -1,6 +1,6 @@
 # CM-OPS-004 — Rotar claves QR sin exponer tokens
 
-Bloque: F10. Estado inicial: **PLANIFICADO**. Evidencia: ninguna.
+Bloque: F10. Estado inicial: **PLANIFICADO**. Estado final: **COMPLETADO**. Evidencia: `docs/evidencias/ops-004-qr-key-rotation.md`.
 
 ## Preparación
 
@@ -45,4 +45,10 @@ Las rutas son una propuesta para monorepo nuevo; restringirlas después de inspe
 
 ## Cierre y continuidad
 
-Registrar commit/candidato real si existe, comandos exactos, entorno, fecha, resultados/artefactos y criterios comprobados. Identificar mocks y dependencias externas. Actualizar estado y plan ODD real. Si verificación falla, corregir o dejar BLOQUEADO/EN_CURSO con evidencia; no marcar completado para continuar.
+- **Estado:** COMPLETADO.
+- **Evidencia:** `docs/evidencias/ops-004-qr-key-rotation.md`.
+- **Keyring Backend Implementado:** `apps/api/src/qr/qr-crypto.service.ts` (almacén multiclave en memoria, carga vía `QR_KEYRING` o variables unitarias, fallo seguro 503 `QR_CRYPTO_KEY_UNAVAILABLE` ante claves ausentes).
+- **Motor de Rotación:** `scripts/rotate-qr-keys.mjs` (re-cifrado en caliente de pases vigentes preservando token, hash SHA-256 y TTL original, con interfaz CLI y modo dry-run).
+- **Procedimiento Operacional:** `docs/operacion/procedimiento-rotacion-claves-qr.md` (código PROC-OPS-004-KEY, protocolo en 4 fases y ensayo de retiro de old-key).
+- **Pruebas Automatizadas:** `apps/api/test/qr-key-rotation.api.spec.ts` (8/8 pasadas) y `apps/api/src/qr/qr-crypto.service.spec.ts` (7/7 pasadas).
+- **Siguiente tarea:** CM-OPS-005.

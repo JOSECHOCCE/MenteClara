@@ -76,3 +76,4 @@ Para garantizar que el motor de purga no elimine accidentalmente datos vigentes 
    - Al simular el avance del reloj a $T + 10\text{ min } 01\text{ s}$, la previsualización **ES eliminada**.
    - De manera idéntica se verifican los límites de 24 horas (idempotencia), 30 días (auditoría técnica) y 7 días (respaldos).
 3. **Modo Dry-Run**: El motor soporta `--dry-run` para simular y contabilizar cuántos registros serían purgados sin mutar la base de datos.
+

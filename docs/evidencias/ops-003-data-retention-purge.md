@@ -90,3 +90,4 @@ $ node scripts/scan-secrets.mjs
 ## 3. Declaración de Riesgo
 `Risk: none`  
 *(Se implementó un script operacional de purga en `scripts/`, una política operacional documental en `docs/operacion/` y una suite de pruebas aislada en `apps/api/test/`. No se modificaron esquemas de persistencia existentes ni endpoints de producción preexistentes).*
+

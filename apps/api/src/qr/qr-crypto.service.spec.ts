@@ -45,9 +45,21 @@ describe("QrCryptoService (CM-QRP-003 / S4)", () => {
       const encrypted = service.encryptToken(token);
 
       const otherService = new QrCryptoService();
-      otherService.setKey(differentKey32, "key-diff");
+      otherService.setKey(differentKey32, "key-test-2026");
 
       expect(() => otherService.decryptToken(encrypted)).toThrow(/AUTH_FAILED/);
+    });
+
+    it("falla seguro con 503 si el keyId del pase no existe en el keyring (ausencia de clave / S4)", () => {
+      const { token } = service.generateToken();
+      const encrypted = service.encryptToken(token);
+
+      const otherService = new QrCryptoService();
+      otherService.setKey(differentKey32, "key-diff");
+
+      expect(() => otherService.decryptToken(encrypted)).toThrow(
+        ServiceUnavailableException,
+      );
     });
 
     it("falla al descifrar si el tag fue manipulado", () => {
