@@ -181,7 +181,7 @@ Next.js implementará la aplicación web por roles. NestJS implementará la API,
 
 | Campo | Valor |
 |---|---|
-| **Estado** | Aceptado |
+| **Estado** | Reemplazado por ADR-024 (2026-12-02) |
 | **Fecha** | 2026-10-02 (edición 1.2; fechas originales en control de versiones) |
 | **Decisores** | Jose Yaranga |
 | **Relacionado con** | 06-ARC-CM, 07-C4-CM |
@@ -883,7 +883,7 @@ administration auditoría, incidentes y métricas
 |---|---|---|
 | ADR-001 | Monolito modular con arquitectura hexagonal | Aceptado |
 | ADR-002 | TypeScript full-stack con Next.js y NestJS | Aceptado |
-| ADR-003 | Stitch para prototipo visual + Next.js/Tailwind para implementación | Aceptado |
+| ADR-003 | Stitch para prototipo visual + Next.js/Tailwind para implementación | Reemplazado por ADR-024 |
 | ADR-004 | PostgreSQL + Prisma + pgvector | Aceptado |
 | ADR-005 | Sesiones HttpOnly y RBAC backend | Aceptado |
 | ADR-006 | PHQ-9/GAD-7/crisis locales y deterministas | Aceptado |
@@ -910,7 +910,8 @@ administration auditoría, incidentes y métricas
 | ADR-020 | Modelo/proveedor de embeddings | Aceptado | text-embedding-004 (768 dim) y synthetic-hash-768 determinista en CI (ADR-020). |
 | ADR-021 | Política de retención/eliminación de datos | Propuesto | Validar con contexto institucional/ético. |
 | ADR-022 | Reglas y contactos de crisis | Propuesto | Revisión profesional e institucional obligatoria. |
-| ADR-023 | Tokens visuales CampusMente | Propuesto | Completar iteraciones de Stitch y pruebas de accesibilidad. |
+| ADR-023 | Tokens visuales CampusMente | Propuesto | Completar iteraciones en Figma y pruebas de accesibilidad. |
+| ADR-024 | Diseño frontend en Figma vía MCP + 21st (reemplaza ADR-003 / Google Stitch) | Aceptado | Aplicar flujo Figma MCP + 21st + Next.js/Tailwind en la reconstrucción de `apps/web`. |
 
 ---
 

@@ -1,11 +1,11 @@
 # Sistema de Diseño Visual — CampusMente
 
-| Documento                      | DESIGN.md                                               |
-| ------------------------------ | ------------------------------------------------------- |
-| **Proyecto**                   | CampusMente (UNSCH)                                     |
-| **Enfoque**                    | Prototipos Stitch + Componentes Tailwind CSS en Next.js |
-| **Normativa de Accesibilidad** | WCAG 2.1 Nivel AA                                       |
-| **Estado**                     | Base Fundacional F0                                     |
+| Documento                      | DESIGN.md                                              |
+| ------------------------------ | ------------------------------------------------------ |
+| **Proyecto**                   | CampusMente (UNSCH)                                    |
+| **Enfoque**                    | Diseño en Figma (MCP) + 21st + Tailwind CSS en Next.js |
+| **Normativa de Accesibilidad** | WCAG 2.1 Nivel AA                                      |
+| **Estado**                     | Base Fundacional F0                                    |
 
 ---
 
@@ -80,13 +80,16 @@ El propósito de CampusMente es ayudar a los estudiantes universitarios de la UN
 
 ---
 
-## 5. Referencia a Prototipos Stitch
+## 5. Referencia a Diseños en Figma y 21st (ADR-024)
 
-Los flujos han sido concebidos y traducidos a componentes revisados según los siguientes prototipos de referencia:
+El frontend (`apps/web`) se reconstruye y mantiene a partir de diseños validados en **Figma** vía MCP (`figma_figma`), con apoyo de **21st** (`21st` MCP) y referencias reales de patrones UI (p. ej. Mobbin). _(Reemplaza la referencia histórica a prototipos de Google Stitch de ADR-003)._
 
-1. `STITCH-PRT-01`: Pantalla de inicio institucional y bienvenida sin login previo (orientación sobre el servicio).
-2. `STITCH-PRT-02`: Flujo de consentimiento informado previo al cuestionario.
-3. `STITCH-PRT-03`: Formulario estructurado PHQ-9 / GAD-7 con opciones de escala Likert accesibles por teclado.
-4. `STITCH-PRT-04`: Pantalla de intercepción prioritaria ante señal crítica (independiente de IA).
-5. `STITCH-PRT-05`: Simulador interactivo de los 7 pasos presenciales en la universidad.
-6. `STITCH-PRT-06`: Generador y vista previa del pase QR voluntario con token aleatorio.
+Flujos prioritarios a diseñar y enlazar desde Figma:
+
+1. `FIGMA-01`: Portada institucional y bienvenida sin login previo (orientación sobre el servicio).
+2. `FIGMA-02`: Acceso institucional (login, registro, recuperación de contraseña) y flujo de consentimiento informado.
+3. `FIGMA-03`: Autoevaluación guiada PHQ-9 / GAD-7 con opciones Likert accesibles por teclado e historial.
+4. `FIGMA-04`: Pantalla de intercepción prioritaria ante señal crítica (independiente de IA).
+5. `FIGMA-05`: Simulador interactivo del recorrido presencial en la UNSCH y checklist personal.
+6. `FIGMA-06`: Ficha de preparación privada, generador/vista previa de pase QR voluntario y copiloto RAG.
+7. `FIGMA-07`: Panel del profesional de psicología (consulta/vinculación de pases QR) y consola de administración (métricas k-anónimas, usuarios, auditoría e incidentes).

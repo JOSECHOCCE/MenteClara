@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/assets/logo-placeholder.png" alt="CampusMente" width="120" />
-</p>
-
 <h1 align="center">CampusMente v2 — MenteClara</h1>
 
 <p align="center">
@@ -83,30 +79,27 @@ El sistema sigue una arquitectura de **monolito modular hexagonal** con separaci
 CampusMentev2/
 ├── apps/
 │   ├── api/                  # Backend NestJS
-│   │   ├── src/
-│   │   │   ├── modules/      # Módulos del dominio (auth, screening, crisis, etc.)
-│   │   │   ├── prisma/       # Schema, migraciones, seeders
+│   │   ├── src/              # Módulos del dominio (identity, assessment, crisis, qr, rag, orientation, administration, etc.)
 │   │   │   └── main.ts       # Punto de entrada
 │   │   ├── test/             # Tests de integración API
 │   │   └── Dockerfile
 │   └── web/                  # Frontend Next.js
 │       ├── src/app/          # App Router (páginas y layouts)
-│       ├── src/components/   # Componentes reutilizables
 │       └── Dockerfile
+├── prisma/                   # Schema Prisma, migraciones y seeders
 ├── packages/
 │   ├── contracts/            # DTOs, validaciones Zod, tipos compartidos
 │   ├── config/               # Configuración centralizada del monorepo
 │   └── ui/                   # Componentes UI compartidos
 ├── docs/                     # Documentación completa del proyecto
-│   ├── planes/               # Planes de cada bloque (F0–F11)
-│   ├── evidencias/           # 114 archivos de evidencia
+│   ├── planes/               # Planes de cada bloque (F0–F11, EXTERNO, PILOTO)
+│   ├── evidencias/           # 115 archivos de evidencia
 │   ├── backlog/              # Product backlog con 131 tasks
-│   └── adrs/                 # 19 ADRs (Architecture Decision Records)
+│   └── decisiones/           # ADRs y decisiones arquitectónicas (ver también docs/08-adr-campusmente.md)
 ├── scripts/                  # Scripts de validación y operaciones
 ├── docker-compose.yml        # Orquestación multi-servicio
 ├── .env.example              # Plantilla de variables de entorno
-├── pnpm-workspace.yaml       # Configuración del monorepo
-└── turbo.json                # Pipeline de Turborepo
+└── pnpm-workspace.yaml       # Configuración del monorepo
 ```
 
 ---
@@ -265,7 +258,7 @@ El proyecto cuenta con documentación exhaustiva en la carpeta [`docs/`](docs/):
 
 - **Planes de bloques** (`docs/planes/`) — Plan detallado de cada bloque F0–F11
 - **Product Backlog** (`docs/backlog/`) — 131 tareas con estados y trazabilidad
-- **ADRs** (`docs/adrs/`) — 19 decisiones arquitectónicas documentadas
+- **ADRs** (`docs/08-adr-campusmente.md`, `docs/decisiones/`) — Decisiones arquitectónicas documentadas
 - **Evidencias** (`docs/evidencias/`) — 114 archivos de pruebas y validaciones
 - **Matriz de cobertura** (`docs/24-matriz-cobertura.md`) — Trazabilidad RF↔RNF↔HU↔CU↔TC
 - **Manuales** — Guías de usuario para estudiante, profesional y administrador
