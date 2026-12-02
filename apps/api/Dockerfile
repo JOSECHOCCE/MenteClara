@@ -35,6 +35,7 @@ COPY packages/contracts/ ./packages/contracts/
 COPY packages/config/ ./packages/config/
 COPY packages/ui/ ./packages/ui/
 COPY prisma/ ./prisma/
+COPY scripts/ ./scripts/
 COPY apps/api/ ./apps/api/
 COPY tsconfig.base.json ./
 
@@ -66,6 +67,7 @@ COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=builder /app/packages/contracts ./packages/contracts
 COPY --from=builder /app/packages/config ./packages/config
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --from=builder /app/apps/api/docker-entrypoint.sh ./apps/api/docker-entrypoint.sh
@@ -78,8 +80,8 @@ EXPOSE 4000
 
 # Verificación de salud del contenedor
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:4000/api/health || exit 1
+  CMD curl -f http://localhost:4000/health/ready || exit 1
 
 ENTRYPOINT ["./apps/api/docker-entrypoint.sh"]
-CMD ["node", "apps/api/dist/src/main.js"]
+CMD ["node", "apps/api/dist/main.js"]
 

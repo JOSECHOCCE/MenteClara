@@ -202,6 +202,7 @@ describe("Rotación de Claves QR y Keyring Backend (CM-OPS-004 / Spec S4)", () =
         oldKey: keyOld32,
         newKey: keyNew32,
         dryRun: true,
+        now: new Date("2026-11-04T12:00:00.000Z"),
       });
 
       expect(result.dryRun).toBe(true);
@@ -232,7 +233,9 @@ describe("Rotación de Claves QR y Keyring Backend (CM-OPS-004 / Spec S4)", () =
       expect(recoveredToken).toBe(token);
 
       // 4. Imagen renderizada después de la rotación
-      const pngBufferAfter = await QRCode.toBuffer(recoveredToken, { type: "png" });
+      const pngBufferAfter = await QRCode.toBuffer(recoveredToken, {
+        type: "png",
+      });
       expect(pngBufferAfter).toBeInstanceOf(Buffer);
 
       // Ambas imágenes son generadas con el token idéntico y tienen contenido idéntico
@@ -244,16 +247,19 @@ describe("Rotación de Claves QR y Keyring Backend (CM-OPS-004 / Spec S4)", () =
     it("S4/CA-07: Ausencia de clave falla seguro con 503 ServiceUnavailableException sin exponer secretos", () => {
       const token = qrCryptoService.generateToken().token;
       qrCryptoService.addKey("k-retired-key", crypto.randomBytes(32));
-      const encryptedWithRetiredKey = qrCryptoService.encryptToken(token, "k-retired-key");
+      const encryptedWithRetiredKey = qrCryptoService.encryptToken(
+        token,
+        "k-retired-key",
+      );
 
       // Retirar la clave del keyring
       qrCryptoService.removeKey("k-retired-key");
       expect(qrCryptoService.hasKey("k-retired-key")).toBe(false);
 
       // Intento de descifrado con clave ausente/retirada
-      expect(() => qrCryptoService.decryptToken(encryptedWithRetiredKey)).toThrow(
-        ServiceUnavailableException,
-      );
+      expect(() =>
+        qrCryptoService.decryptToken(encryptedWithRetiredKey),
+      ).toThrow(ServiceUnavailableException);
 
       try {
         qrCryptoService.decryptToken(encryptedWithRetiredKey);
@@ -263,12 +269,17 @@ describe("Rotación de Claves QR y Keyring Backend (CM-OPS-004 / Spec S4)", () =
         expect(response.code).toBe("QR_CRYPTO_KEY_UNAVAILABLE");
         // No expone el token ni la clave
         expect(JSON.stringify(response)).not.toContain(token);
-        expect(JSON.stringify(response)).not.toContain(keyOld32.toString("hex"));
+        expect(JSON.stringify(response)).not.toContain(
+          keyOld32.toString("hex"),
+        );
       }
     });
 
     it("S4/CA-08: Procedimiento operacional documentado existe en docs/operacion/", () => {
-      const docPath = path.resolve(MONOREPO_ROOT, "docs/operacion/procedimiento-rotacion-claves-qr.md");
+      const docPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/operacion/procedimiento-rotacion-claves-qr.md",
+      );
       expect(fs.existsSync(docPath)).toBe(true);
       const content = fs.readFileSync(docPath, "utf-8");
       expect(content).toContain("PROC-OPS-004-KEY");

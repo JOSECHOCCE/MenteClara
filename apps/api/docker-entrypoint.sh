@@ -15,7 +15,7 @@ npx prisma migrate deploy --schema=./prisma/schema.prisma
 # Opcional: Sembrado automático en modo demostración si se solicita explícitamente
 if [ "$AUTO_SEED_DEMO" = "true" ]; then
   echo "[CampusMente API Container] AUTO_SEED_DEMO activo: Ejecutando sembrado sintético..."
-  node ./scripts/seed.js || echo "[CampusMente API Container] Aviso: Sembrado omitido o ya existente."
+  npx tsx ./prisma/seed.ts || echo "[CampusMente API Container] Aviso: Sembrado omitido o ya existente."
 fi
 
 echo "[CampusMente API Container] Migraciones completadas. Iniciando servidor NestJS..."

@@ -5,7 +5,7 @@ import { CsrfExempt } from "./decorators/csrf-exempt.decorator.js";
 import { COOKIE_NAMES } from "@campusmente/contracts";
 import { generateCsrfToken, setCsrfCookie } from "./cookies/cookie-security.js";
 
-@Controller("api/security")
+@Controller(["api/security", "security"])
 export class CsrfController {
   @Public()
   @CsrfExempt()

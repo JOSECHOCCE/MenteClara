@@ -123,6 +123,16 @@ describe("Integración HTTP: Cookies, CORS y CSRF (CM-SEC-002 / RNF-SEC-04, 05)"
 
       expect(response.body.csrfToken).toBe(existingToken);
     });
+
+    it("expone también GET /security/csrf para el proxy /api/* de Next.js", async () => {
+      const response = await request(app.getHttpServer())
+        .get("/security/csrf")
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.csrfToken).toBeDefined();
+      expect(response.body.csrfToken.length).toBeGreaterThanOrEqual(32);
+    });
   });
 
   describe("CORS y Encabezados de Seguridad", () => {

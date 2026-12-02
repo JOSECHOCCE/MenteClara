@@ -111,7 +111,7 @@ export default function StudentDashboardPage() {
       <section aria-label="Alcance ético del sistema">
         <Alert
           variant="info"
-          title="Compromiso ético con la comunidad sanmarquina y huamanguina"
+          title="Compromiso ético con la comunidad universitaria de la UNSCH"
         >
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
             CampusMente respeta tu privacidad: tus respuestas evaluativas se
