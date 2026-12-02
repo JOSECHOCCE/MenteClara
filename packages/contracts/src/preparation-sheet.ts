@@ -62,18 +62,24 @@ export interface PreparationSheetValidationResult {
 /**
  * Sanitiza los campos textuales de la ficha para mitigar XSS (RNF-SEC-07).
  */
-export function sanitizePreparationSheetTexts<T extends {
-  concerns?: string | null;
-  questions?: string | null;
-  goals?: string | null;
-}>(input: T): T {
+export function sanitizePreparationSheetTexts<
+  T extends {
+    concerns?: string | null;
+    questions?: string | null;
+    goals?: string | null;
+  },
+>(input: T): T {
   return {
     ...input,
     ...(input.concerns !== undefined && {
-      concerns: input.concerns ? sanitizeUserText(input.concerns) : input.concerns,
+      concerns: input.concerns
+        ? sanitizeUserText(input.concerns)
+        : input.concerns,
     }),
     ...(input.questions !== undefined && {
-      questions: input.questions ? sanitizeUserText(input.questions) : input.questions,
+      questions: input.questions
+        ? sanitizeUserText(input.questions)
+        : input.questions,
     }),
     ...(input.goals !== undefined && {
       goals: input.goals ? sanitizeUserText(input.goals) : input.goals,
@@ -102,19 +108,25 @@ export function validatePreparationSheetInput(input: {
 
   for (const f of textFields) {
     if (f.value && f.value.length > 2000) {
-      errors.push(`El campo '${f.name}' no debe superar los 2000 caracteres (DOC-22 §58).`);
+      errors.push(
+        `El campo '${f.name}' no debe superar los 2000 caracteres (DOC-22 §58).`,
+      );
     }
   }
 
   if (input.selectedTopicIds) {
     if (input.selectedTopicIds.length > 10) {
-      errors.push("Se permite seleccionar como máximo 10 temas psicoeducativos en la ficha (DOC-22 §58).");
+      errors.push(
+        "Se permite seleccionar como máximo 10 temas psicoeducativos en la ficha (DOC-22 §58).",
+      );
     }
   }
 
   if (
     input.source &&
-    !Object.values(PreparationSheetSource).includes(input.source as PreparationSheetSource)
+    !Object.values(PreparationSheetSource).includes(
+      input.source as PreparationSheetSource,
+    )
   ) {
     errors.push(
       `La fuente '${input.source}' no es válida. Valores permitidos: [${Object.values(PreparationSheetSource).join(", ")}].`,
@@ -342,4 +354,3 @@ export function assertPreparationSheetNeverSentToProvider(
     }
   }
 }
-

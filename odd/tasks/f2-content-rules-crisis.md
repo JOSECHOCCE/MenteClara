@@ -11,6 +11,7 @@
 ## 1. Contexto y Objetivo
 
 El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de seguridad inmediata de CampusMente v2:
+
 1. **Contenido Psicoeducativo versionado y trazable (`CM-CNT`):** Modelos relacionales con control estricto de versiones, estados de ciclo de vida (`DRAFT`, `IN_REVIEW`, `APPROVED`, `PUBLISHED`, `ARCHIVED`), fuentes clínicas/académicas obligatorias, revisiones por pares y preparación para el motor RAG.
 2. **Motor de Reglas Clínicas e Instrumentos (`CM-RUL`):** Catálogo formal de instrumentos psicométricos estandarizados (PHQ-9 para sintomatología depresiva, GAD-7 para ansiedad), con cálculo determinista local de severidad sin dependencias de red ni cajas negras.
 3. **Protocolo de Crisis y Seguridad Inmediata (`CM-CRI`):** Detección incondicional de señales críticas (ideación suicida en ítem 9 de PHQ-9 o crisis explícita) con prioridad ética absoluta (Ley N° 30947, DEC-P02), derivación garantizada a la Línea 113 / Bienestar UNSCH y registro mínimo inmutable.
@@ -126,7 +127,7 @@ El objetivo del bloque F2 es implementar la base clínica, psicoeducativa y de s
 
 ## 4. Registro de Evidencias
 
-*(Se registrarán las evidencias conforme se complete cada tarjeta).*
+_(Se registrarán las evidencias conforme se complete cada tarjeta)._
 
 ---
 

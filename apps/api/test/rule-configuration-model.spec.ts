@@ -22,14 +22,20 @@ describe("Modelo y Contratos de Configuraciones de Reglas (CM-RUL-002)", () => {
       expect(config).toBeDefined();
       expect(config?.dbName).toBe("rule_configurations");
 
-      const instrumentId = config?.fields.find((f) => f.name === "instrumentId");
+      const instrumentId = config?.fields.find(
+        (f) => f.name === "instrumentId",
+      );
       expect(instrumentId).toBeDefined();
       expect(instrumentId?.dbName).toBe("instrument_id");
 
-      const versionNumber = config?.fields.find((f) => f.name === "versionNumber");
+      const versionNumber = config?.fields.find(
+        (f) => f.name === "versionNumber",
+      );
       expect(versionNumber?.dbName).toBe("version_number");
 
-      const sourceRef = config?.fields.find((f) => f.name === "sourceReference");
+      const sourceRef = config?.fields.find(
+        (f) => f.name === "sourceReference",
+      );
       expect(sourceRef).toBeDefined();
       expect(sourceRef?.dbName).toBe("source_reference");
       expect(sourceRef?.isRequired).toBe(true); // RF-CONT-06/CA-01: Obligatorio
@@ -100,7 +106,8 @@ describe("Modelo y Contratos de Configuraciones de Reglas (CM-RUL-002)", () => {
 
     it("valida DTO de aprobación con referencia de revisión clínica", () => {
       const result = approveRuleConfigurationDtoSchema.safeParse({
-        reviewReference: "REV-CLIN-2026-001 (Validación Comité de Salud Mental)",
+        reviewReference:
+          "REV-CLIN-2026-001 (Validación Comité de Salud Mental)",
       });
       expect(result.success).toBe(true);
 

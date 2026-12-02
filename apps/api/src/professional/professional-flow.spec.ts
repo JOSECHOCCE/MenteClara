@@ -243,7 +243,9 @@ describe("Verificación E2E Flujo QR Profesional (CM-PSY-006 / S5 / TC-QR-REV01.
 
     // Cero fuga de secretos
     expect(() =>
-      assertConsultResponseHasNoSecrets(result as unknown as Record<string, unknown>),
+      assertConsultResponseHasNoSecrets(
+        result as unknown as Record<string, unknown>,
+      ),
     ).not.toThrow();
 
     // Auditoría append-only
@@ -541,7 +543,9 @@ describe("Verificación E2E Flujo QR Profesional (CM-PSY-006 / S5 / TC-QR-REV01.
     // Cada log cumple con minimización estricta
     for (const log of auditLogs) {
       expect(() =>
-        assertAuditLogHasNoSensitiveData(log as unknown as Record<string, unknown>),
+        assertAuditLogHasNoSensitiveData(
+          log as unknown as Record<string, unknown>,
+        ),
       ).not.toThrow();
     }
 

@@ -77,7 +77,9 @@ export type GAD7EvaluationDto = z.infer<typeof gad7EvaluationDtoSchema>;
  */
 export const explainEvaluationDtoSchema = z.object({
   instrumentCode: z.enum(["PHQ9", "GAD7"], {
-    errorMap: () => ({ message: "El código de instrumento debe ser 'PHQ9' o 'GAD7'" }),
+    errorMap: () => ({
+      message: "El código de instrumento debe ser 'PHQ9' o 'GAD7'",
+    }),
   }),
   totalScore: z
     .number({ required_error: "El puntaje total es obligatorio" })
@@ -91,5 +93,3 @@ export const explainEvaluationDtoSchema = z.object({
 });
 
 export type ExplainEvaluationDto = z.infer<typeof explainEvaluationDtoSchema>;
-
-

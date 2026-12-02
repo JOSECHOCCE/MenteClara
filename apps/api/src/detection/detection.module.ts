@@ -13,4 +13,3 @@ import { ClinicalEvaluationController } from "./clinical-evaluation.controller.j
   exports: [RuleConfigurationService, ClinicalEvaluationService],
 })
 export class DetectionModule {}
-

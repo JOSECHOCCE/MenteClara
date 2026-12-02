@@ -109,7 +109,8 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
               if (inst.code === args.where.code) return inst;
             }
           }
-          if (args.where?.id) return inMemoryInstruments.get(args.where.id) || null;
+          if (args.where?.id)
+            return inMemoryInstruments.get(args.where.id) || null;
           return null;
         },
         findFirst: async (args: any) => {
@@ -125,7 +126,8 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
         findFirst: async (args: any) => {
           for (const c of inMemoryConfigs.values()) {
             if (
-              (!args.where?.instrumentId || c.instrumentId === args.where.instrumentId) &&
+              (!args.where?.instrumentId ||
+                c.instrumentId === args.where.instrumentId) &&
               (!args.where?.status || c.status === args.where.status)
             ) {
               return {
@@ -138,7 +140,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
         },
       },
       auditEvent: {
-        create: async (args: any) => ({ id: "audit-" + Date.now(), ...args.data }),
+        create: async (args: any) => ({
+          id: "audit-" + Date.now(),
+          ...args.data,
+        }),
       },
       $transaction: async (cb: any) => cb(mockPrisma),
     };
@@ -163,7 +168,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
   it("1. Evaluación determinista de GAD-7 con puntaje mínimo 0 (RF-RULE-02/CA-01)", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: validMinimalGad7Responses });
 
@@ -190,7 +198,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: highResponses });
 
@@ -204,7 +215,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
     // MILD (5..9)
     const mildRes = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         responses: {
@@ -222,7 +236,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
     // MODERATE (10..14)
     const modRes = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         responses: {
@@ -254,7 +271,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send(payload);
 
@@ -262,7 +282,9 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
     expect(res.body.totalScore).toBe(4);
     expect(res.body.severityLevel).toBe(OrientationLevel.MINIMAL);
     expect(res.body.hasComplementaryAnswers).toBe(true);
-    expect(res.body.complementaryResponses).toEqual(payload.complementaryResponses);
+    expect(res.body.complementaryResponses).toEqual(
+      payload.complementaryResponses,
+    );
   });
 
   it("5. Rechaza con 400 Bad Request si faltan ítems del GAD-7 (RF-RULE-02/CA-01)", async () => {
@@ -271,12 +293,17 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: incomplete });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
     expect(res.body.error?.fieldErrors).toBeDefined();
     expect(res.body.error.fieldErrors.length).toBeGreaterThan(0);
   });
@@ -289,14 +316,23 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: invalidVal });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
     expect(res.body.error?.fieldErrors).toBeDefined();
-    expect(res.body.error.fieldErrors.some((fe: any) => fe.field === "responses.gad7_2")).toBe(true);
+    expect(
+      res.body.error.fieldErrors.some(
+        (fe: any) => fe.field === "responses.gad7_2",
+      ),
+    ).toBe(true);
   });
 
   it("7. Rechaza con 401 Unauthorized para peticiones no autenticadas", async () => {
@@ -328,8 +364,18 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
       sourceReference: "Spitzer et al. Adaptación 2026",
       status: RuleConfigurationStatus.PUBLISHED,
       thresholds: [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 6, title: "Umbral Especial Leve" },
-        { level: OrientationLevel.CRITICAL, minScore: 7, maxScore: 21, title: "Umbral Especial Severo" },
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 6,
+          title: "Umbral Especial Leve",
+        },
+        {
+          level: OrientationLevel.CRITICAL,
+          minScore: 7,
+          maxScore: 21,
+          title: "Umbral Especial Severo",
+        },
       ],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -337,7 +383,10 @@ describe("Cálculo Determinista Local de GAD-7 API (CM-RUL-004 / RF-RULE-02, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/gad7")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         responses: {

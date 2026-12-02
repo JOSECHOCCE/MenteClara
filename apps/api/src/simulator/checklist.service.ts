@@ -26,9 +26,7 @@ import {
  */
 @Injectable()
 export class ChecklistService {
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Crea una nueva checklist privada de preparación para el estudiante autenticado.

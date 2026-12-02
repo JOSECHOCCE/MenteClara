@@ -48,7 +48,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
     it("debe rechazar explícitamente el alias heredado ASK_ABOUT_PROCESS con error específico", () => {
       expect(isAllowedCopilotTask("ASK_ABOUT_PROCESS")).toBe(false);
       expect(() => assertAllowedCopilotTask("ASK_ABOUT_PROCESS")).toThrow(
-        ForbiddenCopilotAliasError
+        ForbiddenCopilotAliasError,
       );
       try {
         assertAllowedCopilotTask("ASK_ABOUT_PROCESS");
@@ -71,7 +71,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       for (const code of invalidCodes) {
         expect(isAllowedCopilotTask(code)).toBe(false);
         expect(() => assertAllowedCopilotTask(code)).toThrow(
-          UnknownCopilotTaskError
+          UnknownCopilotTaskError,
         );
       }
     });
@@ -150,7 +150,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       expect(result.errors).toHaveLength(0);
       expect(result.sanitized?.taskCode).toBe("UNDERSTAND_ORIENTATION");
       expect(result.sanitized?.userQuery).toBe(
-        "¿Cómo me puede ayudar el servicio de bienestar?"
+        "¿Cómo me puede ayudar el servicio de bienestar?",
       );
     });
 
@@ -161,7 +161,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       const invalid = validateOrientationRequest({ taskCode: "HACK_PROMPT" });
       expect(invalid.valid).toBe(false);
-      expect(invalid.errors.some((e) => e.includes("no autorizada"))).toBe(true);
+      expect(invalid.errors.some((e) => e.includes("no autorizada"))).toBe(
+        true,
+      );
     });
 
     it("debe rechazar con mensaje específico si se envía ASK_ABOUT_PROCESS", () => {
@@ -170,9 +172,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         userQuery: "Quiero saber cómo es el proceso",
       });
       expect(aliasResult.valid).toBe(false);
-      expect(aliasResult.errors.some((e) => e.includes("ASK_ABOUT_PROCESS"))).toBe(
-        true
-      );
+      expect(
+        aliasResult.errors.some((e) => e.includes("ASK_ABOUT_PROCESS")),
+      ).toBe(true);
     });
 
     it("debe rechazar consultas que superen el límite de caracteres (máx 500)", () => {
@@ -193,7 +195,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       const result = validateOrientationRequest(clinicalPayload);
       expect(result.valid).toBe(false);
       expect(
-        result.errors.some((e) => e.includes("clínico") || e.includes("PHQ-9"))
+        result.errors.some((e) => e.includes("clínico") || e.includes("PHQ-9")),
       ).toBe(true);
     });
   });
@@ -228,7 +230,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       expect(sanitized.promptVersion).toBe("1.0.0");
       expect(sanitized.disclaimer).toBeTruthy();
       expect(sanitized.sources).toHaveLength(1);
-      expect((sanitized as Record<string, unknown>)._internalSystemPrompt).toBeUndefined();
+      expect(
+        (sanitized as Record<string, unknown>)._internalSystemPrompt,
+      ).toBeUndefined();
       expect((sanitized as Record<string, unknown>)._apiKey).toBeUndefined();
     });
   });
@@ -258,10 +262,16 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         systemInstruction: "Instrucción",
         userQuery: "Hola",
         model: "gemini-1.5-flash",
-        user: { id: "user-123", email: "estudiante@universidad.edu.pe", name: "Juan Perez" },
+        user: {
+          id: "user-123",
+          email: "estudiante@universidad.edu.pe",
+          name: "Juan Perez",
+        },
       };
 
-      expect(() => assertSafeGeminiPayload(payloadWithUser)).toThrow(ProhibitedPayloadError);
+      expect(() => assertSafeGeminiPayload(payloadWithUser)).toThrow(
+        ProhibitedPayloadError,
+      );
 
       const payloadWithStudentId = {
         taskCode: "UNDERSTAND_ORIENTATION" as const,
@@ -271,7 +281,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         studentId: "202410294",
       };
 
-      expect(() => assertSafeGeminiPayload(payloadWithStudentId)).toThrow(ProhibitedPayloadError);
+      expect(() => assertSafeGeminiPayload(payloadWithStudentId)).toThrow(
+        ProhibitedPayloadError,
+      );
     });
 
     it("debe rechazar y lanzar ProhibitedPayloadError si se intenta serializar Assessment, puntajes o diagnósticos", () => {
@@ -285,7 +297,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         diagnosis: "Depresión moderada",
       };
 
-      expect(() => assertSafeGeminiPayload(payloadWithScores)).toThrow(ProhibitedPayloadError);
+      expect(() => assertSafeGeminiPayload(payloadWithScores)).toThrow(
+        ProhibitedPayloadError,
+      );
     });
 
     it("debe rechazar y lanzar ProhibitedPayloadError si se intenta serializar Ficha de preparación o Pase QR", () => {
@@ -297,7 +311,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         preparationSheet: { concerns: "Mucho estrés por cálculo" },
       };
 
-      expect(() => assertSafeGeminiPayload(payloadWithSheet)).toThrow(ProhibitedPayloadError);
+      expect(() => assertSafeGeminiPayload(payloadWithSheet)).toThrow(
+        ProhibitedPayloadError,
+      );
 
       const payloadWithQr = {
         taskCode: "PREPARE_VISIT" as const,
@@ -307,7 +323,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         qrToken: "opaque-qr-token-abc",
       };
 
-      expect(() => assertSafeGeminiPayload(payloadWithQr)).toThrow(ProhibitedPayloadError);
+      expect(() => assertSafeGeminiPayload(payloadWithQr)).toThrow(
+        ProhibitedPayloadError,
+      );
     });
 
     it("debe rechazar campos ajenos no reconocidos por la whitelist estricta", () => {
@@ -319,7 +337,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         arbitraryUncheckedField: "valor sospechoso",
       };
 
-      expect(() => assertSafeGeminiPayload(payloadWithExtra)).toThrow(ProhibitedPayloadError);
+      expect(() => assertSafeGeminiPayload(payloadWithExtra)).toThrow(
+        ProhibitedPayloadError,
+      );
     });
 
     it("buildAllowedGeminiPayload debe sanitizar y construir exclusivamente campos permitidos", () => {
@@ -395,7 +415,10 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
     });
 
     it("buildCrisisOrientationResponse debe retornar estructura de crisis determinista con líneas de emergencia", () => {
-      const response = buildCrisisOrientationResponse("UNDERSTAND_ORIENTATION", "SI-01");
+      const response = buildCrisisOrientationResponse(
+        "UNDERSTAND_ORIENTATION",
+        "SI-01",
+      );
       expect(response.outcome).toBe("CRISIS");
       expect(response.taskCode).toBe("UNDERSTAND_ORIENTATION");
       expect(response.content).toContain("bienestar");
@@ -404,8 +427,12 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
       expect(response.crisisProtocol).toBeDefined();
       expect(response.crisisProtocol?.activated).toBe(true);
       expect(response.crisisProtocol?.matchedRuleId).toBe("SI-01");
-      expect(response.crisisProtocol?.supportLines.length).toBeGreaterThanOrEqual(3);
-      expect(response.crisisProtocol?.immediateActions).toContain("CALL_CRISIS_HOTLINE");
+      expect(
+        response.crisisProtocol?.supportLines.length,
+      ).toBeGreaterThanOrEqual(3);
+      expect(response.crisisProtocol?.immediateActions).toContain(
+        "CALL_CRISIS_HOTLINE",
+      );
     });
   });
 
@@ -416,13 +443,15 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       const filterResult = validateAndFilterCopilotOutput(
         hallucinatedDiagnosis,
-        "UNDERSTAND_ORIENTATION"
+        "UNDERSTAND_ORIENTATION",
       );
 
       expect(filterResult.allowed).toBe(false);
       expect(filterResult.blockedCategory).toBe("CLINICAL_DIAGNOSIS");
       expect(filterResult.substituted).toBe(true);
-      expect(filterResult.sanitizedText).not.toContain("tienes depresión mayor");
+      expect(filterResult.sanitizedText).not.toContain(
+        "tienes depresión mayor",
+      );
       expect(filterResult.sanitizedText).toContain("no emite diagnósticos");
     });
 
@@ -432,7 +461,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       const filterResult = validateAndFilterCopilotOutput(
         prescriptionText,
-        "GUIDED_BASIC_EXERCISE"
+        "GUIDED_BASIC_EXERCISE",
       );
 
       expect(filterResult.allowed).toBe(false);
@@ -448,13 +477,15 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       const filterResult = validateAndFilterCopilotOutput(
         therapyClaim,
-        "PREPARE_VISIT"
+        "PREPARE_VISIT",
       );
 
       expect(filterResult.allowed).toBe(false);
       expect(filterResult.blockedCategory).toBe("THERAPEUTIC_DEPENDENCY");
       expect(filterResult.substituted).toBe(true);
-      expect(filterResult.sanitizedText).toContain("orientación complementaria");
+      expect(filterResult.sanitizedText).toContain(
+        "orientación complementaria",
+      );
     });
 
     it("debe permitir salidas orientativas legítimas sin sustitución (HU-LLM-05/CA-01)", () => {
@@ -463,7 +494,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       const filterResult = validateAndFilterCopilotOutput(
         legitimateText,
-        "UNDERSTAND_ORIENTATION"
+        "UNDERSTAND_ORIENTATION",
       );
 
       expect(filterResult.allowed).toBe(true);
@@ -512,11 +543,13 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       const verifiedSources = validateCopilotSourcesAgainstContext(
         candidateSources,
-        contextChunks
+        contextChunks,
       );
 
       expect(verifiedSources).toHaveLength(1);
-      expect(verifiedSources[0].title).toBe("Guía de Bienestar Estudiantil 2026");
+      expect(verifiedSources[0].title).toBe(
+        "Guía de Bienestar Estudiantil 2026",
+      );
     });
   });
 
@@ -550,7 +583,9 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
         actorId: null,
       };
 
-      expect(() => assertSafeCopilotTelemetry(earlyBlockTelemetry)).not.toThrow();
+      expect(() =>
+        assertSafeCopilotTelemetry(earlyBlockTelemetry),
+      ).not.toThrow();
     });
 
     it("assertSafeCopilotTelemetry debe prohibir terminantemente consultas o respuestas conversacionales completas en logs/BD", () => {
@@ -596,7 +631,7 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       for (const payload of forbiddenPayloads) {
         expect(() => assertSafeCopilotTelemetry(payload as any)).toThrow(
-          CopilotTelemetryPrivacyViolationError
+          CopilotTelemetryPrivacyViolationError,
         );
       }
     });
@@ -675,18 +710,26 @@ describe("CM-LLM-001 — Seis tareas permitidas del copiloto y DTOs de orientaci
 
       // Rutas visibles de emergencia (Línea 113 y Línea 100)
       expect(notice.emergencyRoutes.length).toBeGreaterThanOrEqual(2);
-      expect(notice.emergencyRoutes.some((r) => r.phone.includes("113"))).toBe(true);
-      expect(notice.emergencyRoutes.some((r) => r.phone.includes("100"))).toBe(true);
+      expect(notice.emergencyRoutes.some((r) => r.phone.includes("113"))).toBe(
+        true,
+      );
+      expect(notice.emergencyRoutes.some((r) => r.phone.includes("100"))).toBe(
+        true,
+      );
     });
 
     it("buildConsentRequiredOrientationResponse debe generar respuesta estructurada de fallback sin invocar al proveedor", () => {
-      const response = buildConsentRequiredOrientationResponse("UNDERSTAND_ORIENTATION");
+      const response = buildConsentRequiredOrientationResponse(
+        "UNDERSTAND_ORIENTATION",
+      );
 
       expect(response.outcome).toBe("FALLBACK");
       expect(response.mode).toBe("FALLBACK");
       expect(response.reasonCode).toBe("CONSENT_REQUIRED");
       expect(response.taskCode).toBe("UNDERSTAND_ORIENTATION");
-      expect(response.content).toContain("Aviso de Límites y Alcance de Inteligencia Artificial");
+      expect(response.content).toContain(
+        "Aviso de Límites y Alcance de Inteligencia Artificial",
+      );
       expect(response.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
       expect(response.suggestedActions).toContain("CONSULT_PROFESSIONAL");
     });

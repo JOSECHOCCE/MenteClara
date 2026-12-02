@@ -1,4 +1,7 @@
-import { CANONICAL_EMERGENCY_CONTACTS, type EmergencyContact } from "./crisis.js";
+import {
+  CANONICAL_EMERGENCY_CONTACTS,
+  type EmergencyContact,
+} from "./crisis.js";
 
 /**
  * Aviso clínico explícito obligatorio para el modo mantenimiento (RNF-DISP-07, RNF-RES-05, RNF-RES-06, S8).
@@ -40,4 +43,3 @@ export function createMaintenanceStatusPayload(
     estimatedRestoration: options.estimatedRestoration,
   };
 }
-

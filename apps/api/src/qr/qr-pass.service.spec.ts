@@ -541,12 +541,14 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       mockPrisma.assessment.findUnique.mockResolvedValue(mockAssessmentRecord);
 
       // Simulamos la creación en BD devolviendo la entidad con la proyección
-      mockPrisma.qrPassPreview.create.mockImplementation(async ({ data }: any) => ({
-        id: previewId,
-        ...data,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }));
+      mockPrisma.qrPassPreview.create.mockImplementation(
+        async ({ data }: any) => ({
+          id: previewId,
+          ...data,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+      );
 
       // Estudiante sólo selecciona GOALS
       const result = await service.generatePreviewFromSources(studentA, {
@@ -785,7 +787,11 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         });
 
         const futureAfterExpiry = new Date("2026-11-10T12:00:00.000Z");
-        const result = await service.getPass(studentA, passId, futureAfterExpiry);
+        const result = await service.getPass(
+          studentA,
+          passId,
+          futureAfterExpiry,
+        );
 
         expect(result.status).toBe(QrPassStatus.REVOKED);
         expect(result.revokedAt).toEqual(revokedAt);
@@ -802,9 +808,9 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       it("rechaza con 404 NotFound si el pase solicitado no existe", async () => {
         mockPrisma.qrPass.findUnique.mockResolvedValue(null);
 
-        await expect(service.getPass(studentA, "99999999-9999-9999-9999-999999999999")).rejects.toThrow(
-          NotFoundException,
-        );
+        await expect(
+          service.getPass(studentA, "99999999-9999-9999-9999-999999999999"),
+        ).rejects.toThrow(NotFoundException);
       });
     });
 
@@ -836,18 +842,18 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
 
         const now = new Date(expiresAtUtc);
-        await expect(service.validatePassUsability(passId, now)).rejects.toThrow(
-          GoneException,
-        );
+        await expect(
+          service.validatePassUsability(passId, now),
+        ).rejects.toThrow(GoneException);
       });
 
       it("deniega con 410 GoneException (QR_PASS_EXPIRED) si now superó expiresAt (HU-QR-07/CA-01)", async () => {
         mockPrisma.qrPass.findUnique.mockResolvedValue(basePassRecord);
 
         const now = new Date("2026-11-05T17:00:01.000Z");
-        await expect(service.validatePassUsability(passId, now)).rejects.toThrow(
-          GoneException,
-        );
+        await expect(
+          service.validatePassUsability(passId, now),
+        ).rejects.toThrow(GoneException);
       });
 
       it("deniega con 410 GoneException (QR_PASS_REVOKED) si el pase fue revocado", async () => {
@@ -858,9 +864,9 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         });
 
         const now = new Date("2026-11-02T10:00:00.000Z");
-        await expect(service.validatePassUsability(passId, now)).rejects.toThrow(
-          GoneException,
-        );
+        await expect(
+          service.validatePassUsability(passId, now),
+        ).rejects.toThrow(GoneException);
       });
 
       it("deniega con 410 QR_PASS_REVOKED y no borra la revocación aun si se evalúa tras su vencimiento (S6)", async () => {
@@ -1093,7 +1099,11 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         mockPrisma.qrPass.findMany.mockResolvedValue([samplePassWithPreview]);
         mockPrisma.qrPass.count.mockResolvedValue(1);
 
-        const result = await service.listPasses(studentA, { page: 1, pageSize: 20 }, now);
+        const result = await service.listPasses(
+          studentA,
+          { page: 1, pageSize: 20 },
+          now,
+        );
 
         expect(mockPrisma.qrPass.findMany).toHaveBeenCalledWith({
           where: { userId: studentA },
@@ -1135,7 +1145,11 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         mockPrisma.qrPass.findMany.mockResolvedValue([]);
         mockPrisma.qrPass.count.mockResolvedValue(0);
 
-        const result = await service.listPasses(studentB, { page: 1, pageSize: 20 }, now);
+        const result = await service.listPasses(
+          studentB,
+          { page: 1, pageSize: 20 },
+          now,
+        );
 
         expect(mockPrisma.qrPass.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1151,7 +1165,11 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         mockPrisma.qrPass.findMany.mockResolvedValue([samplePassWithPreview]);
         mockPrisma.qrPass.count.mockResolvedValue(1);
 
-        const result = await service.listPasses(studentA, { page: 1, pageSize: 20 }, expiredNow);
+        const result = await service.listPasses(
+          studentA,
+          { page: 1, pageSize: 20 },
+          expiredNow,
+        );
 
         expect(result.data[0].status).toBe(QrPassStatus.EXPIRED);
       });
@@ -1160,7 +1178,11 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
         mockPrisma.qrPass.findMany.mockResolvedValue([samplePassWithPreview]);
         mockPrisma.qrPass.count.mockResolvedValue(45);
 
-        const result = await service.listPasses(studentA, { page: 2, pageSize: 20 }, now);
+        const result = await service.listPasses(
+          studentA,
+          { page: 2, pageSize: 20 },
+          now,
+        );
 
         expect(mockPrisma.qrPass.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1254,7 +1276,9 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
       });
       expect(Buffer.isBuffer(imageBuffer1)).toBe(true);
       // Cabecera mágica de PNG: 89 50 4E 47 0D 0A 1A 0A
-      expect(imageBuffer1.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(imageBuffer1.subarray(0, 8).toString("hex")).toBe(
+        "89504e470d0a1a0a",
+      );
 
       // Segundo inicio de sesión posterior (nuevo login días después dentro de vigencia)
       const laterSessionNow = new Date("2026-11-02T15:00:00.000Z");
@@ -1338,4 +1362,3 @@ describe("QrPassService (CM-QRP-001 / S2)", () => {
     });
   });
 });
-

@@ -6,11 +6,7 @@ import {
   Inject,
   Headers,
 } from "@nestjs/common";
-import {
-  CurrentUser,
-  CsrfGuard,
-  ZodValidationPipe,
-} from "../common/index.js";
+import { CurrentUser, CsrfGuard, ZodValidationPipe } from "../common/index.js";
 import { type AuthenticatedUser } from "@campusmente/contracts";
 import { ClinicalEvaluationService } from "./clinical-evaluation.service.js";
 import {
@@ -79,5 +75,3 @@ export class ClinicalEvaluationController {
     return this.evaluationService.generateExplanation(user.id, body, requestId);
   }
 }
-
-

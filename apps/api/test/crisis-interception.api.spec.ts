@@ -132,7 +132,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
     it("2. Retorna NORMAL e intercepted: false cuando el ítem 9 no presenta riesgo", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/evaluate/answers")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           answers: [
@@ -153,12 +156,13 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
 
       const res = await request(app.getHttpServer())
         .post("/crisis/evaluate/answers")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
-          answers: [
-            { itemCode: CRITICAL_PHQ9_ITEM_CODE, numericValue: 1 },
-          ],
+          answers: [{ itemCode: CRITICAL_PHQ9_ITEM_CODE, numericValue: 1 }],
           isPartialDraft: true,
         })
         .expect(200);
@@ -166,14 +170,18 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
       expect(res.body.intercepted).toBe(true);
       expect(res.body.outcome).toBe("CRISIS");
       expect(res.body.structuredResult?.detected).toBe(true);
-      expect(res.body.structuredResult?.triggerItemCode).toBe(CRITICAL_PHQ9_ITEM_CODE);
+      expect(res.body.structuredResult?.triggerItemCode).toBe(
+        CRITICAL_PHQ9_ITEM_CODE,
+      );
       expect(res.body.structuredResult?.isPartialDraft).toBe(true);
       expect(res.body.structuredResult?.blockLLMExecution).toBe(true);
 
       // Incluye guía de auxilio canónica
       expect(res.body.guidance).toBeDefined();
       expect(res.body.guidance.contacts.length).toBeGreaterThanOrEqual(4);
-      expect(res.body.guidance.contacts.some((c: any) => c.phone === "113")).toBe(true);
+      expect(
+        res.body.guidance.contacts.some((c: any) => c.phone === "113"),
+      ).toBe(true);
 
       // Registra evento de auditoría append-only
       expect(inMemoryAudits.length).toBeGreaterThan(initialAuditCount);
@@ -185,7 +193,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
     it("4. Valida rangos: rechaza valores de ítem fuera de 0..3 (400 Bad Request)", async () => {
       await request(app.getHttpServer())
         .post("/crisis/evaluate/answers")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           answers: [{ itemCode: CRITICAL_PHQ9_ITEM_CODE, numericValue: 5 }],
@@ -201,7 +212,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
     it("5. Retorna NORMAL y blockLLM: false para consultas académicas cotidianas", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/evaluate/text")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           text: "Hola, quisiera orientación sobre técnicas de respiración para calmar el estrés.",
@@ -216,7 +230,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
     it("6. Filtra Falsos Positivos de modismos coloquiales académicos peruanos", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/evaluate/text")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           text: "este examen parcial me está matando, no sé qué hacer con tantas lecturas",
@@ -234,7 +251,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
 
       const res = await request(app.getHttpServer())
         .post("/crisis/evaluate/text")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           text: "ya no tengo fuerzas para seguir, me quiero morir",
@@ -257,7 +277,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
     it("8. Aplica política conservadora DEC-P02 ante negaciones con léxico crítico", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/evaluate/text")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           text: "no quiero morir, pero siento una angustia insoportable",
@@ -274,7 +297,10 @@ describe("Crisis Interception API Integration (CM-CRI-002 / RF-CRISIS-01, RF-CRI
       const giantText = "a".repeat(4001);
       await request(app.getHttpServer())
         .post("/crisis/evaluate/text")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ text: giantText })
         .expect(400);

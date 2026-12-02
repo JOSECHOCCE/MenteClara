@@ -122,7 +122,9 @@ describe("Instrument Catalog API Integration (CM-RUL-001 / RF-EVAL-02, RF-EVAL-0
       const res = await request(app.getHttpServer()).get("/instruments/active");
       expect(res.status).toBe(200);
 
-      const comp = res.body.find((i: any) => i.code === InstrumentCode.COMPLEMENTARY);
+      const comp = res.body.find(
+        (i: any) => i.code === InstrumentCode.COMPLEMENTARY,
+      );
       expect(comp).toBeDefined();
       // RF-EVAL-04/CA-01: Se identifican como complementarias
       expect(comp.isComplementary).toBe(true);
@@ -133,7 +135,9 @@ describe("Instrument Catalog API Integration (CM-RUL-001 / RF-EVAL-02, RF-EVAL-0
         expect(item.allowPreferNotToAnswer).toBe(true);
         expect(item.isRequired).toBe(false);
         const preferNotOption = item.options.find(
-          (o: any) => o.value === "PREFER_NOT_TO_ANSWER" || o.label === "Prefiero no responder",
+          (o: any) =>
+            o.value === "PREFER_NOT_TO_ANSWER" ||
+            o.label === "Prefiero no responder",
         );
         expect(preferNotOption).toBeDefined();
       });
@@ -156,16 +160,22 @@ describe("Instrument Catalog API Integration (CM-RUL-001 / RF-EVAL-02, RF-EVAL-0
     });
 
     it("obtiene el detalle de complementarias por su código", async () => {
-      const res = await request(app.getHttpServer()).get("/instruments/COMPLEMENTARY");
+      const res = await request(app.getHttpServer()).get(
+        "/instruments/COMPLEMENTARY",
+      );
       expect(res.status).toBe(200);
       expect(res.body.code).toBe(InstrumentCode.COMPLEMENTARY);
       expect(res.body.isComplementary).toBe(true);
     });
 
     it("retorna 404 NOT FOUND para un código inexistente", async () => {
-      const res = await request(app.getHttpServer()).get("/instruments/INVALIDO_123");
+      const res = await request(app.getHttpServer()).get(
+        "/instruments/INVALIDO_123",
+      );
       expect(res.status).toBe(404);
-      expect(res.body.message || res.body.error?.message).toContain("no encontrado");
+      expect(res.body.message || res.body.error?.message).toContain(
+        "no encontrado",
+      );
     });
   });
 });

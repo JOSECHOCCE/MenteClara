@@ -9,7 +9,10 @@ describe("Estrategia de Hosting y Correo para Demo Externa (CM-OPS-001 / Spec S1
   // 1. Verificación de ADR-018: Proveedor de Correo Electrónico
   // ----------------------------------------------------------------------------------------
   describe("1. ADR-018: Proveedor de Correo para Demo y Recuperación de Contraseña", () => {
-    const adr018Path = path.join(MONOREPO_ROOT, "docs/decisiones/ADR-018-proveedor-correo-demo.md");
+    const adr018Path = path.join(
+      MONOREPO_ROOT,
+      "docs/decisiones/ADR-018-proveedor-correo-demo.md",
+    );
 
     it("S1/CA-01: El documento ADR-018 debe existir y estar en estado Aceptado", () => {
       expect(fs.existsSync(adr018Path)).toBe(true);
@@ -39,7 +42,10 @@ describe("Estrategia de Hosting y Correo para Demo Externa (CM-OPS-001 / Spec S1
   // 2. Verificación de ADR-019: Plataforma de Despliegue y Hosting
   // ----------------------------------------------------------------------------------------
   describe("2. ADR-019: Plataforma de Despliegue, Contenedorización y pgvector", () => {
-    const adr019Path = path.join(MONOREPO_ROOT, "docs/decisiones/ADR-019-plataforma-despliegue-demo.md");
+    const adr019Path = path.join(
+      MONOREPO_ROOT,
+      "docs/decisiones/ADR-019-plataforma-despliegue-demo.md",
+    );
 
     it("S1/CA-04: El documento ADR-019 debe existir y estar en estado Aceptado", () => {
       expect(fs.existsSync(adr019Path)).toBe(true);
@@ -78,7 +84,10 @@ describe("Estrategia de Hosting y Correo para Demo Externa (CM-OPS-001 / Spec S1
   // ----------------------------------------------------------------------------------------
   describe("3. Trazabilidad en Registro Central y docs/08-adr-campusmente.md", () => {
     it("S1/CA-08: registro.json debe contener ADR-018 y ADR-019 con status ACEPTADA", () => {
-      const registroPath = path.join(MONOREPO_ROOT, "docs/decisiones/registro.json");
+      const registroPath = path.join(
+        MONOREPO_ROOT,
+        "docs/decisiones/registro.json",
+      );
       expect(fs.existsSync(registroPath)).toBe(true);
       const registro = JSON.parse(fs.readFileSync(registroPath, "utf-8"));
 
@@ -98,8 +107,9 @@ describe("Estrategia de Hosting y Correo para Demo Externa (CM-OPS-001 / Spec S1
       const content = fs.readFileSync(doc08Path, "utf-8");
       expect(content).toMatch(/ADR-018.*Aceptado/i);
       expect(content).toMatch(/ADR-019.*Aceptado/i);
-      expect(content).toContain("ADR-018/019 — Hosting y Correo para Despliegue y Demostración");
+      expect(content).toContain(
+        "ADR-018/019 — Hosting y Correo para Despliegue y Demostración",
+      );
     });
   });
 });
-

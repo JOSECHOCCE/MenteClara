@@ -58,7 +58,10 @@ export const CANONICAL_METRIC_EVENT_ID_REGEX = /^evt_[a-f0-9]{32,64}$/;
  * Valida si un string sigue la definición canónica de identificador de evento de métrica
  */
 export function isCanonicalMetricEventId(eventId: string): boolean {
-  return typeof eventId === "string" && CANONICAL_METRIC_EVENT_ID_REGEX.test(eventId.trim());
+  return (
+    typeof eventId === "string" &&
+    CANONICAL_METRIC_EVENT_ID_REGEX.test(eventId.trim())
+  );
 }
 
 /**
@@ -204,7 +207,11 @@ export interface DashboardMetricsViewModel {
   legalDisclaimer: string;
   kAnonymityNotice: string;
   cards: {
-    totalUsers: { label: string; value: string | number; isSuppressed: boolean };
+    totalUsers: {
+      label: string;
+      value: string | number;
+      isSuppressed: boolean;
+    };
     assessmentsStarted: { label: string; value: number };
     assessmentsCompleted: { label: string; value: number };
     simulatorSessions: { label: string; value: number };
@@ -267,7 +274,8 @@ export function buildDashboardMetricsViewModel(
       label: moduleLabels[mod] || mod,
       totalEvents: data?.totalEvents || 0,
       errors: data?.errors || 0,
-      avgLatencyMs: data?.avgLatencyMs !== undefined ? `${data.avgLatencyMs} ms` : "N/D",
+      avgLatencyMs:
+        data?.avgLatencyMs !== undefined ? `${data.avgLatencyMs} ms` : "N/D",
     };
   });
 
@@ -276,9 +284,10 @@ export function buildDashboardMetricsViewModel(
     let displayVal: string | number = g.displayValue;
     if (g.suppressed) {
       // Garantía estricta S4: bajo ninguna circunstancia un grupo oculto puede convertirse en 0 o "0"
-      displayVal = g.suppressionReason === "RESIDUAL_DIFFERENCE_PROTECTION"
-        ? RESIDUAL_PROTECTION_LABEL
-        : SUPPRESSED_DISPLAY_LABEL;
+      displayVal =
+        g.suppressionReason === "RESIDUAL_DIFFERENCE_PROTECTION"
+          ? RESIDUAL_PROTECTION_LABEL
+          : SUPPRESSED_DISPLAY_LABEL;
     }
     return {
       key: g.key,
@@ -337,7 +346,8 @@ export function buildDashboardMetricsViewModel(
       },
       copilotInteractions: {
         label: "Interacciones del Copiloto",
-        value: summary.totals[MetricEventCode.COPILOT_INTERACTION_RECORDED] || 0,
+        value:
+          summary.totals[MetricEventCode.COPILOT_INTERACTION_RECORDED] || 0,
       },
     },
     modulesObservability,
@@ -359,14 +369,17 @@ export function assertDashboardExcludesIndividualDetail(vm: unknown): void {
   assertSafeUsageMetricPayload(vm);
 }
 
-
 /**
  * Evalúa si una población cumple el umbral k-anónimo o debe ser suprimida
  */
 export function computeSafePopulationDisplay(
   uniqueUsersCount: number,
   threshold: number = K_ANONYMITY_THRESHOLD,
-): { isSuppressed: boolean; count: number | null; displayValue: string | number } {
+): {
+  isSuppressed: boolean;
+  count: number | null;
+  displayValue: string | number;
+} {
   if (uniqueUsersCount < threshold) {
     return {
       isSuppressed: true,
@@ -400,7 +413,8 @@ export function applyKAnonymitySuppression(
     totalUniqueUsers !== undefined && totalUniqueUsers < threshold;
 
   const result: MetricGroupEntryDto[] = groups.map((g) => {
-    const isSmall = isGlobalPopulationSuppressed || g.uniqueUsersCount < threshold;
+    const isSmall =
+      isGlobalPopulationSuppressed || g.uniqueUsersCount < threshold;
     return {
       key: g.key,
       totalEvents: g.totalEvents,
@@ -450,7 +464,6 @@ export function applyKAnonymitySuppression(
   return result;
 }
 
-
 /**
  * Genera un hash determinista de actor para agregación k-anónima sin exponer userId ni PII
  */
@@ -458,9 +471,7 @@ export function createAnonymizedActorHash(
   actorId: string,
   salt: string = "cm_metric_salt_2026_v1",
 ): string {
-  return createHash("sha256")
-    .update(`${salt}:${actorId}`)
-    .digest("hex");
+  return createHash("sha256").update(`${salt}:${actorId}`).digest("hex");
 }
 
 export interface BuildMetricEventIdInput {
@@ -483,13 +494,22 @@ export function buildMetricEventId(input: BuildMetricEventIdInput): string {
   let normalizedKey = entityId ?? actorHash ?? "global";
   if (eventCode === MetricEventCode.ASSESSMENT_STARTED && entityId) {
     normalizedKey = `assessment_start_${entityId}`;
-  } else if (source && source !== MetricSourceCode.DRAFT && source !== MetricSourceCode.DIRECT) {
+  } else if (
+    source &&
+    source !== MetricSourceCode.DRAFT &&
+    source !== MetricSourceCode.DIRECT
+  ) {
     normalizedKey = `${normalizedKey}_${source}`;
   }
 
   // Regla S2: para lectura de recursos, deduplicar repetición continua por actor en ventana horaria si no se especifica
   let windowKey = periodWindow ?? "";
-  if (!periodWindow && eventCode === MetricEventCode.RESOURCE_ACCESSED && actorHash && entityId) {
+  if (
+    !periodWindow &&
+    eventCode === MetricEventCode.RESOURCE_ACCESSED &&
+    actorHash &&
+    entityId
+  ) {
     windowKey = new Date().toISOString().slice(0, 13); // "YYYY-MM-DDTHH"
   }
 
@@ -613,9 +633,14 @@ export function assertSafeUsageMetricPayload(payload: unknown): void {
 /**
  * Valida un payload para registro de evento de uso
  */
-export function validateRecordMetricEvent(data: unknown): ValidationResult<RecordMetricEventDto> {
+export function validateRecordMetricEvent(
+  data: unknown,
+): ValidationResult<RecordMetricEventDto> {
   if (!data || typeof data !== "object") {
-    return { success: false, error: "El payload del evento de métrica debe ser un objeto válido." };
+    return {
+      success: false,
+      error: "El payload del evento de métrica debe ser un objeto válido.",
+    };
   }
 
   try {
@@ -638,7 +663,10 @@ export function validateRecordMetricEvent(data: unknown): ValidationResult<Recor
 
   // Regla S2: eventId debe seguir la definición de métrica canónica si se proporciona
   if (record.eventId !== undefined && record.eventId !== null) {
-    if (typeof record.eventId !== "string" || !isCanonicalMetricEventId(record.eventId)) {
+    if (
+      typeof record.eventId !== "string" ||
+      !isCanonicalMetricEventId(record.eventId)
+    ) {
       return {
         success: false,
         error: `El eventId '${String(record.eventId)}' no sigue la definición de métrica canónica ('evt_<hash>') (S2).`,
@@ -662,7 +690,8 @@ export function validateRecordMetricEvent(data: unknown): ValidationResult<Recor
     };
   }
 
-  const sourceVal = (record.source as MetricSourceCode) || MetricSourceCode.DIRECT;
+  const sourceVal =
+    (record.source as MetricSourceCode) || MetricSourceCode.DIRECT;
   if (!Object.values(MetricSourceCode).includes(sourceVal)) {
     return {
       success: false,
@@ -670,12 +699,26 @@ export function validateRecordMetricEvent(data: unknown): ValidationResult<Recor
     };
   }
 
-  const entityId = typeof record.entityId === "string" ? record.entityId.slice(0, 128) : undefined;
-  const actorHash = typeof record.actorHash === "string" ? record.actorHash.slice(0, 128) : undefined;
-  const facultyCode = typeof record.facultyCode === "string" ? record.facultyCode.slice(0, 50) : undefined;
-  const campus = typeof record.campus === "string" ? record.campus.slice(0, 50) : undefined;
-  const metadata = typeof record.metadata === "object" && record.metadata !== null ? (record.metadata as Record<string, unknown>) : undefined;
-  const occurredAt = typeof record.occurredAt === "string" ? record.occurredAt : undefined;
+  const entityId =
+    typeof record.entityId === "string"
+      ? record.entityId.slice(0, 128)
+      : undefined;
+  const actorHash =
+    typeof record.actorHash === "string"
+      ? record.actorHash.slice(0, 128)
+      : undefined;
+  const facultyCode =
+    typeof record.facultyCode === "string"
+      ? record.facultyCode.slice(0, 50)
+      : undefined;
+  const campus =
+    typeof record.campus === "string" ? record.campus.slice(0, 50) : undefined;
+  const metadata =
+    typeof record.metadata === "object" && record.metadata !== null
+      ? (record.metadata as Record<string, unknown>)
+      : undefined;
+  const occurredAt =
+    typeof record.occurredAt === "string" ? record.occurredAt : undefined;
 
   const eventId =
     typeof record.eventId === "string" && record.eventId.trim().length > 0
@@ -708,7 +751,9 @@ export function validateRecordMetricEvent(data: unknown): ValidationResult<Recor
  * Valida un filtro de consulta por período de métricas (RF-ADMIN-03/CA-02, HU-ADMIN-03/CA-01, S6)
  * Regla S6: "Filtros fuera de catálogo rechazados".
  */
-export function validateMetricSummaryQuery(data: unknown): ValidationResult<MetricSummaryQueryDto> {
+export function validateMetricSummaryQuery(
+  data: unknown,
+): ValidationResult<MetricSummaryQueryDto> {
   if (!data || typeof data !== "object") {
     return { success: false, error: "La consulta debe ser un objeto válido." };
   }
@@ -729,24 +774,40 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
   const endDateStr = record.endDate;
 
   if (typeof startDateStr !== "string" || typeof endDateStr !== "string") {
-    return { success: false, error: "startDate y endDate son campos obligatorios de tipo string." };
+    return {
+      success: false,
+      error: "startDate y endDate son campos obligatorios de tipo string.",
+    };
   }
 
   const start = new Date(startDateStr).getTime();
   const end = new Date(endDateStr).getTime();
 
   if (isNaN(start) || isNaN(end)) {
-    return { success: false, error: "startDate y endDate deben ser fechas en formato ISO válido." };
+    return {
+      success: false,
+      error: "startDate y endDate deben ser fechas en formato ISO válido.",
+    };
   }
 
   if (start > end) {
-    return { success: false, error: "startDate no puede ser posterior a endDate." };
+    return {
+      success: false,
+      error: "startDate no puede ser posterior a endDate.",
+    };
   }
 
   let moduleVal: MetricModuleCode | undefined;
   if (record.module) {
-    if (!Object.values(MetricModuleCode).includes(record.module as MetricModuleCode)) {
-      return { success: false, error: `Módulo fuera de catálogo: '${String(record.module)}' (S6).` };
+    if (
+      !Object.values(MetricModuleCode).includes(
+        record.module as MetricModuleCode,
+      )
+    ) {
+      return {
+        success: false,
+        error: `Módulo fuera de catálogo: '${String(record.module)}' (S6).`,
+      };
     }
     moduleVal = record.module as MetricModuleCode;
   }
@@ -754,11 +815,17 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
   let facultyVal: string | undefined;
   if (record.facultyCode !== undefined && record.facultyCode !== null) {
     if (typeof record.facultyCode !== "string" || !record.facultyCode.trim()) {
-      return { success: false, error: "El filtro facultyCode debe ser un texto no vacío." };
+      return {
+        success: false,
+        error: "El filtro facultyCode debe ser un texto no vacío.",
+      };
     }
     const trimmed = record.facultyCode.trim();
     if (!/^[A-Za-z0-9_-]{2,60}$/.test(trimmed)) {
-      return { success: false, error: `Código de facultad fuera de catálogo o inválido: '${trimmed}' (S6).` };
+      return {
+        success: false,
+        error: `Código de facultad fuera de catálogo o inválido: '${trimmed}' (S6).`,
+      };
     }
     facultyVal = trimmed;
   }
@@ -766,11 +833,17 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
   let campusVal: string | undefined;
   if (record.campus !== undefined && record.campus !== null) {
     if (typeof record.campus !== "string" || !record.campus.trim()) {
-      return { success: false, error: "El filtro campus debe ser un texto no vacío." };
+      return {
+        success: false,
+        error: "El filtro campus debe ser un texto no vacío.",
+      };
     }
     const trimmed = record.campus.trim();
     if (!/^[A-Za-z0-9_-]{2,60}$/.test(trimmed)) {
-      return { success: false, error: `Sede/campus fuera de catálogo o inválido: '${trimmed}' (S6).` };
+      return {
+        success: false,
+        error: `Sede/campus fuera de catálogo o inválido: '${trimmed}' (S6).`,
+      };
     }
     campusVal = trimmed;
   }
@@ -782,7 +855,10 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
     }
     const lower = record.format.toLowerCase();
     if (lower !== "csv" && lower !== "json") {
-      return { success: false, error: `Formato de exportación no soportado: '${record.format}'. Use 'csv' o 'json'.` };
+      return {
+        success: false,
+        error: `Formato de exportación no soportado: '${record.format}'. Use 'csv' o 'json'.`,
+      };
     }
     formatVal = lower as "csv" | "json";
   }
@@ -803,7 +879,9 @@ export function validateMetricSummaryQuery(data: unknown): ValidationResult<Metr
 /**
  * Valida la estructura del resumen agregado de métricas garantizando el disclaimer legal
  */
-export function validateMetricAggregatedSummary(data: unknown): ValidationResult<MetricAggregatedSummaryDto> {
+export function validateMetricAggregatedSummary(
+  data: unknown,
+): ValidationResult<MetricAggregatedSummaryDto> {
   if (!data || typeof data !== "object") {
     return { success: false, error: "El resumen debe ser un objeto válido." };
   }
@@ -812,18 +890,29 @@ export function validateMetricAggregatedSummary(data: unknown): ValidationResult
   if (record.disclaimer !== NON_CLINICAL_POPULATION_DISCLAIMER) {
     return {
       success: false,
-      error: "El resumen de métricas debe incluir obligatoriamente el descargo legal de la Ley N° 30947.",
+      error:
+        "El resumen de métricas debe incluir obligatoriamente el descargo legal de la Ley N° 30947.",
     };
   }
 
   if (!record.period || typeof record.period !== "object") {
-    return { success: false, error: "El resumen debe especificar el período consultado." };
+    return {
+      success: false,
+      error: "El resumen debe especificar el período consultado.",
+    };
   }
 
   const isSuppressed = Boolean(record.isSuppressed);
   if (!isSuppressed) {
-    if (typeof record.uniqueUsersCount !== "number" || record.uniqueUsersCount < 0) {
-      return { success: false, error: "uniqueUsersCount debe ser un número entero no negativo cuando no está suprimido." };
+    if (
+      typeof record.uniqueUsersCount !== "number" ||
+      record.uniqueUsersCount < 0
+    ) {
+      return {
+        success: false,
+        error:
+          "uniqueUsersCount debe ser un número entero no negativo cuando no está suprimido.",
+      };
     }
   }
 
@@ -862,7 +951,9 @@ export function sanitizeCsvCell(value: unknown): string {
  * Convierte un resumen agregado de métricas a formato CSV seguro y auditable (CM-ADM-005 / S5 / RF-ADMIN-05).
  * Regla S5: "CSV equivale al panel permitido; no identificadores/textos; exportación auditable y roles denegados".
  */
-export function formatAggregatedMetricsToCsv(summary: MetricAggregatedSummaryDto): string {
+export function formatAggregatedMetricsToCsv(
+  summary: MetricAggregatedSummaryDto,
+): string {
   // Asegura que no existan identificadores ni datos clínicos antes de generar el archivo
   assertSafeUsageMetricPayload(summary);
 
@@ -871,24 +962,31 @@ export function formatAggregatedMetricsToCsv(summary: MetricAggregatedSummaryDto
   // Metadatos y descargo legal (Ley N° 30947 / DOC-22 §8)
   lines.push("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
   lines.push(`# Descargo Legal: ${sanitizeCsvCell(summary.disclaimer)}`);
-  lines.push("# K-Anonimato: Umbral k=10 conforme a la Ley N° 29733 y DOC-22 §8. Grupos con menos de 10 usuarios distintos se encuentran suprimidos (< 10).");
+  lines.push(
+    "# K-Anonimato: Umbral k=10 conforme a la Ley N° 29733 y DOC-22 §8. Grupos con menos de 10 usuarios distintos se encuentran suprimidos (< 10).",
+  );
 
   // Mensaje si no hay registros en el período o filtros seleccionados (CM-ADM-006 / S6)
   const hasNoData =
     summary.uniqueUsersCount === 0 ||
     summary.displayUsersCount === 0 ||
     summary.displayUsersCount === "0" ||
-    (typeof summary.displayUsersCount === "number" && summary.displayUsersCount === 0) ||
+    (typeof summary.displayUsersCount === "number" &&
+      summary.displayUsersCount === 0) ||
     Object.values(summary.totals).every((v) => !v || v === 0);
 
   if (hasNoData) {
-    lines.push("# Mensaje: Sin registros operativos para el período o filtros seleccionados.");
+    lines.push(
+      "# Mensaje: Sin registros operativos para el período o filtros seleccionados.",
+    );
   }
   lines.push("");
 
   // Sección 1: Resumen Ejecutivo
   lines.push("--- RESUMEN EJECUTIVO ---");
-  lines.push("Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida");
+  lines.push(
+    "Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida",
+  );
   lines.push(
     [
       sanitizeCsvCell(summary.period.startDate),
@@ -915,7 +1013,8 @@ export function formatAggregatedMetricsToCsv(summary: MetricAggregatedSummaryDto
     const modData = summary.byModule[modCode];
     const totalEvents = modData?.totalEvents || 0;
     const errors = modData?.errors || 0;
-    const latency = modData?.avgLatencyMs !== undefined ? modData.avgLatencyMs : "N/D";
+    const latency =
+      modData?.avgLatencyMs !== undefined ? modData.avgLatencyMs : "N/D";
     lines.push(
       [
         sanitizeCsvCell(modCode),
@@ -999,9 +1098,14 @@ export const ALLOWED_ADMIN_AUDIT_QUERY_KEYS = new Set([
  * Validador de consulta de auditoría administrativa (RF-ADMIN-04, HU-ADMIN-04, S7)
  * Regla S7: "Query ajena no filtra identidad excesiva; filtros fuera de catálogo rechazados".
  */
-export function validateAdminAuditQuery(data: unknown): ValidationResult<AdminAuditQueryDto> {
+export function validateAdminAuditQuery(
+  data: unknown,
+): ValidationResult<AdminAuditQueryDto> {
   if (!data || typeof data !== "object") {
-    return { success: false, error: "La consulta de auditoría debe ser un objeto." };
+    return {
+      success: false,
+      error: "La consulta de auditoría debe ser un objeto.",
+    };
   }
 
   const record = data as Record<string, unknown>;
@@ -1021,7 +1125,10 @@ export function validateAdminAuditQuery(data: unknown): ValidationResult<AdminAu
 
   if (record.startDate !== undefined && record.startDate !== null) {
     if (typeof record.startDate !== "string") {
-      return { success: false, error: "startDate debe ser un string con fecha ISO válida." };
+      return {
+        success: false,
+        error: "startDate debe ser un string con fecha ISO válida.",
+      };
     }
     const t = new Date(record.startDate).getTime();
     if (isNaN(t)) {
@@ -1032,7 +1139,10 @@ export function validateAdminAuditQuery(data: unknown): ValidationResult<AdminAu
 
   if (record.endDate !== undefined && record.endDate !== null) {
     if (typeof record.endDate !== "string") {
-      return { success: false, error: "endDate debe ser un string con fecha ISO válida." };
+      return {
+        success: false,
+        error: "endDate debe ser un string con fecha ISO válida.",
+      };
     }
     const t = new Date(record.endDate).getTime();
     if (isNaN(t)) {
@@ -1041,36 +1151,62 @@ export function validateAdminAuditQuery(data: unknown): ValidationResult<AdminAu
     endIso = new Date(t).toISOString();
   }
 
-  if (startIso && endIso && new Date(startIso).getTime() > new Date(endIso).getTime()) {
-    return { success: false, error: "startDate no puede ser posterior a endDate." };
+  if (
+    startIso &&
+    endIso &&
+    new Date(startIso).getTime() > new Date(endIso).getTime()
+  ) {
+    return {
+      success: false,
+      error: "startDate no puede ser posterior a endDate.",
+    };
   }
 
   let page = 1;
   if (record.page !== undefined && record.page !== null) {
-    const parsedPage = typeof record.page === "number" ? record.page : parseInt(String(record.page), 10);
+    const parsedPage =
+      typeof record.page === "number"
+        ? record.page
+        : parseInt(String(record.page), 10);
     if (isNaN(parsedPage) || parsedPage < 1) {
-      return { success: false, error: "El número de página debe ser un entero mayor o igual a 1." };
+      return {
+        success: false,
+        error: "El número de página debe ser un entero mayor o igual a 1.",
+      };
     }
     page = parsedPage;
   }
 
   let limit = 20;
   if (record.limit !== undefined && record.limit !== null) {
-    const parsedLimit = typeof record.limit === "number" ? record.limit : parseInt(String(record.limit), 10);
+    const parsedLimit =
+      typeof record.limit === "number"
+        ? record.limit
+        : parseInt(String(record.limit), 10);
     if (isNaN(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
-      return { success: false, error: "El límite de registros debe ser un entero entre 1 y 100." };
+      return {
+        success: false,
+        error: "El límite de registros debe ser un entero entre 1 y 100.",
+      };
     }
     limit = parsedLimit;
   }
 
-  const validateIdentifier = (val: unknown, name: string): ValidationResult<string | undefined> => {
-    if (val === undefined || val === null) return { success: true, data: undefined };
+  const validateIdentifier = (
+    val: unknown,
+    name: string,
+  ): ValidationResult<string | undefined> => {
+    if (val === undefined || val === null)
+      return { success: true, data: undefined };
     if (typeof val !== "string" || !val.trim()) {
       return { success: false, error: `${name} debe ser un texto no vacío.` };
     }
     const trimmed = val.trim();
     if (!/^[A-Za-z0-9_.:-]{2,100}$/.test(trimmed)) {
-      return { success: false, error: `${name} contiene caracteres no permitidos o longitud inválida.` };
+      return {
+        success: false,
+        error: `${name} contiene caracteres no permitidos o longitud inválida.`,
+      };
     }
     return { success: true, data: trimmed };
   };
@@ -1079,7 +1215,8 @@ export function validateAdminAuditQuery(data: unknown): ValidationResult<AdminAu
   if (!actionRes.success) return { success: false, error: actionRes.error };
 
   const entityTypeRes = validateIdentifier(record.entityType, "entityType");
-  if (!entityTypeRes.success) return { success: false, error: entityTypeRes.error };
+  if (!entityTypeRes.success)
+    return { success: false, error: entityTypeRes.error };
 
   const actorIdRes = validateIdentifier(record.actorId, "actorId");
   if (!actorIdRes.success) return { success: false, error: actorIdRes.error };
@@ -1180,7 +1317,9 @@ export function sanitizeAuditMetadataForAdmin(
 
   const cleaned: Record<string, unknown> = {};
 
-  for (const [key, value] of Object.entries(metadata as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(
+    metadata as Record<string, unknown>,
+  )) {
     const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
 
     // 1. Salida sin secretos: eliminar cualquier secreto, token o hash
@@ -1210,7 +1349,11 @@ export function sanitizeAuditMetadataForAdmin(
       }
     } else if (Array.isArray(value)) {
       const sanitizedArray = value
-        .map((item) => (typeof item === "object" && item !== null ? sanitizeAuditMetadataForAdmin(item) : item))
+        .map((item) =>
+          typeof item === "object" && item !== null
+            ? sanitizeAuditMetadataForAdmin(item)
+            : item,
+        )
         .filter((item) => item !== null && item !== undefined);
       if (sanitizedArray.length > 0) {
         cleaned[key] = sanitizedArray;
@@ -1226,7 +1369,9 @@ export function sanitizeAuditMetadataForAdmin(
 /**
  * Transforma un registro de auditoría en bruto en un DTO sanitizado y seguro para el panel administrativo (S7)
  */
-export function sanitizeAuditEventForAdmin(event: unknown): SanitizedAdminAuditEventDto {
+export function sanitizeAuditEventForAdmin(
+  event: unknown,
+): SanitizedAdminAuditEventDto {
   if (!event || typeof event !== "object") {
     throw new Error("El evento de auditoría debe ser un objeto válido.");
   }
@@ -1235,11 +1380,23 @@ export function sanitizeAuditEventForAdmin(event: unknown): SanitizedAdminAuditE
   const id = String(raw.id || "");
   const action = String(raw.action || "");
   const entityType = String(raw.entityType || "");
-  const entityId = raw.entityId !== undefined && raw.entityId !== null ? String(raw.entityId) : null;
-  const actorId = raw.actorId !== undefined && raw.actorId !== null ? String(raw.actorId) : null;
-  const actorRole = raw.actorRole !== undefined && raw.actorRole !== null ? String(raw.actorRole) : null;
+  const entityId =
+    raw.entityId !== undefined && raw.entityId !== null
+      ? String(raw.entityId)
+      : null;
+  const actorId =
+    raw.actorId !== undefined && raw.actorId !== null
+      ? String(raw.actorId)
+      : null;
+  const actorRole =
+    raw.actorRole !== undefined && raw.actorRole !== null
+      ? String(raw.actorRole)
+      : null;
   const outcome = String(raw.outcome || "SUCCESS");
-  const createdAt = raw.createdAt instanceof Date ? raw.createdAt.toISOString() : String(raw.createdAt || new Date().toISOString());
+  const createdAt =
+    raw.createdAt instanceof Date
+      ? raw.createdAt.toISOString()
+      : String(raw.createdAt || new Date().toISOString());
 
   const sanitizedMetadata = sanitizeAuditMetadataForAdmin(raw.metadata);
 
@@ -1262,22 +1419,34 @@ export function sanitizeAuditEventForAdmin(event: unknown): SanitizedAdminAuditE
 /**
  * Valida de forma rigurosa que el evento de auditoría no exponga secretos ni cuerpo de fichas clínicas (S7)
  */
-export function assertAdminAuditEventExcludesSecretsAndClinicalBody(event: unknown): void {
+export function assertAdminAuditEventExcludesSecretsAndClinicalBody(
+  event: unknown,
+): void {
   if (!event || typeof event !== "object") return;
 
   const jsonStr = JSON.stringify(event).toLowerCase();
 
   // 1. Prohibición estricta de secretos
   for (const secretToken of PROHIBITED_AUDIT_SECRET_KEYS) {
-    if (jsonStr.includes(`"${secretToken}"`) || jsonStr.includes(`"${secretToken}":`)) {
-      throw new Error(`Secreto detectado en evento de auditoría: "${secretToken}" no permitido en salida administrativa (S7).`);
+    if (
+      jsonStr.includes(`"${secretToken}"`) ||
+      jsonStr.includes(`"${secretToken}":`)
+    ) {
+      throw new Error(
+        `Secreto detectado en evento de auditoría: "${secretToken}" no permitido en salida administrativa (S7).`,
+      );
     }
   }
 
   // 2. Prohibición estricta de cuerpo de ficha y datos clínicos
   for (const clinicalToken of PROHIBITED_AUDIT_CLINICAL_BODY_KEYS) {
-    if (jsonStr.includes(`"${clinicalToken}"`) || jsonStr.includes(`"${clinicalToken}":`)) {
-      throw new Error(`Cuerpo clínico o dato personal detectado en auditoría: "${clinicalToken}" prohibido para administrador (S7).`);
+    if (
+      jsonStr.includes(`"${clinicalToken}"`) ||
+      jsonStr.includes(`"${clinicalToken}":`)
+    ) {
+      throw new Error(
+        `Cuerpo clínico o dato personal detectado en auditoría: "${clinicalToken}" prohibido para administrador (S7).`,
+      );
     }
   }
 }
@@ -1303,12 +1472,15 @@ export const ALLOWED_SYSTEM_SETTING_KEYS = [
   "system.maintenance_mode",
 ] as const;
 
-export type AllowedSystemSettingKey = (typeof ALLOWED_SYSTEM_SETTING_KEYS)[number];
+export type AllowedSystemSettingKey =
+  (typeof ALLOWED_SYSTEM_SETTING_KEYS)[number];
 
 /**
  * Conjunto para búsqueda O(1) de claves permitidas
  */
-export const ALLOWED_SYSTEM_SETTING_KEYS_SET = new Set<string>(ALLOWED_SYSTEM_SETTING_KEYS);
+export const ALLOWED_SYSTEM_SETTING_KEYS_SET = new Set<string>(
+  ALLOWED_SYSTEM_SETTING_KEYS,
+);
 
 /**
  * Patrones de términos clínicos y secretos técnicos terminantemente prohibidos en configuraciones administrativas (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02, DEC-P01)
@@ -1400,7 +1572,9 @@ export interface UpdateSystemSettingDto<T = unknown> {
  */
 export function validateSystemSettingKey(key: string): AllowedSystemSettingKey {
   if (!key || typeof key !== "string") {
-    throw new ProhibitedSystemSettingError("La clave de configuración debe ser una cadena no vacía.");
+    throw new ProhibitedSystemSettingError(
+      "La clave de configuración debe ser una cadena no vacía.",
+    );
   }
 
   const normalized = key.trim().toLowerCase();
@@ -1427,11 +1601,16 @@ export function validateSystemSettingKey(key: string): AllowedSystemSettingKey {
 /**
  * Valida que un payload o valor de configuración no contenga secretos ni datos clínicos
  */
-export function assertNoClinicalOrSecretSetting(key: string, value: unknown): void {
+export function assertNoClinicalOrSecretSetting(
+  key: string,
+  value: unknown,
+): void {
   validateSystemSettingKey(key);
 
   if (value === undefined || value === null) {
-    throw new InvalidSystemSettingValueError(`El valor de configuración para "${key}" no puede ser nulo ni indefinido.`);
+    throw new InvalidSystemSettingValueError(
+      `El valor de configuración para "${key}" no puede ser nulo ni indefinido.`,
+    );
   }
 
   const jsonStr = JSON.stringify(value).toLowerCase();
@@ -1456,7 +1635,9 @@ export function validateUpdateSystemSetting<T = unknown>(
   const validatedKey = validateSystemSettingKey(key);
 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new InvalidSystemSettingValueError("El payload de configuración debe ser un objeto JSON válido.");
+    throw new InvalidSystemSettingValueError(
+      "El payload de configuración debe ser un objeto JSON válido.",
+    );
   }
 
   const record = raw as Record<string, unknown>;
@@ -1471,12 +1652,16 @@ export function validateUpdateSystemSetting<T = unknown>(
 
   // 2. Validación de valor presente y sin contaminación clínica/secreta
   if (record.value === undefined || record.value === null) {
-    throw new InvalidSystemSettingValueError(`El campo 'value' es obligatorio para actualizar "${validatedKey}".`);
+    throw new InvalidSystemSettingValueError(
+      `El campo 'value' es obligatorio para actualizar "${validatedKey}".`,
+    );
   }
   assertNoClinicalOrSecretSetting(validatedKey, record.value);
 
   const explicitScopeDecision =
-    typeof record.explicitScopeDecision === "string" ? record.explicitScopeDecision.trim() : undefined;
+    typeof record.explicitScopeDecision === "string"
+      ? record.explicitScopeDecision.trim()
+      : undefined;
 
   // 3. Validación específica por clave
   if (validatedKey === "qr.ttl_minutes") {
@@ -1539,7 +1724,9 @@ export function validateUpdateSystemSetting<T = unknown>(
       record.value !== null &&
       "timeoutMinutes" in (record.value as Record<string, unknown>)
     ) {
-      timeout = Number((record.value as Record<string, unknown>).timeoutMinutes);
+      timeout = Number(
+        (record.value as Record<string, unknown>).timeoutMinutes,
+      );
     } else {
       throw new InvalidSystemSettingValueError(
         'El valor para "session.timeout_minutes" debe ser un número entero.',
@@ -1553,7 +1740,9 @@ export function validateUpdateSystemSetting<T = unknown>(
     }
   } else if (validatedKey === "observability.log_level") {
     const rawVal =
-      typeof record.value === "object" && record.value !== null && "level" in (record.value as Record<string, unknown>)
+      typeof record.value === "object" &&
+      record.value !== null &&
+      "level" in (record.value as Record<string, unknown>)
         ? String((record.value as Record<string, unknown>).level)
         : String(record.value);
     const upper = rawVal.toUpperCase();
@@ -1633,7 +1822,9 @@ export function validateAssignRolePayload(data: unknown): {
   licenseNumber?: string;
 } {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error("El payload para asignación de rol debe ser un objeto JSON válido.");
+    throw new Error(
+      "El payload para asignación de rol debe ser un objeto JSON válido.",
+    );
   }
 
   const record = data as Record<string, unknown>;
@@ -1654,7 +1845,10 @@ export function validateAssignRolePayload(data: unknown): {
 
   // Regla S9 / HU-ADMIN-01/CA-01: Evidencia de colegiatura o credencial clínica al asignar roles clínicos
   if (role === UserRole.PSYCHOLOGIST || role === UserRole.CLINICAL_REVIEWER) {
-    if (!clinicalAuthorizationEvidence || clinicalAuthorizationEvidence.length < 5) {
+    if (
+      !clinicalAuthorizationEvidence ||
+      clinicalAuthorizationEvidence.length < 5
+    ) {
       throw new MissingClinicalAuthorizationEvidenceError(
         `La asignación del rol ${role} requiere evidencia de colegiatura o autorización clínica formal (mínimo 5 caracteres) (HU-ADMIN-01/CA-01, S9).`,
       );
@@ -1664,7 +1858,10 @@ export function validateAssignRolePayload(data: unknown): {
   return {
     role,
     clinicalAuthorizationEvidence,
-    licenseNumber: typeof record.licenseNumber === "string" ? record.licenseNumber.trim() : undefined,
+    licenseNumber:
+      typeof record.licenseNumber === "string"
+        ? record.licenseNumber.trim()
+        : undefined,
   };
 }
 
@@ -1702,21 +1899,31 @@ export const PROHIBITED_ADMIN_USER_CLINICAL_KEYS = new Set([
  * Valida de forma estricta que los datos de un usuario expuestos para administración general
  * NO contengan secretos técnicos ni respuestas/fichas/datos clínicos individuales (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9)
  */
-export function assertAdminUserExcludesSecretsAndClinicalData(user: unknown): void {
+export function assertAdminUserExcludesSecretsAndClinicalData(
+  user: unknown,
+): void {
   if (!user || typeof user !== "object") return;
 
   const jsonStr = JSON.stringify(user).toLowerCase();
 
   // 1. Prohibición estricta de secretos técnicos (passwordHash, salt, tokens, keys)
   for (const secretToken of PROHIBITED_AUDIT_SECRET_KEYS) {
-    if (jsonStr.includes(`"${secretToken}"`) || jsonStr.includes(`"${secretToken}":`)) {
-      throw new Error(`Secreto técnico detectado en datos de usuario para administración: "${secretToken}" (S9).`);
+    if (
+      jsonStr.includes(`"${secretToken}"`) ||
+      jsonStr.includes(`"${secretToken}":`)
+    ) {
+      throw new Error(
+        `Secreto técnico detectado en datos de usuario para administración: "${secretToken}" (S9).`,
+      );
     }
   }
 
   // 2. Prohibición estricta de respuestas o datos clínicos individuales (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02)
   for (const clinicalToken of PROHIBITED_ADMIN_USER_CLINICAL_KEYS) {
-    if (jsonStr.includes(`"${clinicalToken}"`) || jsonStr.includes(`"${clinicalToken}":`)) {
+    if (
+      jsonStr.includes(`"${clinicalToken}"`) ||
+      jsonStr.includes(`"${clinicalToken}":`)
+    ) {
       throw new Error(
         `Dato clínico individual detectado en datos de usuario para administración: "${clinicalToken}" (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02, S9).`,
       );
@@ -1862,7 +2069,9 @@ export function assertIncidentExcludesHealthAndSecrets(data: unknown): void {
       jsonStr.includes(`"${secretToken}":`) ||
       (secretToken.length >= 6 && jsonStr.includes(secretToken))
     ) {
-      throw new Error(`Secreto técnico detectado en incidente/alerta: "${secretToken}" (RNF-SEC-01, S10).`);
+      throw new Error(
+        `Secreto técnico detectado en incidente/alerta: "${secretToken}" (RNF-SEC-01, S10).`,
+      );
     }
   }
 
@@ -1892,9 +2101,21 @@ export function validateIncidentTransition(
 
   // Transiciones válidas en el ciclo de vida
   const allowedTransitions: Record<IncidentStatus, IncidentStatus[]> = {
-    [IncidentStatus.OPEN]: [IncidentStatus.IN_REVIEW, IncidentStatus.MITIGATED, IncidentStatus.CLOSED],
-    [IncidentStatus.IN_REVIEW]: [IncidentStatus.OPEN, IncidentStatus.MITIGATED, IncidentStatus.CLOSED],
-    [IncidentStatus.MITIGATED]: [IncidentStatus.OPEN, IncidentStatus.IN_REVIEW, IncidentStatus.CLOSED],
+    [IncidentStatus.OPEN]: [
+      IncidentStatus.IN_REVIEW,
+      IncidentStatus.MITIGATED,
+      IncidentStatus.CLOSED,
+    ],
+    [IncidentStatus.IN_REVIEW]: [
+      IncidentStatus.OPEN,
+      IncidentStatus.MITIGATED,
+      IncidentStatus.CLOSED,
+    ],
+    [IncidentStatus.MITIGATED]: [
+      IncidentStatus.OPEN,
+      IncidentStatus.IN_REVIEW,
+      IncidentStatus.CLOSED,
+    ],
     [IncidentStatus.CLOSED]: [IncidentStatus.OPEN], // Solo reapertura explícita
   };
 
@@ -1918,19 +2139,27 @@ export function validateIncidentTransition(
 /**
  * Valida el payload de creación de un incidente técnico garantizando exclusión de salud y secretos
  */
-export function validateCreateIncidentPayload(data: unknown): CreateIncidentDto {
+export function validateCreateIncidentPayload(
+  data: unknown,
+): CreateIncidentDto {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error("El payload de creación de incidente debe ser un objeto JSON válido.");
+    throw new Error(
+      "El payload de creación de incidente debe ser un objeto JSON válido.",
+    );
   }
 
   const record = data as Record<string, unknown>;
 
   if (typeof record.title !== "string" || record.title.trim().length === 0) {
-    throw new Error("El título del incidente es obligatorio y debe ser una cadena no vacía.");
+    throw new Error(
+      "El título del incidente es obligatorio y debe ser una cadena no vacía.",
+    );
   }
 
   if (record.title.length > 250) {
-    throw new Error("El título del incidente no puede exceder 250 caracteres (DOC-09 §12.2).");
+    throw new Error(
+      "El título del incidente no puede exceder 250 caracteres (DOC-09 §12.2).",
+    );
   }
 
   const category = record.category as IncidentCategory;
@@ -1952,11 +2181,20 @@ export function validateCreateIncidentPayload(data: unknown): CreateIncidentDto 
 
   return {
     title: record.title.trim(),
-    description: typeof record.description === "string" ? record.description.trim() : undefined,
+    description:
+      typeof record.description === "string"
+        ? record.description.trim()
+        : undefined,
     category,
     severity,
-    assignedToUserId: typeof record.assignedToUserId === "string" ? record.assignedToUserId.trim() : undefined,
-    fingerprint: typeof record.fingerprint === "string" ? record.fingerprint.trim() : undefined,
+    assignedToUserId:
+      typeof record.assignedToUserId === "string"
+        ? record.assignedToUserId.trim()
+        : undefined,
+    fingerprint:
+      typeof record.fingerprint === "string"
+        ? record.fingerprint.trim()
+        : undefined,
   };
 }
 
@@ -1968,7 +2206,9 @@ export function validateUpdateIncidentPayload(
   currentStatus: IncidentStatus,
 ): UpdateIncidentDto {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error("El payload de actualización de incidente debe ser un objeto JSON válido.");
+    throw new Error(
+      "El payload de actualización de incidente debe ser un objeto JSON válido.",
+    );
   }
 
   const record = data as Record<string, unknown>;
@@ -1997,7 +2237,9 @@ export function validateUpdateIncidentPayload(
   }
 
   const resolutionSummary =
-    typeof record.resolutionSummary === "string" ? record.resolutionSummary.trim() : undefined;
+    typeof record.resolutionSummary === "string"
+      ? record.resolutionSummary.trim()
+      : undefined;
 
   if (targetStatus) {
     validateIncidentTransition(currentStatus, targetStatus, resolutionSummary);
@@ -2069,7 +2311,9 @@ export class ProhibitedClinicalQuestionInUsabilityError extends Error {
  * Salvaguarda que garantiza que las encuestas y guiones de usabilidad NO se conviertan
  * en instrumentos clínicos ni recolecten diagnósticos psicológicos (CM-ADM-011 / Spec S11).
  */
-export function assertUsabilityExcludesClinicalQuestions(surveyData: unknown): void {
+export function assertUsabilityExcludesClinicalQuestions(
+  surveyData: unknown,
+): void {
   if (!surveyData || typeof surveyData !== "object") return;
 
   const jsonStr = JSON.stringify(surveyData).toLowerCase();
@@ -2112,14 +2356,19 @@ export function buildUsabilityEvaluationReport(
   }
 
   const completedSessions = sessions.filter((s) => s.completed).length;
-  const taskCompletionRate = Math.round((completedSessions / totalSessions) * 100);
+  const taskCompletionRate = Math.round(
+    (completedSessions / totalSessions) * 100,
+  );
   const totalDuration = sessions.reduce((acc, s) => acc + s.durationSeconds, 0);
   const totalErrors = sessions.reduce((acc, s) => acc + s.errorsCount, 0);
   const totalClarity = sessions.reduce((acc, s) => acc + s.clarityRating, 0);
 
-  const averageDurationSeconds = Math.round((totalDuration / totalSessions) * 10) / 10;
-  const averageErrorsPerSession = Math.round((totalErrors / totalSessions) * 10) / 10;
-  const averageClarityRating = Math.round((totalClarity / totalSessions) * 10) / 10;
+  const averageDurationSeconds =
+    Math.round((totalDuration / totalSessions) * 10) / 10;
+  const averageErrorsPerSession =
+    Math.round((totalErrors / totalSessions) * 10) / 10;
+  const averageClarityRating =
+    Math.round((totalClarity / totalSessions) * 10) / 10;
 
   // Regla S11: "si no hay participantes queda pendiente, nunca inventado"
   const participantsGateStatus = hasRealLiveParticipants
@@ -2143,5 +2392,3 @@ export function buildUsabilityEvaluationReport(
     sessions,
   };
 }
-
-

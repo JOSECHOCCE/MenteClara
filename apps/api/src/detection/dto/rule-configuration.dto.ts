@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  OrientationLevel,
-  InstrumentCode,
-} from "@campusmente/contracts";
+import { OrientationLevel, InstrumentCode } from "@campusmente/contracts";
 
 /**
  * Esquema de rango de umbral orientativo.
@@ -32,14 +29,19 @@ export const createRuleConfigurationDtoSchema = z.object({
   description: z.string().optional(),
   sourceReference: z
     .string({
-      required_error: "La fuente bibliográfica o clínica es obligatoria (RF-CONT-06/CA-01)",
+      required_error:
+        "La fuente bibliográfica o clínica es obligatoria (RF-CONT-06/CA-01)",
     })
     .trim()
     .min(1, "La fuente bibliográfica o clínica no puede estar vacía"),
-  thresholds: z.array(thresholdRangeDtoSchema).min(1, "Debe incluir al menos un rango de umbral"),
+  thresholds: z
+    .array(thresholdRangeDtoSchema)
+    .min(1, "Debe incluir al menos un rango de umbral"),
 });
 
-export type CreateRuleConfigurationDto = z.infer<typeof createRuleConfigurationDtoSchema>;
+export type CreateRuleConfigurationDto = z.infer<
+  typeof createRuleConfigurationDtoSchema
+>;
 
 /**
  * DTO para edición de borrador existente.
@@ -51,7 +53,9 @@ export const updateRuleConfigurationDtoSchema = z.object({
   thresholds: z.array(thresholdRangeDtoSchema).min(1).optional(),
 });
 
-export type UpdateRuleConfigurationDto = z.infer<typeof updateRuleConfigurationDtoSchema>;
+export type UpdateRuleConfigurationDto = z.infer<
+  typeof updateRuleConfigurationDtoSchema
+>;
 
 /**
  * DTO para aprobación de configuración de reglas.
@@ -60,10 +64,13 @@ export type UpdateRuleConfigurationDto = z.infer<typeof updateRuleConfigurationD
 export const approveRuleConfigurationDtoSchema = z.object({
   reviewReference: z
     .string({
-      required_error: "La referencia de revisión o evidencia clínica es obligatoria (DOC-22)",
+      required_error:
+        "La referencia de revisión o evidencia clínica es obligatoria (DOC-22)",
     })
     .trim()
     .min(1, "La referencia de revisión no puede estar vacía"),
 });
 
-export type ApproveRuleConfigurationDto = z.infer<typeof approveRuleConfigurationDtoSchema>;
+export type ApproveRuleConfigurationDto = z.infer<
+  typeof approveRuleConfigurationDtoSchema
+>;

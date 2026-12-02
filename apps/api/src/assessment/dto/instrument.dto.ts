@@ -29,7 +29,9 @@ export const instrumentItemDtoSchema = z.object({
   isCriticalSignal: z.boolean().optional(),
   isComplementary: z.boolean().optional(),
   allowPreferNotToAnswer: z.boolean().optional(),
-  options: z.array(scaleOptionDtoSchema).min(1, "Debe incluir al menos una opción de escala"),
+  options: z
+    .array(scaleOptionDtoSchema)
+    .min(1, "Debe incluir al menos una opción de escala"),
 });
 
 export type InstrumentItemDto = z.infer<typeof instrumentItemDtoSchema>;
@@ -43,24 +45,34 @@ export const createInstrumentVersionDtoSchema = z
     title: z.string().min(1, "El título es obligatorio").max(200),
     description: z.string().optional(),
     instructions: z.string().min(1, "Las instrucciones son obligatorias"),
-    referencePeriod: z.string().min(1, "El periodo de referencia es obligatorio"),
+    referencePeriod: z
+      .string()
+      .min(1, "El periodo de referencia es obligatorio"),
     language: z.string().min(2).max(10).default("es"),
     sourceReference: z
       .string({
-        required_error: "La fuente bibliográfica o clínica es obligatoria (RF-CONT-06/CA-01)",
+        required_error:
+          "La fuente bibliográfica o clínica es obligatoria (RF-CONT-06/CA-01)",
       })
       .trim()
       .min(1, "La fuente bibliográfica o clínica no puede estar vacía"),
     isDemo: z.boolean().default(false),
-    status: z.nativeEnum(InstrumentVersionStatus).default(InstrumentVersionStatus.DRAFT),
-    scaleOptions: z.array(scaleOptionDtoSchema).min(1, "Debe definir las opciones de escala"),
-    items: z.array(instrumentItemDtoSchema).min(1, "Debe incluir al menos un ítem"),
+    status: z
+      .nativeEnum(InstrumentVersionStatus)
+      .default(InstrumentVersionStatus.DRAFT),
+    scaleOptions: z
+      .array(scaleOptionDtoSchema)
+      .min(1, "Debe definir las opciones de escala"),
+    items: z
+      .array(instrumentItemDtoSchema)
+      .min(1, "Debe incluir al menos un ítem"),
   })
   .superRefine((data, ctx) => {
     if (!validateInstrumentItemsOrder(data.items)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Los ítems deben estar ordenados de forma estrictamente correlativa desde 1 hasta N",
+        message:
+          "Los ítems deben estar ordenados de forma estrictamente correlativa desde 1 hasta N",
         path: ["items"],
       });
     }
@@ -73,7 +85,9 @@ export const createInstrumentVersionDtoSchema = z
     }
   });
 
-export type CreateInstrumentVersionDto = z.infer<typeof createInstrumentVersionDtoSchema>;
+export type CreateInstrumentVersionDto = z.infer<
+  typeof createInstrumentVersionDtoSchema
+>;
 
 /**
  * Esquema de respuesta para el catálogo activo de instrumentos (/instruments/active).
@@ -95,4 +109,6 @@ export const activeInstrumentResponseDtoSchema = z.object({
   items: z.array(instrumentItemDtoSchema),
 });
 
-export type ActiveInstrumentResponseDto = z.infer<typeof activeInstrumentResponseDtoSchema>;
+export type ActiveInstrumentResponseDto = z.infer<
+  typeof activeInstrumentResponseDtoSchema
+>;

@@ -144,9 +144,7 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
     });
 
     it("cada etapa contiene requiresInPersonRegistration=true y hasDigitalBooking=false (RF-SIM-01/CA-01, CA-02)", async () => {
-      const stages = [
-        mockPublishedStage(SimulatorStageCode.REGISTRATION, 1),
-      ];
+      const stages = [mockPublishedStage(SimulatorStageCode.REGISTRATION, 1)];
       prismaMock.simulatorStage.findMany.mockResolvedValue(stages);
 
       const result = await service.getStages();
@@ -181,11 +179,9 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
 
   describe("getStageByCode() — Navegación libre por etapa (RF-SIM-03/CA-03, HU-SIM-05/CA-01)", () => {
     it("retorna una etapa específica publicada con sus escenarios cuando se accede directamente (HU-SIM-05/CA-01)", async () => {
-      const stage = mockPublishedStage(
-        SimulatorStageCode.NURSING_TRIAGE,
-        2,
-        [mockPublishedScenario("scen-nursing-1", 1)],
-      );
+      const stage = mockPublishedStage(SimulatorStageCode.NURSING_TRIAGE, 2, [
+        mockPublishedScenario("scen-nursing-1", 1),
+      ]);
       prismaMock.simulatorStage.findFirst.mockResolvedValue(stage);
 
       const result = await service.getStageByCode(
@@ -237,17 +233,13 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
     });
 
     it("filtra escenarios no publicados dentro de la etapa específica", async () => {
-      const stage = mockPublishedStage(
-        SimulatorStageCode.WAITING_ROOM,
-        3,
-        [
-          mockPublishedScenario("scen-pub", 1),
-          {
-            ...mockPublishedScenario("scen-archived", 2),
-            status: SimulatorStatus.ARCHIVED,
-          },
-        ],
-      );
+      const stage = mockPublishedStage(SimulatorStageCode.WAITING_ROOM, 3, [
+        mockPublishedScenario("scen-pub", 1),
+        {
+          ...mockPublishedScenario("scen-archived", 2),
+          status: SimulatorStatus.ARCHIVED,
+        },
+      ]);
       prismaMock.simulatorStage.findFirst.mockResolvedValue(stage);
 
       const result = await service.getStageByCode(
@@ -362,15 +354,30 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
       prismaMock.simulatorProgressEvent.count.mockResolvedValue(55);
       prismaMock.simulatorProgressEvent.groupBy
         .mockResolvedValueOnce([
-          { eventCode: SimulatorEventCode.STAGE_VIEWED, _count: { eventCode: 40 } },
-          { eventCode: SimulatorEventCode.SCENARIO_VIEWED, _count: { eventCode: 15 } },
+          {
+            eventCode: SimulatorEventCode.STAGE_VIEWED,
+            _count: { eventCode: 40 },
+          },
+          {
+            eventCode: SimulatorEventCode.SCENARIO_VIEWED,
+            _count: { eventCode: 15 },
+          },
         ])
         .mockResolvedValueOnce([
-          { stageCode: SimulatorStageCode.REGISTRATION, _count: { stageCode: 25 } },
-          { stageCode: SimulatorStageCode.NURSING_TRIAGE, _count: { stageCode: 15 } },
+          {
+            stageCode: SimulatorStageCode.REGISTRATION,
+            _count: { stageCode: 25 },
+          },
+          {
+            stageCode: SimulatorStageCode.NURSING_TRIAGE,
+            _count: { stageCode: 15 },
+          },
         ])
         .mockResolvedValueOnce([
-          { scenarioCode: SimulatorScenarioCode.DONT_KNOW_WHAT_TO_SAY, _count: { scenarioCode: 15 } },
+          {
+            scenarioCode: SimulatorScenarioCode.DONT_KNOW_WHAT_TO_SAY,
+            _count: { scenarioCode: 15 },
+          },
         ]);
 
       const metrics = await service.getAggregatedMetrics();
@@ -378,7 +385,9 @@ describe("SimulatorService (CM-SIM-002 / RF-SIM-01..05, HU-SIM-02, HU-SIM-03, HU
       expect(metrics.totalEvents).toBe(55);
       expect(metrics.eventsByCode[SimulatorEventCode.STAGE_VIEWED]).toBe(40);
       expect(metrics.stageViews[SimulatorStageCode.REGISTRATION]).toBe(25);
-      expect(metrics.scenarioViews[SimulatorScenarioCode.DONT_KNOW_WHAT_TO_SAY]).toBe(15);
+      expect(
+        metrics.scenarioViews[SimulatorScenarioCode.DONT_KNOW_WHAT_TO_SAY],
+      ).toBe(15);
       expect(assertAggregatedMetricsDoNotExposePii(metrics)).toBe(true);
     });
   });

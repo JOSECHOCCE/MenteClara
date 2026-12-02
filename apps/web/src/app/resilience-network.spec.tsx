@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+  cleanup,
+} from "@testing-library/react";
 import React from "react";
 import ConsentPage from "./consent/page";
 import LoginPage from "./login/page";
@@ -45,7 +52,11 @@ vi.mock("@/lib/api-client", async () => {
     authApi: {
       ...actual.authApi,
       googleCapability: vi.fn().mockResolvedValue({ available: false }),
-      googleLinkStatus: vi.fn().mockResolvedValue({ available: false, ready: false, needsLogin: false }),
+      googleLinkStatus: vi.fn().mockResolvedValue({
+        available: false,
+        ready: false,
+        needsLogin: false,
+      }),
       login: vi.fn(),
     },
   };
@@ -99,7 +110,9 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
     ];
 
     it("no debe perder los ítems ya confirmados si la conexión falla durante un lote (S3)", async () => {
-      vi.mocked(consentsApi.getCurrent).mockResolvedValueOnce(mockConsents as any);
+      vi.mocked(consentsApi.getCurrent).mockResolvedValueOnce(
+        mockConsents as any,
+      );
 
       // Primer consentimiento se acepta con éxito
       vi.mocked(consentsApi.accept)
@@ -110,18 +123,28 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
           acceptedAt: new Date().toISOString(),
         } as any)
         // Segundo consentimiento falla por desconexión / timeout
-        .mockRejectedValueOnce(new Error("Timeout de conexión con el servidor (504 Gateway Timeout)"));
+        .mockRejectedValueOnce(
+          new Error(
+            "Timeout de conexión con el servidor (504 Gateway Timeout)",
+          ),
+        );
 
       const { container } = render(<ConsentPage />);
 
       // Esperar a que cargue
       await waitFor(() => {
-        expect(screen.getByText("Privacidad y tratamiento de información")).toBeDefined();
+        expect(
+          screen.getByText("Privacidad y tratamiento de información"),
+        ).toBeDefined();
       });
 
       // Seleccionar ambos consentimientos directamente por selector de input name
-      const inputPrivacy = container.querySelector<HTMLInputElement>(`input[name="${ConsentCode.GENERAL_PRIVACY}"]`)!;
-      const inputQr = container.querySelector<HTMLInputElement>(`input[name="${ConsentCode.QR_SHARING}"]`)!;
+      const inputPrivacy = container.querySelector<HTMLInputElement>(
+        `input[name="${ConsentCode.GENERAL_PRIVACY}"]`,
+      )!;
+      const inputQr = container.querySelector<HTMLInputElement>(
+        `input[name="${ConsentCode.QR_SHARING}"]`,
+      )!;
 
       expect(inputPrivacy).toBeDefined();
       expect(inputQr).toBeDefined();
@@ -130,17 +153,23 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       fireEvent.click(inputQr);
 
       // Confirmar envío con el botón de aceptación
-      const submitBtn = screen.getByRole("button", { name: /Aceptar y habilitar seleccionados/i });
+      const submitBtn = screen.getByRole("button", {
+        name: /Aceptar y habilitar seleccionados/i,
+      });
       fireEvent.click(submitBtn);
 
       // Validar que el primer consentimiento confirmado se preservó en la UI como "Consentimiento vigente aceptado"
       await waitFor(() => {
-        expect(screen.getByText(/Consentimiento vigente aceptado/i)).toBeDefined();
+        expect(
+          screen.getByText(/Consentimiento vigente aceptado/i),
+        ).toBeDefined();
       });
 
       // Validar que se informa al usuario del error con role="alert" sin borrar lo guardado
       const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toContain("Timeout de conexión con el servidor");
+      expect(alert.textContent).toContain(
+        "Timeout de conexión con el servidor",
+      );
       // No contiene stack traces ni basura técnica
       expect(alert.textContent).not.toContain("node_modules");
       expect(alert.textContent).not.toContain("stack");
@@ -154,7 +183,9 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       // Una evaluación confirmada/completada jamás se puede descartar
       const completedResult = canDiscardAssessment(AssessmentStatus.SUBMITTED);
       expect(completedResult.allowed).toBe(false);
-      expect(completedResult.reason).toContain("Solo los borradores en progreso pueden ser descartados");
+      expect(completedResult.reason).toContain(
+        "Solo los borradores en progreso pueden ser descartados",
+      );
     });
   });
 
@@ -173,7 +204,9 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       const passwordInput = screen.getByLabelText(/^contraseña/i);
       const submitButton = screen.getByRole("button", { name: "Ingresar" });
 
-      fireEvent.change(emailInput, { target: { value: "estudiante@unsch.edu.pe" } });
+      fireEvent.change(emailInput, {
+        target: { value: "estudiante@unsch.edu.pe" },
+      });
       fireEvent.change(passwordInput, { target: { value: "Segura123!" } });
 
       // Simular doble clic rápido en el botón
@@ -215,14 +248,18 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       const passwordInput = screen.getByLabelText(/^contraseña/i);
       const submitButton = screen.getByRole("button", { name: "Ingresar" });
 
-      fireEvent.change(emailInput, { target: { value: "estudiante@unsch.edu.pe" } });
+      fireEvent.change(emailInput, {
+        target: { value: "estudiante@unsch.edu.pe" },
+      });
       fireEvent.change(passwordInput, { target: { value: "Password123!" } });
 
       fireEvent.click(submitButton);
 
       const alert = await screen.findByRole("alert");
       expect(alert).toBeDefined();
-      expect(alert.textContent).toContain("El servicio no se encuentra disponible temporalmente.");
+      expect(alert.textContent).toContain(
+        "El servicio no se encuentra disponible temporalmente.",
+      );
 
       // Verificación estricta de cero fuga de stack traces en el DOM renderizado
       const fullHtml = document.body.innerHTML;
@@ -242,7 +279,9 @@ describe("Verificación de Conexión Lenta, Reintentos y Resiliencia (CM-QAL-003
       const passwordInput = screen.getByLabelText(/^contraseña/i);
       const submitButton = screen.getByRole("button", { name: "Ingresar" });
 
-      fireEvent.change(emailInput, { target: { value: "estudiante@unsch.edu.pe" } });
+      fireEvent.change(emailInput, {
+        target: { value: "estudiante@unsch.edu.pe" },
+      });
       fireEvent.change(passwordInput, { target: { value: "Password123!" } });
 
       fireEvent.click(submitButton);

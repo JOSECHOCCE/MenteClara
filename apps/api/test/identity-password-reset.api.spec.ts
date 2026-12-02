@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+  vi,
+} from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import express from "express";
@@ -6,7 +14,10 @@ import request from "supertest";
 import cookieParser from "cookie-parser";
 import { AppModule } from "../src/app.module.js";
 import { PrismaService } from "../src/infrastructure/prisma/prisma.service.js";
-import { EMAIL_PORT, CapturedEmailAdapter } from "../src/identity/email/index.js";
+import {
+  EMAIL_PORT,
+  CapturedEmailAdapter,
+} from "../src/identity/email/index.js";
 import {
   UserRole,
   AccountStatus,
@@ -71,15 +82,17 @@ describe("Flujo HTTP de Recuperación y Restablecimiento de Contraseña (CM-IDN-
         }),
       },
       user: {
-        findUnique: vi.fn(async (params: { where: { email?: string; id?: string } }) => {
-          if (params.where.email) {
-            return inMemoryUsers.get(params.where.email) || null;
-          }
-          if (params.where.id) {
-            return inMemoryUsers.get(params.where.id) || null;
-          }
-          return null;
-        }),
+        findUnique: vi.fn(
+          async (params: { where: { email?: string; id?: string } }) => {
+            if (params.where.email) {
+              return inMemoryUsers.get(params.where.email) || null;
+            }
+            if (params.where.id) {
+              return inMemoryUsers.get(params.where.id) || null;
+            }
+            return null;
+          },
+        ),
         update: vi.fn(async (params: { where: { id: string }; data: any }) => {
           const existing = inMemoryUsers.get(params.where.id);
           if (!existing) throw new Error("User not found");
@@ -118,16 +131,18 @@ describe("Flujo HTTP de Recuperación y Restablecimiento de Contraseña (CM-IDN-
           }
           return null;
         }),
-        updateMany: vi.fn(async (params: { where: { userId?: string }; data: any }) => {
-          let count = 0;
-          for (const [hash, sess] of inMemorySessions.entries()) {
-            if (sess.userId === params.where.userId) {
-              inMemorySessions.set(hash, { ...sess, ...params.data });
-              count++;
+        updateMany: vi.fn(
+          async (params: { where: { userId?: string }; data: any }) => {
+            let count = 0;
+            for (const [hash, sess] of inMemorySessions.entries()) {
+              if (sess.userId === params.where.userId) {
+                inMemorySessions.set(hash, { ...sess, ...params.data });
+                count++;
+              }
             }
-          }
-          return { count };
-        }),
+            return { count };
+          },
+        ),
       },
       passwordResetToken: {
         create: vi.fn(async (params: { data: any }) => {
@@ -275,7 +290,9 @@ describe("Flujo HTTP de Recuperación y Restablecimiento de Contraseña (CM-IDN-
     expect(forgotRes.status).toBe(200);
 
     // Obtener el correo capturado
-    const latestEmail = await emailAdapter.findLatestByRecipient("estudiante.olvido@unsch.edu.pe");
+    const latestEmail = await emailAdapter.findLatestByRecipient(
+      "estudiante.olvido@unsch.edu.pe",
+    );
     expect(latestEmail).toBeDefined();
 
     // Extraer el token de la URL en el texto del correo: /auth/reset-password?token=XYZ
@@ -318,7 +335,9 @@ describe("Flujo HTTP de Recuperación y Restablecimiento de Contraseña (CM-IDN-
         password: NEW_PASSWORD,
       });
     expect(newLoginSuccess.status).toBe(200);
-    expect(newLoginSuccess.body.user.email).toBe("estudiante.olvido@unsch.edu.pe");
+    expect(newLoginSuccess.body.user.email).toBe(
+      "estudiante.olvido@unsch.edu.pe",
+    );
 
     // Paso G: Re-uso del mismo token debe ser rechazado con HTTP 400 (HU-AUTH-03/CA-02)
     const reuseAttempt = await request(app.getHttpServer())

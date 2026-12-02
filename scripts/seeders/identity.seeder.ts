@@ -27,22 +27,26 @@ export const CANONICAL_ROLES = [
   {
     code: UserRole.STUDENT,
     name: "Estudiante",
-    description: "Estudiante universitario con acceso a evaluaciones, biblioteca y orientación",
+    description:
+      "Estudiante universitario con acceso a evaluaciones, biblioteca y orientación",
   },
   {
     code: UserRole.PSYCHOLOGIST,
     name: "Psicólogo",
-    description: "Profesional de salud mental con acceso a revisión de fichas y orientación clínica",
+    description:
+      "Profesional de salud mental con acceso a revisión de fichas y orientación clínica",
   },
   {
     code: UserRole.CLINICAL_REVIEWER,
     name: "Revisor Clínico",
-    description: "Especialista clínico para aprobación y supervisión de contenidos y pautas",
+    description:
+      "Especialista clínico para aprobación y supervisión de contenidos y pautas",
   },
   {
     code: UserRole.ADMIN,
     name: "Administrador",
-    description: "Administrador del sistema técnico y operativo, con aislamiento clínico estricto",
+    description:
+      "Administrador del sistema técnico y operativo, con aislamiento clínico estricto",
   },
 ];
 
@@ -164,7 +168,9 @@ export const identitySeeder: ModuleSeeder = {
           },
         });
 
-        const hasRole = existingUser.userRoles.some((ur) => ur.roleId === roleId);
+        const hasRole = existingUser.userRoles.some(
+          (ur) => ur.roleId === roleId,
+        );
         if (!hasRole) {
           await prisma.userRoleAssignment.create({
             data: {

@@ -15,4 +15,3 @@ export * from "./decorators/maintenance-exempt.decorator.js";
 export * from "./cookies/cookie-security.js";
 export * from "./csrf.controller.js";
 export * from "./headers/security-headers.middleware.js";
-

@@ -44,9 +44,7 @@ export class RuleConfigurationController {
   @Get("active/:instrumentCode")
   @HttpCode(HttpStatus.OK)
   @Public()
-  async getActiveByInstrument(
-    @Param("instrumentCode") instrumentCode: string,
-  ) {
+  async getActiveByInstrument(@Param("instrumentCode") instrumentCode: string) {
     return this.ruleService.getActiveByInstrument(instrumentCode);
   }
 

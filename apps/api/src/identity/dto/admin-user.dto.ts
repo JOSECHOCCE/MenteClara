@@ -12,7 +12,9 @@ export const updateUserRoleSchema = z
       .optional(),
     licenseNumber: z
       .string()
-      .max(50, { message: "El número de colegiatura no puede exceder 50 caracteres" })
+      .max(50, {
+        message: "El número de colegiatura no puede exceder 50 caracteres",
+      })
       .optional(),
   })
   .strict();

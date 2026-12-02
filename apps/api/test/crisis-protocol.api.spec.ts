@@ -283,7 +283,8 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
           );
           if (list.length === 0) return null;
           const sorted = list.sort(
-            (a: any, b: any) => (b.publishedAt?.getTime() || 0) - (a.publishedAt?.getTime() || 0),
+            (a: any, b: any) =>
+              (b.publishedAt?.getTime() || 0) - (a.publishedAt?.getTime() || 0),
           );
           const v = sorted[0];
           const contacts = Array.from(inMemoryContacts.values()).filter(
@@ -435,7 +436,11 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.body.length).toBeGreaterThanOrEqual(4);
       expect(res.body.some((c: any) => c.phone === "113")).toBe(true);
-      expect(res.body.some((c: any) => c.name.includes("Bienestar Universitario UNSCH"))).toBe(true);
+      expect(
+        res.body.some((c: any) =>
+          c.name.includes("Bienestar Universitario UNSCH"),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -451,7 +456,10 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
 
       await request(app.getHttpServer())
         .post("/crisis/protocols")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ code: "CRISIS_TEST", title: "Test" })
         .expect(403);
@@ -460,7 +468,10 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
     it("4. Deniega creación de protocolos a ADMIN no clínico (solo CLINICAL_REVIEWER)", async () => {
       await request(app.getHttpServer())
         .post("/crisis/protocols")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${adminToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${adminToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           code: "CRISIS_TEST_ADMIN",
@@ -483,7 +494,10 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
     it("5. CLINICAL_REVIEWER crea exitosamente un nuevo protocolo con versión 1 en DRAFT", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/protocols")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           code: "UNSCH_CRISIS_OFFICIAL",
@@ -539,18 +553,26 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
     it("6. Rechaza publicar versión directamente desde DRAFT sin revisión (RF-CRISIS-07/CA-01)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version1Id}/publish`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(400);
 
-      expect(res.body.error?.message || res.body.message).toContain("no revisado o no aprobado");
+      expect(res.body.error?.message || res.body.message).toContain(
+        "no revisado o no aprobado",
+      );
     });
 
     it("7. Transición secuencial: DRAFT -> IN_REVIEW -> APPROVED", async () => {
       // DRAFT -> IN_REVIEW
       const submitRes = await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version1Id}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
@@ -559,7 +581,10 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
       // IN_REVIEW -> APPROVED
       const approveRes = await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version1Id}/approve`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
@@ -570,7 +595,10 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
     it("8. Publica la versión aprobada y actualiza la consulta pública (APPROVED -> PUBLISHED)", async () => {
       const publishRes = await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version1Id}/publish`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
@@ -593,7 +621,10 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
       // Crear versión 2 en DRAFT
       const v2Res = await request(app.getHttpServer())
         .post(`/crisis/protocols/${createdProtocolId}/versions`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           title: "Protocolo Institucional de Crisis UNSCH — Actualización 2026",
@@ -624,26 +655,38 @@ describe("Crisis Protocol and Emergency Contacts API Integration (CM-CRI-001 / R
       // DRAFT -> IN_REVIEW -> APPROVED -> PUBLISHED
       await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version2Id}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
       await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version2Id}/approve`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
       await request(app.getHttpServer())
         .post(`/crisis/protocols/versions/${version2Id}/publish`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
       // Verificar que versión 1 quedó archivada y versión 2 es la activa
       const detailRes = await request(app.getHttpServer())
         .get(`/crisis/protocols/${createdProtocolId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${reviewerToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${reviewerToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 

@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeAll, afterAll, vi, beforeEach } from "vitest";
-import { Test, TestingModule } from "@nestjs/testing";
 import {
-  Controller,
-  Get,
-  INestApplication,
-} from "@nestjs/common";
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  vi,
+  beforeEach,
+} from "vitest";
+import { Test, TestingModule } from "@nestjs/testing";
+import { Controller, Get, INestApplication } from "@nestjs/common";
 import express from "express";
 import request from "supertest";
 import cookieParser from "cookie-parser";
@@ -132,7 +136,9 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
         }),
       },
       consentVersion: {
-        findMany: vi.fn(async () => Array.from(inMemoryConsentVersions.values())),
+        findMany: vi.fn(async () =>
+          Array.from(inMemoryConsentVersions.values()),
+        ),
         findUnique: vi.fn(async ({ where }) => {
           if (where.code_version) {
             const key = `${where.code_version.code}_${where.code_version.version}`;
@@ -150,8 +156,16 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
         findMany: vi.fn(async ({ where }) => {
           return Array.from(inMemoryUserConsents.values()).filter((uc) => {
             if (where.userId && uc.userId !== where.userId) return false;
-            if (where.consentVersionId?.in && !where.consentVersionId.in.includes(uc.consentVersionId)) return false;
-            if (where.consentVersion?.code && uc.consentVersion.code !== where.consentVersion.code) return false;
+            if (
+              where.consentVersionId?.in &&
+              !where.consentVersionId.in.includes(uc.consentVersionId)
+            )
+              return false;
+            if (
+              where.consentVersion?.code &&
+              uc.consentVersion.code !== where.consentVersion.code
+            )
+              return false;
             return true;
           });
         }),
@@ -175,7 +189,10 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
             acceptedAt: data.acceptedAt || new Date(),
             revokedAt: null,
           };
-          inMemoryUserConsents.set(`${data.userId}_${data.consentVersionId}`, record);
+          inMemoryUserConsents.set(
+            `${data.userId}_${data.consentVersionId}`,
+            record,
+          );
           inMemoryUserConsents.set(id, record);
           return record;
         }),
@@ -190,7 +207,11 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
       },
       auditEvent: {
         create: vi.fn(async ({ data }) => {
-          const rec = { id: `audit-${Date.now()}`, ...data, createdAt: new Date() };
+          const rec = {
+            id: `audit-${Date.now()}`,
+            ...data,
+            createdAt: new Date(),
+          };
           auditLog.push(rec);
           return rec;
         }),
@@ -220,7 +241,11 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
     inMemoryUserConsents.clear();
     auditLog.length = 0;
 
-    for (const code of [ConsentCode.GENERAL_PRIVACY, ConsentCode.LLM_LIMITS, ConsentCode.QR_SHARING]) {
+    for (const code of [
+      ConsentCode.GENERAL_PRIVACY,
+      ConsentCode.LLM_LIMITS,
+      ConsentCode.QR_SHARING,
+    ]) {
       const version = inMemoryConsentVersions.get(`${code}_1.0`);
       const id = `uc-${code.toLowerCase()}`;
       const record = {
@@ -242,7 +267,10 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
   it("1. POST /consents/revoke revoca el consentimiento vigente e indica las funciones deshabilitadas (RF-AUTH-07/CA-01)", async () => {
     const res = await request(app.getHttpServer())
       .post("/consents/revoke")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         consentCode: ConsentCode.GENERAL_PRIVACY,
@@ -253,13 +281,18 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
     expect(res.body.data).toMatchObject({
       consentCode: ConsentCode.GENERAL_PRIVACY,
       status: ConsentStatus.REVOKED,
-      disabledFeatures: expect.arrayContaining(["ASSESSMENT", "CLINICAL_SUMMARY"]),
+      disabledFeatures: expect.arrayContaining([
+        "ASSESSMENT",
+        "CLINICAL_SUMMARY",
+      ]),
     });
     expect(res.body.data.message).toMatch(/revocado/i);
     expect(res.body.data.revokedAt).toBeDefined();
 
     // Verificación en BD en memoria
-    const version = inMemoryConsentVersions.get(`${ConsentCode.GENERAL_PRIVACY}_1.0`);
+    const version = inMemoryConsentVersions.get(
+      `${ConsentCode.GENERAL_PRIVACY}_1.0`,
+    );
     const stored = inMemoryUserConsents.get(`${studentId}_${version.id}`);
     expect(stored.status).toBe(ConsentStatus.REVOKED);
     expect(stored.revokedAt).toBeDefined();
@@ -268,7 +301,10 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
   it("2. Al revocar consentimiento de QR, los pases activos quedan revocados en cascada (RF-AUTH-07/CA-02, HU-AUTH-05/CA-01)", async () => {
     const res = await request(app.getHttpServer())
       .post("/consents/revoke")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         consentCode: ConsentCode.QR_SHARING,
@@ -279,12 +315,17 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
     expect(res.body.data).toMatchObject({
       consentCode: ConsentCode.QR_SHARING,
       status: ConsentStatus.REVOKED,
-      disabledFeatures: expect.arrayContaining(["QR_PASS", "CLINICAL_REFERRAL"]),
+      disabledFeatures: expect.arrayContaining([
+        "QR_PASS",
+        "CLINICAL_REFERRAL",
+      ]),
       affectedQrPassesCount: 1,
     });
 
     // Auditoría de cascada QR_PASS_REVOKED emitida
-    const qrPassRevokedAudit = auditLog.find((a) => a.action === AuditAction.QR_PASS_REVOKED);
+    const qrPassRevokedAudit = auditLog.find(
+      (a) => a.action === AuditAction.QR_PASS_REVOKED,
+    );
     expect(qrPassRevokedAudit).toBeDefined();
     expect(qrPassRevokedAudit.actorId).toBe(studentId);
   });
@@ -292,20 +333,28 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
   it("3. La operación de revocación queda registrada en auditoría append-only (RF-AUTH-07/CA-03)", async () => {
     await request(app.getHttpServer())
       .post("/consents/revoke")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         consentCode: ConsentCode.LLM_LIMITS,
         reason: "No deseo interactuar con el copiloto IA",
       });
 
-    const consentRevokedAudit = auditLog.find((a) => a.action === AuditAction.CONSENT_REVOKED);
+    const consentRevokedAudit = auditLog.find(
+      (a) => a.action === AuditAction.CONSENT_REVOKED,
+    );
     expect(consentRevokedAudit).toBeDefined();
     expect(consentRevokedAudit.actorId).toBe(studentId);
     expect(consentRevokedAudit.metadata).toMatchObject({
       consentCode: ConsentCode.LLM_LIMITS,
       reason: "No deseo interactuar con el copiloto IA",
-      disabledFeatures: expect.arrayContaining(["ORIENTATION_LLM", "CHAT_COPILOT"]),
+      disabledFeatures: expect.arrayContaining([
+        "ORIENTATION_LLM",
+        "CHAT_COPILOT",
+      ]),
     });
   });
 
@@ -320,7 +369,10 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
     // 4.2. Revocar GENERAL_PRIVACY
     await request(app.getHttpServer())
       .post("/consents/revoke")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ consentCode: ConsentCode.GENERAL_PRIVACY });
 
@@ -331,14 +383,19 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
     expect(afterRes.status).toBe(422);
     expect(afterRes.body.error).toBeDefined();
     expect(afterRes.body.error.code).toBe(ApiErrorCode.CONSENT_REQUIRED);
-    expect(afterRes.body.data.requiredConsents).toContain(ConsentCode.GENERAL_PRIVACY);
+    expect(afterRes.body.data.requiredConsents).toContain(
+      ConsentCode.GENERAL_PRIVACY,
+    );
   });
 
   it("5. Idempotencia: revocar un consentimiento ya revocado responde de forma consistente sin error", async () => {
     // Primera revocación
     const firstRes = await request(app.getHttpServer())
       .post("/consents/revoke")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ consentCode: ConsentCode.LLM_LIMITS });
     expect(firstRes.status).toBe(200);
@@ -346,7 +403,10 @@ describe("Consent Revocation HTTP API Integration (CM-IDN-011 / RF-AUTH-07, HU-A
     // Segunda revocación idéntica
     const secondRes = await request(app.getHttpServer())
       .post("/consents/revoke")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ consentCode: ConsentCode.LLM_LIMITS });
     expect(secondRes.status).toBe(200);

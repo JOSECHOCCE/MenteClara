@@ -70,7 +70,9 @@ export class AdminIncidentsService {
       occurrenceCount: incident.occurrenceCount,
       lastOccurredAt: incident.lastOccurredAt.toISOString(),
       resolutionSummary: incident.resolutionSummary,
-      resolvedAt: incident.resolvedAt ? incident.resolvedAt.toISOString() : null,
+      resolvedAt: incident.resolvedAt
+        ? incident.resolvedAt.toISOString()
+        : null,
       createdAt: incident.createdAt.toISOString(),
       updatedAt: incident.updatedAt.toISOString(),
     };
@@ -271,7 +273,10 @@ export class AdminIncidentsService {
       if (payload.status === IncidentStatus.CLOSED) {
         dataToUpdate.resolutionSummary = payload.resolutionSummary;
         dataToUpdate.resolvedAt = new Date();
-      } else if (payload.status === IncidentStatus.OPEN && existing.status === IncidentStatus.CLOSED) {
+      } else if (
+        payload.status === IncidentStatus.OPEN &&
+        existing.status === IncidentStatus.CLOSED
+      ) {
         // Reapertura
         dataToUpdate.resolvedAt = null;
       }
@@ -304,11 +309,12 @@ export class AdminIncidentsService {
         assignedToUserId: updated.assignedToUserId,
         severity: updated.severity,
         resolutionSummary: updated.resolutionSummary,
-        resolvedAt: updated.resolvedAt ? updated.resolvedAt.toISOString() : null,
+        resolvedAt: updated.resolvedAt
+          ? updated.resolvedAt.toISOString()
+          : null,
       },
     });
 
     return this.mapToIncidentDto(updated);
   }
 }
-

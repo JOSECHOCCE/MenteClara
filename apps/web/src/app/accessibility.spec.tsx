@@ -103,7 +103,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
       render(<PrivacyManagementPage />);
 
       // Esperar a que renderice y abrir modal de revocación
-      const revokeBtn = await screen.findByRole("button", { name: /Revocar QR/i });
+      const revokeBtn = await screen.findByRole("button", {
+        name: /Revocar QR/i,
+      });
       fireEvent.click(revokeBtn);
 
       // Modal abierto
@@ -122,7 +124,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
       render(<HomePage />);
 
       expect(screen.getByRole("banner")).toBeInTheDocument(); // <header>
-      expect(screen.getByRole("navigation", { name: /Navegación principal/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("navigation", { name: /Navegación principal/i }),
+      ).toBeInTheDocument();
       expect(screen.getByRole("main")).toBeInTheDocument(); // <main>
       expect(screen.getByRole("contentinfo")).toBeInTheDocument(); // <footer>
     });
@@ -131,7 +135,12 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
       render(
         <form aria-label="Formulario de Acceso">
           <Input label="Correo Institucional" id="test-email" required />
-          <Input label="Contraseña" id="test-password" type="password" required />
+          <Input
+            label="Contraseña"
+            id="test-password"
+            type="password"
+            required
+          />
         </form>,
       );
 
@@ -146,7 +155,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
       render(<HomePage />);
 
       const h1 = screen.getByRole("heading", { level: 1 });
-      expect(h1).toHaveTextContent(/Un espacio seguro para entender cómo te sientes/i);
+      expect(h1).toHaveTextContent(
+        /Un espacio seguro para entender cómo te sientes/i,
+      );
 
       const h2List = screen.getAllByRole("heading", { level: 2 });
       expect(h2List.length).toBeGreaterThan(0);
@@ -171,7 +182,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
 
       const crisisAlert = screen.getByRole("alert");
       expect(crisisAlert).toHaveTextContent("Protocolo de Crisis Activo");
-      expect(crisisAlert).toHaveTextContent("Contacte a la línea de ayuda inmediata.");
+      expect(crisisAlert).toHaveTextContent(
+        "Contacte a la línea de ayuda inmediata.",
+      );
       // No depende solo del color: tiene title semántico y rol alert
 
       const warningAlert = screen.getByRole("status");
@@ -181,7 +194,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
     it("los botones con variante de crisis mantienen texto claro y contraste adecuado", () => {
       render(<Button variant="crisis">Solicitar Ayuda Urgente</Button>);
 
-      const btn = screen.getByRole("button", { name: "Solicitar Ayuda Urgente" });
+      const btn = screen.getByRole("button", {
+        name: "Solicitar Ayuda Urgente",
+      });
       expect(btn.className).toContain("text-white");
       expect(btn.className).toContain("bg-rose-600");
     });
@@ -214,7 +229,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
     it("los modales interactivos declaran role='dialog', aria-modal='true' y vinculan título y descripción", async () => {
       render(<PrivacyManagementPage />);
 
-      const revokeBtn = await screen.findByRole("button", { name: /Revocar QR/i });
+      const revokeBtn = await screen.findByRole("button", {
+        name: /Revocar QR/i,
+      });
       fireEvent.click(revokeBtn);
 
       const dialog = screen.getByRole("dialog");
@@ -242,7 +259,9 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
     it("los elementos decorativos como isotipos o separadores están marcados con aria-hidden='true'", () => {
       const { container } = render(<HomePage />);
 
-      const decorativeLogos = container.querySelectorAll('[aria-hidden="true"]');
+      const decorativeLogos = container.querySelectorAll(
+        '[aria-hidden="true"]',
+      );
       expect(decorativeLogos.length).toBeGreaterThan(0);
     });
   });
@@ -273,24 +292,38 @@ describe("CM-QAL-001 — Verificación Integral de Accesibilidad (RNF-ACC-01 a R
       expect(input).toHaveAttribute("aria-describedby", "pwd-error");
 
       const errorMsg = screen.getByRole("alert");
-      expect(errorMsg).toHaveTextContent("La contraseña debe tener al menos 8 caracteres");
+      expect(errorMsg).toHaveTextContent(
+        "La contraseña debe tener al menos 8 caracteres",
+      );
       expect(errorMsg).toHaveAttribute("id", "pwd-error");
     });
   });
 
   describe("8. RNF-ACC-08 — Alertas Perceptibles y Mensajes Persistentes", () => {
     it("las alertas críticas usan role='alert' para notificación inmediata a lectores de pantalla", () => {
-      render(<Alert variant="crisis">Se ha alcanzado el límite de intentos de acceso.</Alert>);
+      render(
+        <Alert variant="crisis">
+          Se ha alcanzado el límite de intentos de acceso.
+        </Alert>,
+      );
 
       const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent("Se ha alcanzado el límite de intentos de acceso.");
+      expect(alert).toHaveTextContent(
+        "Se ha alcanzado el límite de intentos de acceso.",
+      );
     });
 
     it("los mensajes de estado y éxito usan role='status' (aria-live='polite') para lectura no disruptiva", () => {
-      render(<Alert variant="success">Tu solicitud ha sido guardada correctamente.</Alert>);
+      render(
+        <Alert variant="success">
+          Tu solicitud ha sido guardada correctamente.
+        </Alert>,
+      );
 
       const statusAlert = screen.getByRole("status");
-      expect(statusAlert).toHaveTextContent("Tu solicitud ha sido guardada correctamente.");
+      expect(statusAlert).toHaveTextContent(
+        "Tu solicitud ha sido guardada correctamente.",
+      );
     });
   });
 });

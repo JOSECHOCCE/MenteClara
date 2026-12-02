@@ -7,7 +7,12 @@ import {
   HttpStatus,
   HttpCode,
 } from "@nestjs/common";
-import { Public, Roles, CurrentUser, ZodValidationPipe } from "../common/index.js";
+import {
+  Public,
+  Roles,
+  CurrentUser,
+  ZodValidationPipe,
+} from "../common/index.js";
 import { UserRole, type AuthenticatedUser } from "@campusmente/contracts";
 import { SimulatorService } from "./simulator.service.js";
 import {

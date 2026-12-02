@@ -25,8 +25,8 @@ const DEFAULT_BACKUP_DIR = path.resolve(__dirname, "../backups");
 export const BACKUP_VERSION = "1.0.0";
 export const DEFAULT_RETENTION_DAYS = 7;
 export const GCM_NONCE_LENGTH = 12; // 96 bits NIST SP 800-38D
-export const GCM_TAG_LENGTH = 16;   // 128 bits
-export const AES_KEY_LENGTH = 32;   // 256 bits
+export const GCM_TAG_LENGTH = 16; // 128 bits
+export const AES_KEY_LENGTH = 32; // 256 bits
 
 /**
  * Orden topológico de dependencias referenciales (FK) para restauración segura.
@@ -54,7 +54,7 @@ export function sanitizeConnectionUrl(rawUrl) {
   try {
     return rawUrl.replace(
       /(postgres(?:ql)?:\/\/[^:]+:)([^@]+)(@.+)/i,
-      "$1[REDACTED]$3"
+      "$1[REDACTED]$3",
     );
   } catch {
     return "[REDACTED_URL]";
@@ -73,12 +73,16 @@ export function resolveAes256Key(providedKey) {
       }
       return crypto.createHash("sha256").update(envKey).digest();
     }
-    throw new Error("KEY_ERROR: Clave de cifrado de backup no provista ni encontrada en BACKUP_ENCRYPTION_KEY.");
+    throw new Error(
+      "KEY_ERROR: Clave de cifrado de backup no provista ni encontrada en BACKUP_ENCRYPTION_KEY.",
+    );
   }
 
   if (Buffer.isBuffer(providedKey)) {
     if (providedKey.length !== AES_KEY_LENGTH) {
-      throw new Error(`KEY_ERROR: La clave Buffer debe tener exactamente 32 bytes (recibido: ${providedKey.length}).`);
+      throw new Error(
+        `KEY_ERROR: La clave Buffer debe tener exactamente 32 bytes (recibido: ${providedKey.length}).`,
+      );
     }
     return providedKey;
   }
@@ -97,13 +101,19 @@ export function resolveAes256Key(providedKey) {
  * Crea un backup serializado con hash SHA-256 y cifrado AES-256-GCM opcional.
  */
 export function createBackupPayload(tablesData, options = {}) {
-  const timestamp = options.timestamp ? new Date(options.timestamp).toISOString() : new Date().toISOString();
+  const timestamp = options.timestamp
+    ? new Date(options.timestamp).toISOString()
+    : new Date().toISOString();
   const environment = options.environment || process.env.NODE_ENV || "demo";
-  const databaseSanitized = sanitizeConnectionUrl(options.databaseUrl || process.env.DATABASE_URL);
+  const databaseSanitized = sanitizeConnectionUrl(
+    options.databaseUrl || process.env.DATABASE_URL,
+  );
 
   const recordCounts = {};
   for (const tableName of Object.keys(tablesData)) {
-    recordCounts[tableName] = Array.isArray(tablesData[tableName]) ? tablesData[tableName].length : 0;
+    recordCounts[tableName] = Array.isArray(tablesData[tableName])
+      ? tablesData[tableName].length
+      : 0;
   }
 
   const payload = {
@@ -120,7 +130,10 @@ export function createBackupPayload(tablesData, options = {}) {
   };
 
   const rawJson = JSON.stringify(payload, null, 2);
-  const sha256 = crypto.createHash("sha256").update(rawJson, "utf8").digest("hex");
+  const sha256 = crypto
+    .createHash("sha256")
+    .update(rawJson, "utf8")
+    .digest("hex");
 
   if (options.encrypt) {
     const key = resolveAes256Key(options.encryptionKey);
@@ -171,8 +184,9 @@ export function writeBackupToFile(backupResult, options = {}) {
     fs.mkdirSync(backupDir, { recursive: true });
   }
 
-  const datePrefix = (backupResult.metadata.timestamp || new Date().toISOString())
-    .replace(/[:.]/g, "-");
+  const datePrefix = (
+    backupResult.metadata.timestamp || new Date().toISOString()
+  ).replace(/[:.]/g, "-");
   const ext = backupResult.isEncrypted ? "enc.json" : "json";
   const fileName = `backup-${datePrefix}.${ext}`;
   const filePath = path.join(backupDir, fileName);
@@ -196,9 +210,15 @@ export function verifyBackupContent(serializedContent, options = {}) {
   let parsedContainer;
 
   try {
-    parsedContainer = typeof serializedContent === "string" ? JSON.parse(serializedContent) : serializedContent;
+    parsedContainer =
+      typeof serializedContent === "string"
+        ? JSON.parse(serializedContent)
+        : serializedContent;
   } catch (err) {
-    return { valid: false, errors: [`JSON_PARSE_ERROR: Formato JSON inválido: ${err.message}`] };
+    return {
+      valid: false,
+      errors: [`JSON_PARSE_ERROR: Formato JSON inválido: ${err.message}`],
+    };
   }
 
   let rawJson;
@@ -227,14 +247,22 @@ export function verifyBackupContent(serializedContent, options = {}) {
     } catch (err) {
       return {
         valid: false,
-        errors: [`DECRYPTION_FAILED: Autenticación o descifrado fallido (manipulación detectada): ${err.message}`],
+        errors: [
+          `DECRYPTION_FAILED: Autenticación o descifrado fallido (manipulación detectada): ${err.message}`,
+        ],
       };
     }
   } else if (parsedContainer.metadata && parsedContainer.tables) {
     // Caso 2: Backup plano
-    rawJson = typeof serializedContent === "string" ? serializedContent : JSON.stringify(serializedContent, null, 2);
+    rawJson =
+      typeof serializedContent === "string"
+        ? serializedContent
+        : JSON.stringify(serializedContent, null, 2);
   } else {
-    return { valid: false, errors: ["STRUCTURE_ERROR: Estructura de backup no reconocida."] };
+    return {
+      valid: false,
+      errors: ["STRUCTURE_ERROR: Estructura de backup no reconocida."],
+    };
   }
 
   // Parsear el payload interno
@@ -242,14 +270,22 @@ export function verifyBackupContent(serializedContent, options = {}) {
   try {
     payload = JSON.parse(rawJson);
   } catch (err) {
-    return { valid: false, errors: [`INNER_PARSE_ERROR: Contenido interno corrupto: ${err.message}`] };
+    return {
+      valid: false,
+      errors: [`INNER_PARSE_ERROR: Contenido interno corrupto: ${err.message}`],
+    };
   }
 
   // Verificar hash si está disponible
   if (expectedSha256) {
-    const computedSha256 = crypto.createHash("sha256").update(rawJson, "utf8").digest("hex");
+    const computedSha256 = crypto
+      .createHash("sha256")
+      .update(rawJson, "utf8")
+      .digest("hex");
     if (computedSha256 !== expectedSha256) {
-      errors.push(`INTEGRITY_MISMATCH: SHA-256 calculado (${computedSha256}) no coincide con el esperado (${expectedSha256}).`);
+      errors.push(
+        `INTEGRITY_MISMATCH: SHA-256 calculado (${computedSha256}) no coincide con el esperado (${expectedSha256}).`,
+      );
     }
   }
 
@@ -265,14 +301,18 @@ export function verifyBackupContent(serializedContent, options = {}) {
   const userIds = new Set((tables.users || []).map((u) => u.id));
   for (const consent of tables.consents || []) {
     if (consent.userId && !userIds.has(consent.userId)) {
-      errors.push(`FK_VIOLATION: Consentimiento '${consent.id}' referencia userId inexistente '${consent.userId}'.`);
+      errors.push(
+        `FK_VIOLATION: Consentimiento '${consent.id}' referencia userId inexistente '${consent.userId}'.`,
+      );
     }
   }
 
   // 2. Foreign Key: Assessments -> Users
   for (const assessment of tables.assessments || []) {
     if (assessment.userId && !userIds.has(assessment.userId)) {
-      errors.push(`FK_VIOLATION: Evaluación '${assessment.id}' referencia userId inexistente '${assessment.userId}'.`);
+      errors.push(
+        `FK_VIOLATION: Evaluación '${assessment.id}' referencia userId inexistente '${assessment.userId}'.`,
+      );
     }
   }
 
@@ -280,7 +320,9 @@ export function verifyBackupContent(serializedContent, options = {}) {
   const assessmentIds = new Set((tables.assessments || []).map((a) => a.id));
   for (const answer of tables.assessmentAnswers || []) {
     if (answer.assessmentId && !assessmentIds.has(answer.assessmentId)) {
-      errors.push(`FK_VIOLATION: Respuesta de evaluación '${answer.id}' referencia assessmentId inexistente '${answer.assessmentId}'.`);
+      errors.push(
+        `FK_VIOLATION: Respuesta de evaluación '${answer.id}' referencia assessmentId inexistente '${answer.assessmentId}'.`,
+      );
     }
   }
 
@@ -288,14 +330,18 @@ export function verifyBackupContent(serializedContent, options = {}) {
   const resourceIds = new Set((tables.contentResources || []).map((r) => r.id));
   for (const version of tables.contentVersions || []) {
     if (version.resourceId && !resourceIds.has(version.resourceId)) {
-      errors.push(`FK_VIOLATION: Versión '${version.id}' referencia resourceId inexistente '${version.resourceId}'.`);
+      errors.push(
+        `FK_VIOLATION: Versión '${version.id}' referencia resourceId inexistente '${version.resourceId}'.`,
+      );
     }
   }
 
   // 5. Foreign Key: QrPasses -> Assessments
   for (const qr of tables.qrPasses || []) {
     if (qr.assessmentId && !assessmentIds.has(qr.assessmentId)) {
-      errors.push(`FK_VIOLATION: Pase QR '${qr.id}' referencia assessmentId inexistente '${qr.assessmentId}'.`);
+      errors.push(
+        `FK_VIOLATION: Pase QR '${qr.id}' referencia assessmentId inexistente '${qr.assessmentId}'.`,
+      );
     }
   }
 
@@ -314,7 +360,9 @@ export function verifyBackupContent(serializedContent, options = {}) {
 export function restoreBackup(serializedContent, options = {}) {
   const verification = verifyBackupContent(serializedContent, options);
   if (!verification.valid) {
-    throw new Error(`RESTORE_ABORTED: La copia de seguridad falló la verificación de integridad:\n- ${verification.errors.join("\n- ")}`);
+    throw new Error(
+      `RESTORE_ABORTED: La copia de seguridad falló la verificación de integridad:\n- ${verification.errors.join("\n- ")}`,
+    );
   }
 
   const { payload } = verification;
@@ -322,14 +370,20 @@ export function restoreBackup(serializedContent, options = {}) {
 
   // Validar orden topológico de restauración
   const presentTables = Object.keys(tables);
-  const orderedTables = DEPENDENCY_RESTORATION_ORDER.filter((t) => presentTables.includes(t));
+  const orderedTables = DEPENDENCY_RESTORATION_ORDER.filter((t) =>
+    presentTables.includes(t),
+  );
 
   // Comprobar muestras sintéticas conocidas (sample check / Spec S2)
   const sampleChecks = {
     usersPresent: (tables.users || []).length > 0,
     consentsPresent: (tables.consents || []).length > 0,
     assessmentsPresent: (tables.assessments || []).length > 0,
-    rolesConformant: (tables.users || []).every((u) => ["STUDENT", "PSYCHOLOGIST", "CLINICAL_REVIEWER", "ADMIN"].includes(u.role)),
+    rolesConformant: (tables.users || []).every((u) =>
+      ["STUDENT", "PSYCHOLOGIST", "CLINICAL_REVIEWER", "ADMIN"].includes(
+        u.role,
+      ),
+    ),
   };
 
   const sampleCheckPassed = Object.values(sampleChecks).every(Boolean);
@@ -352,7 +406,9 @@ export function pruneExpiredBackups(options = {}) {
   const backupDir = options.backupDir || DEFAULT_BACKUP_DIR;
   const retentionDays = options.retentionDays || DEFAULT_RETENTION_DAYS;
   const retentionMs = retentionDays * 24 * 60 * 60 * 1000;
-  const now = options.simulatedNow ? new Date(options.simulatedNow).getTime() : Date.now();
+  const now = options.simulatedNow
+    ? new Date(options.simulatedNow).getTime()
+    : Date.now();
 
   if (!fs.existsSync(backupDir)) {
     return { prunedFiles: [], keptFiles: [], freedBytes: 0 };
@@ -364,7 +420,10 @@ export function pruneExpiredBackups(options = {}) {
   let freedBytes = 0;
 
   for (const file of files) {
-    if (!file.startsWith("backup-") || (!file.endsWith(".json") && !file.endsWith(".enc.json"))) {
+    if (
+      !file.startsWith("backup-") ||
+      (!file.endsWith(".json") && !file.endsWith(".enc.json"))
+    ) {
       continue;
     }
 
@@ -375,7 +434,10 @@ export function pruneExpiredBackups(options = {}) {
     let fileTime = stats.mtimeMs;
     const match = file.match(/backup-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})/);
     if (match) {
-      const parsedIso = match[1].replace(/T(\d{2})-(\d{2})-(\d{2})/, "T$1:$2:$3Z");
+      const parsedIso = match[1].replace(
+        /T(\d{2})-(\d{2})-(\d{2})/,
+        "T$1:$2:$3Z",
+      );
       const parsedTimestamp = new Date(parsedIso).getTime();
       if (!isNaN(parsedTimestamp)) {
         fileTime = parsedTimestamp;
@@ -403,7 +465,10 @@ export function pruneExpiredBackups(options = {}) {
 // -----------------------------------------------------------------------------------------
 // CLI Execution Handler
 // -----------------------------------------------------------------------------------------
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(__filename)
+) {
   const command = process.argv[2] || "help";
 
   if (command === "help") {
@@ -421,4 +486,3 @@ Comandos disponibles:
 
   console.log(`[CampusMente Backup Engine] Comando '${command}' finalizado.`);
 }
-

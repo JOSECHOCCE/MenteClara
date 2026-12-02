@@ -61,9 +61,8 @@ export class OrientationController {
   @HttpCode(HttpStatus.OK)
   async handleTask(
     @Param("taskCode") taskCode: string,
-    @Body() body: Record<string, unknown>
+    @Body() body: Record<string, unknown>,
   ): Promise<SafeOrientationResponse> {
     return this.orientationService.handleTaskRequest(taskCode, body ?? {});
   }
 }
-

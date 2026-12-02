@@ -174,7 +174,9 @@ export function validateAssessmentAnswerValue(
       );
     }
   } else if (!value.textValue || value.textValue.trim().length === 0) {
-    errors.push(`Debe proporcionar una opción válida o indicar preferencia de no responder para '${itemCode}'.`);
+    errors.push(
+      `Debe proporcionar una opción válida o indicar preferencia de no responder para '${itemCode}'.`,
+    );
   }
 
   return {
@@ -200,8 +202,11 @@ export function validateAssessmentCompleteness(
       continue;
     }
 
-    const hasNumeric = answer.numericValue !== undefined && answer.numericValue !== null;
-    const hasText = Boolean(answer.textValue && answer.textValue.trim().length > 0);
+    const hasNumeric =
+      answer.numericValue !== undefined && answer.numericValue !== null;
+    const hasText = Boolean(
+      answer.textValue && answer.textValue.trim().length > 0,
+    );
     const hasOptOut = Boolean(answer.isPreferNotToAnswer);
 
     if (!hasNumeric && !hasText && !hasOptOut) {
@@ -245,7 +250,9 @@ export function validateOptimisticRevision(
  * Validador puro para verificar si una evaluación puede ser descartada (CM-EVA-003 / RF-EVAL-08, S3)
  * Solo se permite descartar borradores en progreso (status === DRAFT).
  */
-export function canDiscardAssessment(currentStatus: AssessmentStatus | string): {
+export function canDiscardAssessment(
+  currentStatus: AssessmentStatus | string,
+): {
   allowed: boolean;
   reason?: string;
 } {
@@ -256,7 +263,8 @@ export function canDiscardAssessment(currentStatus: AssessmentStatus | string): 
   if (currentStatus === AssessmentStatus.DISCARDED) {
     return {
       allowed: false,
-      reason: "El borrador de evaluación ya ha sido descartado previamente (RF-EVAL-08).",
+      reason:
+        "El borrador de evaluación ya ha sido descartado previamente (RF-EVAL-08).",
     };
   }
 
@@ -326,7 +334,8 @@ export function validateAssessmentDraftIntegrity(
         continue;
       }
 
-      const hasNumeric = ans.numericValue !== undefined && ans.numericValue !== null;
+      const hasNumeric =
+        ans.numericValue !== undefined && ans.numericValue !== null;
       const hasText = Boolean(ans.textValue && ans.textValue.trim().length > 0);
       const hasOptOut = Boolean(ans.isPreferNotToAnswer);
 
@@ -443,7 +452,3 @@ export interface AssessmentDetailResponseDto {
   crisisGuidance?: ActiveCrisisGuidanceResponse;
   disclaimer: string;
 }
-
-
-
-

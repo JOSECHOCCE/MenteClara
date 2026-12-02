@@ -73,7 +73,10 @@ describe("ConsentService (CM-IDN-009 / RF-AUTH-06, RNF-PRI-02, HU-AUTH-04)", () 
       record: vi.fn().mockResolvedValue(undefined),
     };
 
-    service = new ConsentService(mockPrisma as PrismaService, mockAudit as AuditService);
+    service = new ConsentService(
+      mockPrisma as PrismaService,
+      mockAudit as AuditService,
+    );
   });
 
   describe("getActiveConsents y getUserConsentSummary", () => {
@@ -102,7 +105,9 @@ describe("ConsentService (CM-IDN-009 / RF-AUTH-06, RNF-PRI-02, HU-AUTH-04)", () 
 
       const result = await service.getActiveConsents("user-estudiante-1");
 
-      const general = result.find((r) => r.code === ConsentCode.GENERAL_PRIVACY);
+      const general = result.find(
+        (r) => r.code === ConsentCode.GENERAL_PRIVACY,
+      );
       expect(general?.accepted).toBe(true);
       expect(general?.acceptedAt).toEqual(new Date("2026-10-01T12:00:00Z"));
 
@@ -132,7 +137,9 @@ describe("ConsentService (CM-IDN-009 / RF-AUTH-06, RNF-PRI-02, HU-AUTH-04)", () 
 
       const result = await service.getActiveConsents("user-estudiante-1");
 
-      const general = result.find((r) => r.code === ConsentCode.GENERAL_PRIVACY);
+      const general = result.find(
+        (r) => r.code === ConsentCode.GENERAL_PRIVACY,
+      );
       expect(general?.version).toBe("2.0");
       expect(general?.accepted).toBe(false); // No está aceptada la 2.0 vigente!
     });

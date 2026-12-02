@@ -12,7 +12,8 @@ export type EmbeddingModel = "text-embedding-004" | "synthetic-hash-768";
 
 export type ChunkStatus = "ACTIVE" | "STALE" | "ARCHIVED";
 export type EmbeddingJobType = "INDEX" | "REPLACE" | "ARCHIVE";
-export type EmbeddingJobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+export type EmbeddingJobStatus =
+  "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 
 export interface EmbeddingModelMetadata {
   provider: "google" | "synthetic";
@@ -22,20 +23,25 @@ export interface EmbeddingModelMetadata {
   description: string;
 }
 
-export const EMBEDDING_SUPPORTED_MODELS: Record<EmbeddingModel, EmbeddingModelMetadata> = {
+export const EMBEDDING_SUPPORTED_MODELS: Record<
+  EmbeddingModel,
+  EmbeddingModelMetadata
+> = {
   "text-embedding-004": {
     provider: "google",
     dimension: 768,
     isMock: false,
     maxInputTokens: 2048,
-    description: "Modelo multilingüe de Google optimizado para recuperación semántica (RAG)",
+    description:
+      "Modelo multilingüe de Google optimizado para recuperación semántica (RAG)",
   },
   "synthetic-hash-768": {
     provider: "synthetic",
     dimension: 768,
     isMock: true,
     maxInputTokens: 2048,
-    description: "Generador sintético determinista de 768 dimensiones para pruebas y CI (MOCK_SYNTHETIC)",
+    description:
+      "Generador sintético determinista de 768 dimensiones para pruebas y CI (MOCK_SYNTHETIC)",
   },
 };
 
@@ -50,7 +56,9 @@ export class EmbeddingDimensionMismatchError extends Error {
 
 export class EmbeddingPayloadProhibitedError extends Error {
   constructor(reason: string) {
-    super(`[Embedding Privacy Violation] Carga prohibida para embeddings: ${reason}`);
+    super(
+      `[Embedding Privacy Violation] Carga prohibida para embeddings: ${reason}`,
+    );
     this.name = "EmbeddingPayloadProhibitedError";
   }
 }
@@ -58,7 +66,9 @@ export class EmbeddingPayloadProhibitedError extends Error {
 export function getEmbeddingModelConfig(model: string): EmbeddingModelMetadata {
   const config = EMBEDDING_SUPPORTED_MODELS[model as EmbeddingModel];
   if (!config) {
-    throw new Error(`[Embedding Error] El modelo '${model}' no está soportado en CampusMente.`);
+    throw new Error(
+      `[Embedding Error] El modelo '${model}' no está soportado en CampusMente.`,
+    );
   }
   return config;
 }
@@ -72,7 +82,11 @@ export function assertEmbeddingDimensionCompatible(
 ): void {
   const config = getEmbeddingModelConfig(model);
   if (config.dimension !== dimension) {
-    throw new EmbeddingDimensionMismatchError(model, config.dimension, dimension);
+    throw new EmbeddingDimensionMismatchError(
+      model,
+      config.dimension,
+      dimension,
+    );
   }
 }
 
@@ -112,7 +126,9 @@ export function assertEmbeddingsPayloadAllowed(
   metadata?: Record<string, unknown>,
 ): void {
   if (typeof text !== "string" || text.trim().length === 0) {
-    throw new EmbeddingPayloadProhibitedError("El texto a vectorizar no puede estar vacío.");
+    throw new EmbeddingPayloadProhibitedError(
+      "El texto a vectorizar no puede estar vacío.",
+    );
   }
 
   for (const pattern of PROHIBITED_PAYLOAD_PATTERNS) {
@@ -187,7 +203,9 @@ export function computeSyntheticEmbedding(
  */
 export function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length === 0) {
-    throw new Error("Los vectores deben tener la misma dimensión no nula para calcular similitud.");
+    throw new Error(
+      "Los vectores deben tener la misma dimensión no nula para calcular similitud.",
+    );
   }
   let dotProduct = 0;
   let normA = 0;
@@ -228,7 +246,9 @@ export interface ValidationResult<T> {
   error?: string;
 }
 
-export function validateEmbeddingRequestDto(data: unknown): ValidationResult<EmbeddingRequestDto> {
+export function validateEmbeddingRequestDto(
+  data: unknown,
+): ValidationResult<EmbeddingRequestDto> {
   if (!data || typeof data !== "object") {
     return { success: false, error: "La carga debe ser un objeto válido" };
   }
@@ -237,7 +257,10 @@ export function validateEmbeddingRequestDto(data: unknown): ValidationResult<Emb
     return { success: false, error: "El texto no puede estar vacío" };
   }
   if (text.length > 8192) {
-    return { success: false, error: "El texto excede la longitud máxima permitida (8192 caracteres)" };
+    return {
+      success: false,
+      error: "El texto excede la longitud máxima permitida (8192 caracteres)",
+    };
   }
 
   const selectedModel = (model || DEFAULT_EMBEDDING_MODEL) as EmbeddingModel;
@@ -245,8 +268,12 @@ export function validateEmbeddingRequestDto(data: unknown): ValidationResult<Emb
     return { success: false, error: `Modelo no soportado: '${model}'` };
   }
 
-  const selectedPurpose = (purpose || "INDEX_CONTENT") as "INDEX_CONTENT" | "QUERY_CONTEXT";
-  if (selectedPurpose !== "INDEX_CONTENT" && selectedPurpose !== "QUERY_CONTEXT") {
+  const selectedPurpose = (purpose || "INDEX_CONTENT") as
+    "INDEX_CONTENT" | "QUERY_CONTEXT";
+  if (
+    selectedPurpose !== "INDEX_CONTENT" &&
+    selectedPurpose !== "QUERY_CONTEXT"
+  ) {
     return { success: false, error: `Propósito no soportado: '${purpose}'` };
   }
 
@@ -260,13 +287,21 @@ export function validateEmbeddingRequestDto(data: unknown): ValidationResult<Emb
   };
 }
 
-export function validateEmbeddingResultDto(data: unknown): ValidationResult<EmbeddingResultDto> {
+export function validateEmbeddingResultDto(
+  data: unknown,
+): ValidationResult<EmbeddingResultDto> {
   if (!data || typeof data !== "object") {
     return { success: false, error: "El resultado debe ser un objeto válido" };
   }
-  const { embedding, model, dimension, tokenCount, isMock } = data as Record<string, unknown>;
+  const { embedding, model, dimension, tokenCount, isMock } = data as Record<
+    string,
+    unknown
+  >;
 
-  if (!Array.isArray(embedding) || embedding.length !== DEFAULT_EMBEDDING_DIMENSION) {
+  if (
+    !Array.isArray(embedding) ||
+    embedding.length !== DEFAULT_EMBEDDING_DIMENSION
+  ) {
     return {
       success: false,
       error: `El vector de embedding debe contener exactamente ${DEFAULT_EMBEDDING_DIMENSION} dimensiones`,
@@ -359,7 +394,9 @@ export function splitTextIntoChunks(
         if (!trimmedSentence) continue;
 
         if (currentChunk.length + trimmedSentence.length + 1 <= maxChars) {
-          currentChunk = currentChunk ? `${currentChunk} ${trimmedSentence}` : trimmedSentence;
+          currentChunk = currentChunk
+            ? `${currentChunk} ${trimmedSentence}`
+            : trimmedSentence;
         } else {
           if (currentChunk) chunks.push(currentChunk);
           currentChunk = trimmedSentence;
@@ -367,7 +404,9 @@ export function splitTextIntoChunks(
       }
     } else {
       if (currentChunk.length + trimmedPara.length + 2 <= maxChars) {
-        currentChunk = currentChunk ? `${currentChunk}\n\n${trimmedPara}` : trimmedPara;
+        currentChunk = currentChunk
+          ? `${currentChunk}\n\n${trimmedPara}`
+          : trimmedPara;
       } else {
         if (currentChunk) chunks.push(currentChunk);
         currentChunk = trimmedPara;
@@ -400,11 +439,7 @@ export function assertNoMixedEmbeddings(
     );
   }
   if (queryDim !== chunkDim) {
-    throw new EmbeddingDimensionMismatchError(
-      queryModel,
-      queryDim,
-      chunkDim,
-    );
+    throw new EmbeddingDimensionMismatchError(queryModel, queryDim, chunkDim);
   }
 }
 

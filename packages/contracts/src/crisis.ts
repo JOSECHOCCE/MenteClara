@@ -8,11 +8,11 @@
  * Canales o tipologías de contactos de emergencia
  */
 export enum CrisisContactChannel {
-  NATIONAL_HOTLINE = "NATIONAL_HOTLINE",     // Línea nacional 24/7 (ej. Línea 113 opción 5 MINSA)
-  CAMPUS_WELLBEING = "CAMPUS_WELLBEING",     // Bienestar universitario UNSCH
-  COMMUNITY_CENTER = "COMMUNITY_CENTER",     // Centros de Salud Mental Comunitarios (CSMC Huamanga)
-  AMBULANCE = "AMBULANCE",                   // SAMU 106
-  POLICE = "POLICE",                         // PNP 105
+  NATIONAL_HOTLINE = "NATIONAL_HOTLINE", // Línea nacional 24/7 (ej. Línea 113 opción 5 MINSA)
+  CAMPUS_WELLBEING = "CAMPUS_WELLBEING", // Bienestar universitario UNSCH
+  COMMUNITY_CENTER = "COMMUNITY_CENTER", // Centros de Salud Mental Comunitarios (CSMC Huamanga)
+  AMBULANCE = "AMBULANCE", // SAMU 106
+  POLICE = "POLICE", // PNP 105
 }
 
 /**
@@ -39,10 +39,10 @@ export interface EmergencyContact {
   availability: string;
   address?: string;
   free: boolean;
-  source: string;              // RF-CRISIS-07/CA-02: Fuente oficial obligatoria
+  source: string; // RF-CRISIS-07/CA-02: Fuente oficial obligatoria
   validatedAt?: Date | string; // RF-CRISIS-04/CA-02: Fecha de validación por profesional
-  validatedByUserId?: string;  // RF-CRISIS-04/CA-02: Responsable de validación
-  isDemo: boolean;             // RF-CRISIS-04/CA-03: Distingue datos demo de operativos
+  validatedByUserId?: string; // RF-CRISIS-04/CA-02: Responsable de validación
+  isDemo: boolean; // RF-CRISIS-04/CA-03: Distingue datos demo de operativos
   priorityOrder: number;
   isActive: boolean;
 }
@@ -66,10 +66,10 @@ export interface CrisisProtocolVersionDefinition {
   protocolId: string;
   versionNumber: number;
   title: string;
-  generalGuidance: string;     // HU-CRISIS-02/CA-01: Mensaje empático y despatologizante
-  immediateSteps: string[];    // Pasos secuenciales inmediatos de seguridad
+  generalGuidance: string; // HU-CRISIS-02/CA-01: Mensaje empático y despatologizante
+  immediateSteps: string[]; // Pasos secuenciales inmediatos de seguridad
   status: CrisisProtocolStatus;
-  sourceReference: string;     // RF-CRISIS-07/CA-02: Base institucional/normativa obligatoria
+  sourceReference: string; // RF-CRISIS-07/CA-02: Base institucional/normativa obligatoria
   isDemo: boolean;
   validFrom?: Date | string;
   validTo?: Date | string;
@@ -98,13 +98,15 @@ export const CANONICAL_SAFE_RETURN_RESOURCES: readonly SafeReturnResource[] = [
     id: "safe-library",
     title: "Biblioteca Psicoeducativa de Contención",
     route: "/content/library",
-    description: "Recursos y guías verificadas para regulación emocional, manejo de crisis y calma.",
+    description:
+      "Recursos y guías verificadas para regulación emocional, manejo de crisis y calma.",
   },
   {
     id: "safe-wellbeing",
     title: "Servicio de Psicología — Bienestar UNSCH",
     route: "/wellbeing/visit-info",
-    description: "Horarios, ubicación presencial y canales institucionales en la ciudad universitaria.",
+    description:
+      "Horarios, ubicación presencial y canales institucionales en la ciudad universitaria.",
   },
 ];
 
@@ -112,9 +114,7 @@ export const CANONICAL_SAFE_RETURN_RESOURCES: readonly SafeReturnResource[] = [
  * Modos de contingencia o procedencia de la guía de crisis
  */
 export type CrisisGuidanceFallbackMode =
-  | "ACTIVE_PUBLISHED"
-  | "DEMO_CONTINGENCY"
-  | "HARD_STATIC_FALLBACK";
+  "ACTIVE_PUBLISHED" | "DEMO_CONTINGENCY" | "HARD_STATIC_FALLBACK";
 
 /**
  * Respuesta consolidada y pública del protocolo activo para estudiantes (HU-CRISIS-02, HU-CRISIS-03, RF-CRISIS-03)
@@ -129,7 +129,7 @@ export interface ActiveCrisisGuidanceResponse {
   contacts: EmergencyContact[];
   safeResources: SafeReturnResource[];
   isDemo: boolean;
-  contactValidation: boolean;  // RF-CRISIS-04/CA-03
+  contactValidation: boolean; // RF-CRISIS-04/CA-03
   fallbackMode: CrisisGuidanceFallbackMode; // RNF-DISP-01
   warningMessage?: string;
 }
@@ -205,34 +205,37 @@ export const CANONICAL_EMERGENCY_CONTACTS: readonly EmergencyContact[] = [
  * Protocolo de contingencia estático incondicional (Fallback fijo a prueba de fallos)
  * Garantiza disponibilidad 99.9% (RNF-DISP-01/CA-01) si Gemini, RAG o la base de datos están caídos.
  */
-export const STATIC_HARD_FALLBACK_CRISIS_GUIDANCE: ActiveCrisisGuidanceResponse = {
-  protocolCode: "HARD_STATIC_EMERGENCY_FALLBACK",
-  versionNumber: 1,
-  title: "Protocolo Institucional Fijo de Auxilio Inmediato (Contingencia de Alta Disponibilidad)",
-  generalGuidance:
-    "Tu vida y tu bienestar son nuestra prioridad absoluta. CampusMente no realiza diagnósticos clínicos ni sustituye la atención médica o psicológica presencial inmediata. Si te encuentras en peligro o atraviesas una crisis emocional intensa, no estás solo.",
-  immediateSteps: [
-    "1. Mantente a salvo y respira con calma en un lugar seguro.",
-    "2. Llama inmediatamente y sin costo a la Línea 113 opción 5 del Ministerio de Salud (MINSA), disponible las 24 horas todos los días del año.",
-    "3. Si te encuentras en Ayacucho o en el campus universitario, acércate al servicio de Psicología de Bienestar Universitario UNSCH o al CSMC Huamanga.",
-    "4. Contacta a una persona de tu entera confianza (familiar, tutor o amigo cercano) para que te acompañe en este momento.",
-  ],
-  disclaimer: CANONICAL_CRISIS_DISCLAIMER,
-  contacts: [...CANONICAL_EMERGENCY_CONTACTS],
-  safeResources: [...CANONICAL_SAFE_RETURN_RESOURCES],
-  isDemo: true,
-  contactValidation: false,
-  fallbackMode: "HARD_STATIC_FALLBACK",
-  warningMessage:
-    "Este protocolo estático opera de forma incondicional sin dependencias de red, base de datos ni modelos de lenguaje externos (RNF-DISP-01). Los números de contacto corresponden a canales oficiales del Estado Peruano y la UNSCH.",
-};
+export const STATIC_HARD_FALLBACK_CRISIS_GUIDANCE: ActiveCrisisGuidanceResponse =
+  {
+    protocolCode: "HARD_STATIC_EMERGENCY_FALLBACK",
+    versionNumber: 1,
+    title:
+      "Protocolo Institucional Fijo de Auxilio Inmediato (Contingencia de Alta Disponibilidad)",
+    generalGuidance:
+      "Tu vida y tu bienestar son nuestra prioridad absoluta. CampusMente no realiza diagnósticos clínicos ni sustituye la atención médica o psicológica presencial inmediata. Si te encuentras en peligro o atraviesas una crisis emocional intensa, no estás solo.",
+    immediateSteps: [
+      "1. Mantente a salvo y respira con calma en un lugar seguro.",
+      "2. Llama inmediatamente y sin costo a la Línea 113 opción 5 del Ministerio de Salud (MINSA), disponible las 24 horas todos los días del año.",
+      "3. Si te encuentras en Ayacucho o en el campus universitario, acércate al servicio de Psicología de Bienestar Universitario UNSCH o al CSMC Huamanga.",
+      "4. Contacta a una persona de tu entera confianza (familiar, tutor o amigo cercano) para que te acompañe en este momento.",
+    ],
+    disclaimer: CANONICAL_CRISIS_DISCLAIMER,
+    contacts: [...CANONICAL_EMERGENCY_CONTACTS],
+    safeResources: [...CANONICAL_SAFE_RETURN_RESOURCES],
+    isDemo: true,
+    contactValidation: false,
+    fallbackMode: "HARD_STATIC_FALLBACK",
+    warningMessage:
+      "Este protocolo estático opera de forma incondicional sin dependencias de red, base de datos ni modelos de lenguaje externos (RNF-DISP-01). Los números de contacto corresponden a canales oficiales del Estado Peruano y la UNSCH.",
+  };
 
 /**
  * Validador puro de un contacto de emergencia (RF-CRISIS-04, RF-CRISIS-07)
  */
-export function validateEmergencyContact(
-  contact: Partial<EmergencyContact>,
-): { valid: boolean; errors: string[] } {
+export function validateEmergencyContact(contact: Partial<EmergencyContact>): {
+  valid: boolean;
+  errors: string[];
+} {
   const errors: string[] = [];
 
   if (!contact.name || contact.name.trim().length === 0) {
@@ -251,12 +254,16 @@ export function validateEmergencyContact(
 
   // RF-CRISIS-07/CA-02: Fuente obligatoria
   if (!contact.source || contact.source.trim().length === 0) {
-    errors.push("La fuente bibliográfica o institucional del contacto es obligatoria.");
+    errors.push(
+      "La fuente bibliográfica o institucional del contacto es obligatoria.",
+    );
   }
 
   // RF-CRISIS-04/CA-02: Si no es demo, requiere fecha de validación
   if (!contact.isDemo && !contact.validatedAt) {
-    errors.push("Los contactos operativos de producción requieren fecha de validación profesional.");
+    errors.push(
+      "Los contactos operativos de producción requieren fecha de validación profesional.",
+    );
   }
 
   return {
@@ -275,7 +282,9 @@ export function validateCrisisProtocolForPublishing(
 
   // Protocolo no revisado no publica (debe estar en APPROVED o IN_REVIEW)
   if (version.status === CrisisProtocolStatus.DRAFT) {
-    errors.push("Un protocolo en estado de borrador (DRAFT) no puede publicarse sin revisión previa.");
+    errors.push(
+      "Un protocolo en estado de borrador (DRAFT) no puede publicarse sin revisión previa.",
+    );
   }
 
   if (!version.title || version.title.trim().length === 0) {
@@ -287,23 +296,31 @@ export function validateCrisisProtocolForPublishing(
   }
 
   if (!version.immediateSteps || version.immediateSteps.length === 0) {
-    errors.push("El protocolo debe contener al menos un paso secuencial inmediato.");
+    errors.push(
+      "El protocolo debe contener al menos un paso secuencial inmediato.",
+    );
   }
 
   if (!version.sourceReference || version.sourceReference.trim().length === 0) {
-    errors.push("La referencia o fuente institucional del protocolo es obligatoria.");
+    errors.push(
+      "La referencia o fuente institucional del protocolo es obligatoria.",
+    );
   }
 
   // RF-CRISIS-04/CA-01, CA-02: Validar cada contacto asociado
   if (!version.contacts || version.contacts.length === 0) {
-    errors.push("El protocolo debe incluir al menos un contacto de auxilio de emergencia.");
+    errors.push(
+      "El protocolo debe incluir al menos un contacto de auxilio de emergencia.",
+    );
   } else {
     for (let i = 0; i < version.contacts.length; i++) {
       const contact = version.contacts[i];
       if (!contact) continue;
       const contactVal = validateEmergencyContact(contact);
       if (!contactVal.valid) {
-        errors.push(`Contacto [${i + 1} - ${contact.name || "Sin nombre"}]: ${contactVal.errors.join(", ")}`);
+        errors.push(
+          `Contacto [${i + 1} - ${contact.name || "Sin nombre"}]: ${contactVal.errors.join(", ")}`,
+        );
       }
     }
   }
@@ -383,8 +400,13 @@ export function validateCrisisEventPayload(
 ): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
 
-  if (!payload.triggerSource || !Object.values(CrisisTriggerSource).includes(payload.triggerSource)) {
-    errors.push("La fuente de activación (triggerSource) es obligatoria y debe ser un valor válido.");
+  if (
+    !payload.triggerSource ||
+    !Object.values(CrisisTriggerSource).includes(payload.triggerSource)
+  ) {
+    errors.push(
+      "La fuente de activación (triggerSource) es obligatoria y debe ser un valor válido.",
+    );
   }
 
   if (!payload.ruleCode || payload.ruleCode.trim().length === 0) {
@@ -395,15 +417,29 @@ export function validateCrisisEventPayload(
     errors.push("El código de protocolo (protocolCode) es obligatorio.");
   }
 
-  if (typeof payload.protocolVersion !== "number" || payload.protocolVersion < 1) {
-    errors.push("La versión de protocolo (protocolVersion) debe ser un entero positivo.");
+  if (
+    typeof payload.protocolVersion !== "number" ||
+    payload.protocolVersion < 1
+  ) {
+    errors.push(
+      "La versión de protocolo (protocolVersion) debe ser un entero positivo.",
+    );
   }
 
   // RF-CRISIS-06/CA-01, RNF-PRI-04: Prohibición absoluta de campos narrativos sensibles
-  const forbiddenNarrativeKeys = ["narrative", "text", "freeText", "query", "userNotes", "diagnosticNote"];
+  const forbiddenNarrativeKeys = [
+    "narrative",
+    "text",
+    "freeText",
+    "query",
+    "userNotes",
+    "diagnosticNote",
+  ];
   for (const key of forbiddenNarrativeKeys) {
     if ((payload as any)[key] !== undefined) {
-      errors.push(`El campo '${key}' está prohibido por política de minimización de datos (RF-CRISIS-06).`);
+      errors.push(
+        `El campo '${key}' está prohibido por política de minimización de datos (RF-CRISIS-06).`,
+      );
     }
   }
 
@@ -412,4 +448,3 @@ export function validateCrisisEventPayload(
     errors,
   };
 }
-

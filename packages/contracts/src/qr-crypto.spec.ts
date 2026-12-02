@@ -53,7 +53,9 @@ describe("QR Cryptography Contracts (CM-QRP-003 / S4)", () => {
       ).toThrow(/TOKEN_PII_LEAK/);
 
       expect(() =>
-        assertTokenContainsNoPiiOrHealthData("https://campusmente.unsch.edu.pe/qr/123"),
+        assertTokenContainsNoPiiOrHealthData(
+          "https://campusmente.unsch.edu.pe/qr/123",
+        ),
       ).toThrow(/TOKEN_PII_LEAK/);
     });
   });

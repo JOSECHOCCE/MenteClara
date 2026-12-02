@@ -178,7 +178,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       },
       consentVersion: {
         findFirst: async ({ where }: any) => {
-          if (where.code === "GENERAL_PRIVACY" && where.status === "PUBLISHED") {
+          if (
+            where.code === "GENERAL_PRIVACY" &&
+            where.status === "PUBLISHED"
+          ) {
             return {
               id: consentVersionId,
               code: "GENERAL_PRIVACY",
@@ -193,7 +196,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       },
       userConsent: {
         findFirst: async ({ where }: any) => {
-          return inMemoryConsents.get(`${where.userId}_${where.consentVersionId}`) || null;
+          return (
+            inMemoryConsents.get(`${where.userId}_${where.consentVersionId}`) ||
+            null
+          );
         },
       },
       clinicalInstrument: {
@@ -248,11 +254,13 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       assessment: {
         create: async ({ data }: any) => {
           const id = `assessment-${Date.now()}-${Math.random()}`;
-          const instrumentsCreated = (data.instruments?.create || []).map((b: any) => ({
-            id: `inst-bind-${Date.now()}-${Math.random()}`,
-            assessmentId: id,
-            ...b,
-          }));
+          const instrumentsCreated = (data.instruments?.create || []).map(
+            (b: any) => ({
+              id: `inst-bind-${Date.now()}-${Math.random()}`,
+              assessmentId: id,
+              ...b,
+            }),
+          );
           const record = {
             id,
             userId: data.userId,
@@ -280,14 +288,22 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
             list = list.filter((a: any) => a.userId === where.userId);
           }
           if (orderBy?.createdAt === "desc") {
-            list.sort((a, b) => (b.createdAt?.getTime?.() ?? 0) - (a.createdAt?.getTime?.() ?? 0));
+            list.sort(
+              (a, b) =>
+                (b.createdAt?.getTime?.() ?? 0) -
+                (a.createdAt?.getTime?.() ?? 0),
+            );
           }
           return list;
         },
         update: async ({ where, data }: any) => {
           const assessment = inMemoryAssessments.get(where.id);
           if (!assessment) return null;
-          if (data.revision && typeof data.revision === "object" && data.revision.increment) {
+          if (
+            data.revision &&
+            typeof data.revision === "object" &&
+            data.revision.increment
+          ) {
             assessment.revision += data.revision.increment;
           } else if (typeof data.revision === "number") {
             assessment.revision = data.revision;
@@ -316,7 +332,9 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       },
       assessmentAnswer: {
         upsert: async ({ where, create, update }: any) => {
-          const assessment = inMemoryAssessments.get(where.assessmentId_itemCode.assessmentId);
+          const assessment = inMemoryAssessments.get(
+            where.assessmentId_itemCode.assessmentId,
+          );
           if (!assessment) return null;
           const existingIdx = assessment.answers.findIndex(
             (a: any) => a.itemCode === where.assessmentId_itemCode.itemCode,
@@ -378,13 +396,18 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("2. Retorna 422 CONSENT_REQUIRED si el estudiante no tiene consentimiento vigente aceptado (HU-EVAL-01/CA-02)", async () => {
       const res = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentNoConsentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentNoConsentToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({})
         .expect(422);
 
       expect(res.body.error.code).toBe("CONSENT_REQUIRED");
-      expect(res.body.error.message).toContain("consentimiento informado vigente");
+      expect(res.body.error.message).toContain(
+        "consentimiento informado vigente",
+      );
     });
   });
 
@@ -394,7 +417,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("3. Crea exitosamente borrador asociándolo al estudiante autenticado (RF-EVAL-01/CA-01)", async () => {
       const res = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7"] })
         .expect(201);
@@ -418,12 +444,16 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.fixedInstruments).toBeInstanceOf(Array);
       expect(res.body.fixedInstruments.length).toBe(2);
 
-      const phq9Binding = res.body.fixedInstruments.find((i: any) => i.instrumentCode === "PHQ9");
+      const phq9Binding = res.body.fixedInstruments.find(
+        (i: any) => i.instrumentCode === "PHQ9",
+      );
       expect(phq9Binding).toBeDefined();
       expect(phq9Binding.instrumentVersionNumber).toBe(1);
       expect(phq9Binding.ruleVersionNumber).toBe(1);
 
-      const gad7Binding = res.body.fixedInstruments.find((i: any) => i.instrumentCode === "GAD7");
+      const gad7Binding = res.body.fixedInstruments.find(
+        (i: any) => i.instrumentCode === "GAD7",
+      );
       expect(gad7Binding).toBeDefined();
       expect(gad7Binding.instrumentVersionNumber).toBe(1);
       expect(gad7Binding.ruleVersionNumber).toBe(1);
@@ -431,7 +461,9 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
     it("5. Registra evento de auditoría ASSESSMENT_DRAFT_CREATED", async () => {
       const auditEvents = Array.from(inMemoryAudit.values());
-      const draftAudit = auditEvents.find((e) => e.action === "ASSESSMENT_DRAFT_CREATED");
+      const draftAudit = auditEvents.find(
+        (e) => e.action === "ASSESSMENT_DRAFT_CREATED",
+      );
 
       expect(draftAudit).toBeDefined();
       expect(draftAudit.actorId).toBe(studentAId);
@@ -445,7 +477,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     beforeAll(async () => {
       const res = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({})
         .expect(201);
@@ -488,7 +523,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     beforeAll(async () => {
       const res = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7"] })
         .expect(201);
@@ -501,7 +539,9 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
         .patch(`/assessments/drafts/${progressiveDraftId}`)
         .send({
           expectedRevision: 1,
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 },
+          ],
         })
         .expect(401);
     });
@@ -509,11 +549,16 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("10. Retorna 404 si el borrador a actualizar no existe", async () => {
       await request(app.getHttpServer())
         .patch("/assessments/drafts/draft-inexistente-404")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 },
+          ],
         })
         .expect(404);
     });
@@ -521,11 +566,16 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("11. Impide que Student B modifique el borrador de Student A (Anti-IDOR / 403 Forbidden)", async () => {
       const res = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${progressiveDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentBToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 2 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 2 },
+          ],
         })
         .expect(403);
 
@@ -535,11 +585,16 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("12. Rechaza valores numéricos fuera del rango [0..3] con 400 Bad Request", async () => {
       await request(app.getHttpServer())
         .patch(`/assessments/drafts/${progressiveDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 5 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 5 },
+          ],
         })
         .expect(400);
     });
@@ -547,7 +602,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("13. Guarda progresivamente respuestas parciales e incrementa revisión (RF-EVAL-01/CA-03, HU-EVAL-03)", async () => {
       const res = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${progressiveDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
@@ -572,7 +630,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("14. Retomar conserva respuestas previas y permite actualizar ítems existentes o nuevos (S2, HU-EVAL-03)", async () => {
       const res = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${progressiveDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 2,
@@ -597,27 +658,39 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("15. Rechaza con 409 Conflict cuando se envía una revisión obsoleta (Concurrencia Optimista / S2, RF-EVAL-05)", async () => {
       const res = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${progressiveDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1, // La revisión actual en el servidor es 3
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_3", numericValue: 1 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_3", numericValue: 1 },
+          ],
         })
         .expect(409);
 
       expect(res.body.error.code).toBe("OPTIMISTIC_CONCURRENCY_CONFLICT");
-      expect(res.body.error.message).toContain("Conflicto de concurrencia optimista");
+      expect(res.body.error.message).toContain(
+        "Conflicto de concurrencia optimista",
+      );
       expect(res.body.error.message).toContain("RF-EVAL-05/CA-02");
     });
 
     it("16. Detecta señal crítica en borrador parcial (phq9_9 > 0) sin emitir score final prematuro (DEC-P02, RF-CRISIS-01/CA-01)", async () => {
       const res = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${progressiveDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 3,
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_9", numericValue: 2 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_9", numericValue: 2 },
+          ],
         })
         .expect(200);
 
@@ -627,7 +700,9 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
       // Verifica evento de auditoría de señal crítica
       const auditEvents = Array.from(inMemoryAudit.values());
-      const criticalAudit = auditEvents.find((e) => e.action === "CRITICAL_SIGNAL_DETECTED");
+      const criticalAudit = auditEvents.find(
+        (e) => e.action === "CRITICAL_SIGNAL_DETECTED",
+      );
       expect(criticalAudit).toBeDefined();
       expect(criticalAudit.metadata.triggerItemCode).toBe("phq9_9");
       expect(criticalAudit.metadata.isPartialDraft).toBe(true);
@@ -655,7 +730,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 1. Borrador que será descartado
       const res1 = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9"] })
         .expect(201);
@@ -664,7 +742,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 2. Evaluación simulada en estado PROCESSED
       const res2 = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["GAD7"] })
         .expect(201);
@@ -684,7 +765,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("19. Retorna 404 Not Found si el borrador a descartar no existe", async () => {
       await request(app.getHttpServer())
         .delete("/assessments/drafts/draft-inexistente-404")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(404);
     });
@@ -692,7 +776,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("20. Impide que Student B descarte el borrador de Student A (Anti-IDOR / 403 Forbidden / HU-EVAL-04)", async () => {
       const res = await request(app.getHttpServer())
         .delete(`/assessments/drafts/${discardableDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentBToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(403);
 
@@ -702,29 +789,41 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("21. Falla al intentar descartar una evaluación ya procesada (PROCESSED) (409 Conflict / S3)", async () => {
       const res = await request(app.getHttpServer())
         .delete(`/assessments/drafts/${processedDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(409);
 
       expect(res.body.error.code).toBe("INVALID_ASSESSMENT_STATUS");
-      expect(res.body.error.message).toContain("No se puede descartar una evaluación en estado 'PROCESSED'");
+      expect(res.body.error.message).toContain(
+        "No se puede descartar una evaluación en estado 'PROCESSED'",
+      );
     });
 
     it("22. El estudiante propietario descarta exitosamente su borrador en progreso (RF-EVAL-08, HU-EVAL-04, S3)", async () => {
       const res = await request(app.getHttpServer())
         .delete(`/assessments/drafts/${discardableDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(200);
 
       expect(res.body.id).toBe(discardableDraftId);
       expect(res.body.status).toBe(AssessmentStatus.DISCARDED);
       expect(res.body.discardedAt).toBeDefined();
-      expect(res.body.message).toContain("Borrador de evaluación descartado exitosamente");
+      expect(res.body.message).toContain(
+        "Borrador de evaluación descartado exitosamente",
+      );
 
       // Verifica evento de auditoría
       const auditEvents = Array.from(inMemoryAudit.values());
-      const discardAudit = auditEvents.find((e) => e.action === "ASSESSMENT_DRAFT_DISCARDED");
+      const discardAudit = auditEvents.find(
+        (e) => e.action === "ASSESSMENT_DRAFT_DISCARDED",
+      );
       expect(discardAudit).toBeDefined();
       expect(discardAudit.actorId).toBe(studentAId);
       expect(discardAudit.entityId).toBe(discardableDraftId);
@@ -733,27 +832,39 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("23. Falla con 409 Conflict si se intenta descartar un borrador que ya fue descartado previamente", async () => {
       const res = await request(app.getHttpServer())
         .delete(`/assessments/drafts/${discardableDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(409);
 
       expect(res.body.error.code).toBe("INVALID_ASSESSMENT_STATUS");
-      expect(res.body.error.message).toContain("ya ha sido descartado previamente");
+      expect(res.body.error.message).toContain(
+        "ya ha sido descartado previamente",
+      );
     });
 
     it("24. Impide guardar respuestas (PATCH) en una evaluación descartada (409 Conflict)", async () => {
       const res = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${discardableDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
-          answers: [{ instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 }],
+          answers: [
+            { instrumentCode: "PHQ9", itemCode: "phq9_1", numericValue: 1 },
+          ],
         })
         .expect(409);
 
       expect(res.body.error.code).toBe("INVALID_ASSESSMENT_STATUS");
-      expect(res.body.error.message).toContain("Solo se pueden guardar respuestas en evaluaciones con estado DRAFT");
+      expect(res.body.error.message).toContain(
+        "Solo se pueden guardar respuestas en evaluaciones con estado DRAFT",
+      );
     });
 
     it("25. La consulta del borrador descartado refleja status DISCARDED y discardedAt sin aplicar nuevos umbrales ni scores (S3)", async () => {
@@ -777,7 +888,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     beforeAll(async () => {
       const res = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7", "COMPLEMENTARY"] })
         .expect(201);
@@ -818,24 +932,55 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.missingRequiredItems).toContain("gad7_7");
       expect(res.body.instruments).toHaveLength(3);
 
-      const phq9Status = res.body.instruments.find((i: any) => i.instrumentCode === "PHQ9");
+      const phq9Status = res.body.instruments.find(
+        (i: any) => i.instrumentCode === "PHQ9",
+      );
       expect(phq9Status.isComplete).toBe(false);
       expect(phq9Status.totalRequired).toBe(9);
       expect(phq9Status.answeredCount).toBe(0);
     });
 
     it("30. Valida completitud exitosa cuando se completan todos los ítems obligatorios (RF-EVAL-06/CA-02, S4)", async () => {
-      const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
-      const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+      const phq9Items = [
+        "phq9_1",
+        "phq9_2",
+        "phq9_3",
+        "phq9_4",
+        "phq9_5",
+        "phq9_6",
+        "phq9_7",
+        "phq9_8",
+        "phq9_9",
+      ];
+      const gad7Items = [
+        "gad7_1",
+        "gad7_2",
+        "gad7_3",
+        "gad7_4",
+        "gad7_5",
+        "gad7_6",
+        "gad7_7",
+      ];
 
       const answersToSave = [
-        ...phq9Items.map((itemCode) => ({ instrumentCode: "PHQ9", itemCode, numericValue: 1 })),
-        ...gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 2 })),
+        ...phq9Items.map((itemCode) => ({
+          instrumentCode: "PHQ9",
+          itemCode,
+          numericValue: 1,
+        })),
+        ...gad7Items.map((itemCode) => ({
+          instrumentCode: "GAD7",
+          itemCode,
+          numericValue: 2,
+        })),
       ];
 
       await request(app.getHttpServer())
         .patch(`/assessments/drafts/${validatingDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
@@ -857,7 +1002,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("31. Preguntas complementarias con prefer-not-to-answer NO bloquean completitud de la evaluación (S4, HU-EVAL-02)", async () => {
       await request(app.getHttpServer())
         .patch(`/assessments/drafts/${validatingDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 2,
@@ -886,14 +1034,35 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
   describe("Procesamiento de Envío Completo y Prioridad de Crisis (CM-EVA-006 / RF-EVAL-07, RF-RULE-04, RF-CRISIS-05, HU-EVAL-05, S5)", () => {
     let incompleteDraftId: string;
 
-    const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
-    const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+    const phq9Items = [
+      "phq9_1",
+      "phq9_2",
+      "phq9_3",
+      "phq9_4",
+      "phq9_5",
+      "phq9_6",
+      "phq9_7",
+      "phq9_8",
+      "phq9_9",
+    ];
+    const gad7Items = [
+      "gad7_1",
+      "gad7_2",
+      "gad7_3",
+      "gad7_4",
+      "gad7_5",
+      "gad7_6",
+      "gad7_7",
+    ];
 
     beforeAll(async () => {
       // 1. Borrador completo válido sin crisis
       const res1 = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7"] })
         .expect(201);
@@ -901,12 +1070,23 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
       // Completar todos los ítems con phq9_9 = 0 (no crítico)
       const validAnswers = [
-        ...phq9Items.map((itemCode) => ({ instrumentCode: "PHQ9", itemCode, numericValue: itemCode === "phq9_9" ? 0 : 1 })),
-        ...gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 1 })),
+        ...phq9Items.map((itemCode) => ({
+          instrumentCode: "PHQ9",
+          itemCode,
+          numericValue: itemCode === "phq9_9" ? 0 : 1,
+        })),
+        ...gad7Items.map((itemCode) => ({
+          instrumentCode: "GAD7",
+          itemCode,
+          numericValue: 1,
+        })),
       ];
       await request(app.getHttpServer())
         .patch(`/assessments/drafts/${submittableDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ expectedRevision: 1, answers: validAnswers })
         .expect(200);
@@ -914,19 +1094,33 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 2. Borrador crítico (phq9_9 > 0)
       const res2 = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7"] })
         .expect(201);
       criticalDraftId = res2.body.id;
 
       const criticalAnswers = [
-        ...phq9Items.map((itemCode) => ({ instrumentCode: "PHQ9", itemCode, numericValue: itemCode === "phq9_9" ? 2 : 1 })),
-        ...gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 1 })),
+        ...phq9Items.map((itemCode) => ({
+          instrumentCode: "PHQ9",
+          itemCode,
+          numericValue: itemCode === "phq9_9" ? 2 : 1,
+        })),
+        ...gad7Items.map((itemCode) => ({
+          instrumentCode: "GAD7",
+          itemCode,
+          numericValue: 1,
+        })),
       ];
       await request(app.getHttpServer())
         .patch(`/assessments/drafts/${criticalDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ expectedRevision: 1, answers: criticalAnswers })
         .expect(200);
@@ -934,7 +1128,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 3. Borrador incompleto
       const res3 = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7"] })
         .expect(201);
@@ -950,7 +1147,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("33. Retorna 404 si el borrador a enviar no existe", async () => {
       await request(app.getHttpServer())
         .post("/assessments/drafts/draft-inexistente-404/submit")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(404);
     });
@@ -958,7 +1158,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("34. Impide que Student B envíe la evaluación de Student A (Anti-IDOR / 403 Forbidden)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/assessments/drafts/${submittableDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentBToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(403);
 
@@ -968,7 +1171,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("35. Rechaza con 422 si el borrador está incompleto (RF-EVAL-06/CA-01)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/assessments/drafts/${incompleteDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(422);
 
@@ -979,7 +1185,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("36. Procesa envío completo válido produciendo 201 Created y cálculo determinista (S5 / RF-EVAL-07, RF-RULE-04)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/assessments/drafts/${submittableDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(201);
 
@@ -989,28 +1198,39 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.processedAt).toBeDefined();
       expect(res.body.results).toHaveLength(2);
 
-      const phq9Res = res.body.results.find((r: any) => r.instrumentCode === "PHQ9");
+      const phq9Res = res.body.results.find(
+        (r: any) => r.instrumentCode === "PHQ9",
+      );
       expect(phq9Res).toBeDefined();
       expect(phq9Res.score).toBe(8); // 8 items x 1 + phq9_9(0) = 8
       expect(phq9Res.orientationLevel).toBe("MILD");
       expect(phq9Res.explanationSnapshot.summary).toBeDefined();
       expect(phq9Res.explanationSnapshot.disclaimer).toContain("Ley N° 30947");
 
-      const gad7Res = res.body.results.find((r: any) => r.instrumentCode === "GAD7");
+      const gad7Res = res.body.results.find(
+        (r: any) => r.instrumentCode === "GAD7",
+      );
       expect(gad7Res).toBeDefined();
       expect(gad7Res.score).toBe(7); // 7 items x 1 = 7
       expect(gad7Res.orientationLevel).toBe("MILD");
 
       // Verifica eventos de auditoría
       const auditEvents = Array.from(inMemoryAudit.values());
-      expect(auditEvents.some((e) => e.action === "ASSESSMENT_SUBMITTED")).toBe(true);
-      expect(auditEvents.some((e) => e.action === "ASSESSMENT_PROCESSED")).toBe(true);
+      expect(auditEvents.some((e) => e.action === "ASSESSMENT_SUBMITTED")).toBe(
+        true,
+      );
+      expect(auditEvents.some((e) => e.action === "ASSESSMENT_PROCESSED")).toBe(
+        true,
+      );
     });
 
     it("37. Reintentar sobre evaluación ya procesada es idempotente y no duplica resultados ni altera versión (S5)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/assessments/drafts/${submittableDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(201);
 
@@ -1025,7 +1245,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
     it("38. Detección crítica produce guía 422 y suprime orientación ordinaria (S5 / DEC-P02, RF-CRISIS-05, HU-CRISIS-01)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/assessments/drafts/${criticalDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(422);
 
@@ -1042,13 +1265,18 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
       // Evento de auditoría de crisis
       const auditEvents = Array.from(inMemoryAudit.values());
-      expect(auditEvents.some((e) => e.action === "ASSESSMENT_CRISIS_ROUTED")).toBe(true);
+      expect(
+        auditEvents.some((e) => e.action === "ASSESSMENT_CRISIS_ROUTED"),
+      ).toBe(true);
     });
 
     it("39. Reintentar sobre evaluación derivada a crisis mantiene guía 422 sin alterar versión (S5)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/assessments/drafts/${criticalDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(422);
 
@@ -1075,14 +1303,18 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.items.length).toBeGreaterThanOrEqual(2);
 
       // Distingue evaluación procesada vs evaluación en crisis (S6)
-      const processedItem = res.body.items.find((i: any) => i.id === submittableDraftId);
+      const processedItem = res.body.items.find(
+        (i: any) => i.id === submittableDraftId,
+      );
       expect(processedItem).toBeDefined();
       expect(processedItem.status).toBe(AssessmentStatus.PROCESSED);
       expect(processedItem.resultsSummary).toBeDefined();
       expect(processedItem.resultsSummary.length).toBeGreaterThan(0);
       expect(processedItem.crisisRouted).toBe(false);
 
-      const crisisItem = res.body.items.find((i: any) => i.id === criticalDraftId);
+      const crisisItem = res.body.items.find(
+        (i: any) => i.id === criticalDraftId,
+      );
       expect(crisisItem).toBeDefined();
       expect(crisisItem.status).toBe(AssessmentStatus.CRISIS_ROUTED);
       expect(crisisItem.crisisRouted).toBe(true);
@@ -1143,7 +1375,9 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
         .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
         .expect(200);
 
-      const phq9Initial = initialRes.body.results.find((r: any) => r.instrumentCode === "PHQ9");
+      const phq9Initial = initialRes.body.results.find(
+        (r: any) => r.instrumentCode === "PHQ9",
+      );
       expect(phq9Initial).toBeDefined();
       const initialScore = phq9Initial.score;
       const initialLevel = phq9Initial.orientationLevel;
@@ -1151,7 +1385,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       const initialExplanation = phq9Initial.explanationSnapshot;
 
       // 2. Simular cambio en las reglas vigentes en el sistema (ej. actualización a regla v2)
-      const phq9Instrument = await mockPrismaService.clinicalInstrument.findUnique({ where: { code: "PHQ9" } });
+      const phq9Instrument =
+        await mockPrismaService.clinicalInstrument.findUnique({
+          where: { code: "PHQ9" },
+        });
       phq9Instrument.ruleConfigurations.push({
         id: "rule-phq9-v2-uuid",
         versionNumber: 2,
@@ -1164,7 +1401,9 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
         .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`])
         .expect(200);
 
-      const phq9After = afterRuleChangeRes.body.results.find((r: any) => r.instrumentCode === "PHQ9");
+      const phq9After = afterRuleChangeRes.body.results.find(
+        (r: any) => r.instrumentCode === "PHQ9",
+      );
       expect(phq9After.score).toBe(initialScore);
       expect(phq9After.orientationLevel).toBe(initialLevel);
       expect(phq9After.ruleVersionApplied).toBe(initialRuleVersion);
@@ -1182,7 +1421,11 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(res.body.results).toHaveLength(0); // Sin orientación ordinaria
       expect(res.body.crisisGuidance).toBeDefined();
       expect(res.body.crisisGuidance.contacts.length).toBeGreaterThan(0);
-      expect(res.body.crisisGuidance.contacts.some((c: any) => c.phone.includes("113"))).toBe(true);
+      expect(
+        res.body.crisisGuidance.contacts.some((c: any) =>
+          c.phone.includes("113"),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -1194,7 +1437,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 1. Crear nuevo borrador fijando versiones
       const createRes = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9", "GAD7"] })
         .expect(201);
@@ -1217,7 +1463,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       ];
       const patchRes1 = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${e2eDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
@@ -1237,14 +1486,29 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       expect(valRes1.body.missingRequiredItems).toContain("gad7_1");
 
       // 4. Guardar progresivamente GAD-7 (revisión 2 -> 3)
-      const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+      const gad7Items = [
+        "gad7_1",
+        "gad7_2",
+        "gad7_3",
+        "gad7_4",
+        "gad7_5",
+        "gad7_6",
+        "gad7_7",
+      ];
       const patchRes2 = await request(app.getHttpServer())
         .patch(`/assessments/drafts/${e2eDraftId}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 2,
-          answers: gad7Items.map((itemCode) => ({ instrumentCode: "GAD7", itemCode, numericValue: 0 })),
+          answers: gad7Items.map((itemCode) => ({
+            instrumentCode: "GAD7",
+            itemCode,
+            numericValue: 0,
+          })),
         })
         .expect(200);
 
@@ -1262,14 +1526,23 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 6. Procesar y Enviar evaluación -> 201 Created
       const submitRes = await request(app.getHttpServer())
         .post(`/assessments/drafts/${e2eDraftId}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(201);
 
       expect(submitRes.body.status).toBe(AssessmentStatus.PROCESSED);
       expect(submitRes.body.results).toHaveLength(2);
-      expect(submitRes.body.results.find((r: any) => r.instrumentCode === "PHQ9").score).toBe(8);
-      expect(submitRes.body.results.find((r: any) => r.instrumentCode === "GAD7").score).toBe(0);
+      expect(
+        submitRes.body.results.find((r: any) => r.instrumentCode === "PHQ9")
+          .score,
+      ).toBe(8);
+      expect(
+        submitRes.body.results.find((r: any) => r.instrumentCode === "GAD7")
+          .score,
+      ).toBe(0);
 
       // 7. Consultar historial y verificar que figura la nueva evaluación
       const historyRes = await request(app.getHttpServer())
@@ -1295,7 +1568,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 1. Crear nuevo borrador
       const createRes = await request(app.getHttpServer())
         .post("/assessments/drafts")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ instrumentCodes: ["PHQ9"] })
         .expect(201);
@@ -1317,7 +1593,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
       await request(app.getHttpServer())
         .patch(`/assessments/drafts/${crisisDraft}`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           expectedRevision: 1,
@@ -1328,7 +1607,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
       // 3. Enviar evaluación -> Prioridad de crisis: 422 CRISIS_ROUTED
       const submitRes = await request(app.getHttpServer())
         .post(`/assessments/drafts/${crisisDraft}/submit`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .expect(422);
 
@@ -1353,7 +1635,10 @@ describe("Assessment Draft and Fixed Versions API Integration (CM-EVA-001 / RF-E
 
       // Comprobar que en los eventos de auditoría registrados para evaluaciones no existan llamadas a proveedores externos
       const auditEvents = Array.from(inMemoryAudit.values());
-      const llmAuditEvents = auditEvents.filter((e) => e.action?.includes("LLM_PROMPT") || e.action?.includes("GEMINI_CALL"));
+      const llmAuditEvents = auditEvents.filter(
+        (e) =>
+          e.action?.includes("LLM_PROMPT") || e.action?.includes("GEMINI_CALL"),
+      );
       expect(llmAuditEvents).toHaveLength(0);
     });
   });

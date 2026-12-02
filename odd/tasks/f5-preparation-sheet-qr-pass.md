@@ -1,4 +1,5 @@
 # Bloque F5 — Ficha Privada y Pase QR Voluntario
+
 Feature: Ficha de preparación personal privada, previsualizaciones voluntarias, cifrado simétrico AES-256-GCM, emisión transaccional, control de ciclo de vida, revocación y renderizado seguro de QR (Backend).
 Branch: `feature/f5-preparation-sheet-qr-pass`
 

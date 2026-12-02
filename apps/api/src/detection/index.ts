@@ -5,4 +5,3 @@ export * from "./clinical-evaluation.service.js";
 export * from "./clinical-evaluation.controller.js";
 export * from "./dto/rule-configuration.dto.js";
 export * from "./dto/evaluation.dto.js";
-

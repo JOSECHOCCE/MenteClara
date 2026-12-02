@@ -1,4 +1,5 @@
 # Bloque F9 — Verificación Integrada de Calidad
+
 Feature: Auditoría transversal de accesibilidad, rendimiento, resiliencia a redes lentas, compatibilidad multidispositivo, seguridad, arquitectura de contratos, ética editorial y tolerancia a fallos.
 Branch: `feature/f9-quality-verification`
 

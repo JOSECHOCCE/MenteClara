@@ -9,10 +9,7 @@ import {
   Inject,
 } from "@nestjs/common";
 import type { Request } from "express";
-import {
-  CurrentUser,
-  ZodValidationPipe,
-} from "../common/index.js";
+import { CurrentUser, ZodValidationPipe } from "../common/index.js";
 import { ConsentService } from "./consent.service.js";
 import {
   acceptConsentSchema,
@@ -151,4 +148,3 @@ export class ConsentController {
     };
   }
 }
-

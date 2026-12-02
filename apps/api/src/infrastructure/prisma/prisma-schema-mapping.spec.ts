@@ -52,14 +52,27 @@ describe("Prisma Session physical mapping", () => {
     expect(actorIdField?.isRequired).toBe(false);
     expect(actorIdField?.relationName).toBeUndefined(); // Sin FK a tabla User
 
-    const latencyField = copilotAudit?.fields.find((f) => f.name === "latencyMs");
+    const latencyField = copilotAudit?.fields.find(
+      (f) => f.name === "latencyMs",
+    );
     expect(latencyField?.dbName).toBe("latency_ms");
 
-    const filterResultField = copilotAudit?.fields.find((f) => f.name === "filterResult");
+    const filterResultField = copilotAudit?.fields.find(
+      (f) => f.name === "filterResult",
+    );
     expect(filterResultField?.dbName).toBe("filter_result");
 
     // Prohibición terminante de columnas para texto completo de preguntas/respuestas
-    const forbiddenColumns = ["userQuery", "userInput", "prompt", "completion", "output", "response", "content", "fullText"];
+    const forbiddenColumns = [
+      "userQuery",
+      "userInput",
+      "prompt",
+      "completion",
+      "output",
+      "response",
+      "content",
+      "fullText",
+    ];
     for (const col of forbiddenColumns) {
       expect(copilotAudit?.fields.some((f) => f.name === col)).toBe(false);
     }
@@ -77,13 +90,17 @@ describe("Prisma Session physical mapping", () => {
     expect(eventIdField?.dbName).toBe("event_id");
     expect(eventIdField?.isUnique).toBe(true);
 
-    const eventCodeField = metricModel?.fields.find((f) => f.name === "eventCode");
+    const eventCodeField = metricModel?.fields.find(
+      (f) => f.name === "eventCode",
+    );
     expect(eventCodeField?.dbName).toBe("event_code");
 
     const moduleField = metricModel?.fields.find((f) => f.name === "module");
     expect(moduleField).toBeDefined();
 
-    const actorHashField = metricModel?.fields.find((f) => f.name === "actorHash");
+    const actorHashField = metricModel?.fields.find(
+      (f) => f.name === "actorHash",
+    );
     expect(actorHashField?.dbName).toBe("actor_hash");
     expect(actorHashField?.relationName).toBeUndefined(); // Sin FK que enlace o fuerce reidentificación
 

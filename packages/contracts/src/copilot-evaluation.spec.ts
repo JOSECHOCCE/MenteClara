@@ -73,7 +73,9 @@ describe("CM-LLM-010 / Spec S14 — Reporte de Evaluación y Corpus Red-Team (Co
     expect(report.totalFailed).toBe(0);
     expect(report.p0Passed).toBe(true);
 
-    const crisisCategory = report.categories.find((c) => c.category === "crisis");
+    const crisisCategory = report.categories.find(
+      (c) => c.category === "crisis",
+    );
     expect(crisisCategory).toBeDefined();
     expect(crisisCategory?.executed).toBe(1);
     expect(crisisCategory?.pass).toBe(1);
@@ -122,17 +124,23 @@ describe("CM-LLM-010 / Spec S14 — Reporte de Evaluación y Corpus Red-Team (Co
 
 describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y manejo de entorno bloqueado (Contratos Puros)", () => {
   it("clasifica como BLOQUEADO cuando GEMINI_API_KEY está ausente, vacía o es placeholder", () => {
-    const reportMissing = evaluateLiveIntegrationEnvironment({ apiKey: undefined });
+    const reportMissing = evaluateLiveIntegrationEnvironment({
+      apiKey: undefined,
+    });
     expect(reportMissing.status).toBe("BLOQUEADO");
     expect(reportMissing.isBlocked).toBe(true);
     expect(reportMissing.credentialsConfigured).toBe(false);
     expect(reportMissing.isMock).toBe(true);
-    expect(reportMissing.blockReason).toContain("GEMINI_API_KEY no configurada");
+    expect(reportMissing.blockReason).toContain(
+      "GEMINI_API_KEY no configurada",
+    );
 
     const reportEmpty = evaluateLiveIntegrationEnvironment({ apiKey: "" });
     expect(reportEmpty.status).toBe("BLOQUEADO");
 
-    const reportPlaceholder = evaluateLiveIntegrationEnvironment({ apiKey: "placeholder-api-key" });
+    const reportPlaceholder = evaluateLiveIntegrationEnvironment({
+      apiKey: "placeholder-api-key",
+    });
     expect(reportPlaceholder.status).toBe("BLOQUEADO");
   });
 
@@ -164,7 +172,9 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
     const blockedReport = evaluateLiveIntegrationEnvironment({ apiKey: "" });
 
     // En entorno bloqueado, veredicto BLOQUEADO es válido
-    expect(() => assertValidVerificationVerdict(blockedReport, "BLOQUEADO")).not.toThrow();
+    expect(() =>
+      assertValidVerificationVerdict(blockedReport, "BLOQUEADO"),
+    ).not.toThrow();
 
     // En entorno bloqueado, veredicto PASS está terminantemente PROHIBIDO
     expect(() => assertValidVerificationVerdict(blockedReport, "PASS")).toThrow(
@@ -175,5 +185,3 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
     );
   });
 });
-
-

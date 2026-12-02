@@ -12,10 +12,13 @@ describe("CapturedEmailAdapter (CM-IDN-006 / RF-AUTH-04, HU-AUTH-03)", () => {
       warn: vi.fn(),
       error: vi.fn(),
     };
-    adapter = new CapturedEmailAdapter(mockLogger as unknown as StructuredLoggerService, {
-      maxCapacity: 5,
-      defaultFrom: "soporte.bienestar@unsch.edu.pe",
-    });
+    adapter = new CapturedEmailAdapter(
+      mockLogger as unknown as StructuredLoggerService,
+      {
+        maxCapacity: 5,
+        defaultFrom: "soporte.bienestar@unsch.edu.pe",
+      },
+    );
   });
 
   it("1. Captura mensajes generales de correo en memoria y genera identificador único", async () => {
@@ -93,7 +96,8 @@ describe("CapturedEmailAdapter (CM-IDN-006 / RF-AUTH-04, HU-AUTH-03)", () => {
 
     const email = adapter.findLatestResetEmail("estudiante@unsch.edu.pe");
     expect(email).toBeDefined();
-    const content = `${email?.subject} ${email?.text} ${email?.html}`.toLowerCase();
+    const content =
+      `${email?.subject} ${email?.text} ${email?.html}`.toLowerCase();
 
     const forbiddenWords = [
       /\bdepresi[oó]n\b/,

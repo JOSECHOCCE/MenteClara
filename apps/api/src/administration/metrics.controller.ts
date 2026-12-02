@@ -11,7 +11,11 @@ import {
 } from "@nestjs/common";
 import type { Response } from "express";
 import { Roles, CurrentUser } from "../common/index.js";
-import { UserRole, type AuthenticatedUser, type DashboardMetricsViewModel } from "@campusmente/contracts";
+import {
+  UserRole,
+  type AuthenticatedUser,
+  type DashboardMetricsViewModel,
+} from "@campusmente/contracts";
 import { MetricsService, type RecordEventResult } from "./metrics.service.js";
 
 /**
@@ -55,7 +59,9 @@ export class MetricsController {
 
   @Get("dashboard")
   @Roles(UserRole.ADMIN)
-  async getDashboard(@Query() query: unknown): Promise<DashboardMetricsViewModel> {
+  async getDashboard(
+    @Query() query: unknown,
+  ): Promise<DashboardMetricsViewModel> {
     return this.metricsService.getDashboardViewModel(query);
   }
 
@@ -88,11 +94,16 @@ export class MetricsController {
     user?: AuthenticatedUser,
     res?: Response,
   ): Promise<string> {
-    const result = await this.metricsService.exportAggregatedMetricsCsv(query, { user });
+    const result = await this.metricsService.exportAggregatedMetricsCsv(query, {
+      user,
+    });
     if (res) {
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-      res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${result.filename}"`,
+      );
     }
     return result.csv;
   }

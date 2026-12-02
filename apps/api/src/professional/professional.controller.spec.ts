@@ -114,4 +114,3 @@ describe("ProfessionalController (CM-PSY-001 / S1)", () => {
     expect(result).toEqual(mockAttendResponse);
   });
 });
-

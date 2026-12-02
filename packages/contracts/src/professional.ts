@@ -1,8 +1,4 @@
-import {
-  UserRole,
-  AccountStatus,
-  type AuthenticatedUser,
-} from "./index";
+import { UserRole, AccountStatus, type AuthenticatedUser } from "./index";
 import {
   QrPassStatus,
   QrShareableField,
@@ -276,7 +272,9 @@ export function assertCanMarkPassAttended(
   now: Date | string = new Date(),
 ): void {
   if (!pass || !pass.id) {
-    throw new Error("PASS_NOT_FOUND: El pase QR no existe o no fue especificado.");
+    throw new Error(
+      "PASS_NOT_FOUND: El pase QR no existe o no fue especificado.",
+    );
   }
 
   // 1. Validar ciclo de vida y revocación (410 Gone)
@@ -296,7 +294,10 @@ export function assertCanMarkPassAttended(
   }
 
   // 3. Validar vinculación exclusiva (S4: otro profesional no marca)
-  if (!pass.boundProfessionalId || pass.boundProfessionalId !== professionalId) {
+  if (
+    !pass.boundProfessionalId ||
+    pass.boundProfessionalId !== professionalId
+  ) {
     throw new Error(
       "NOT_BOUND_PROFESSIONAL: Solo el profesional vinculado puede registrar la atención del pase QR (S4, RF-PSY-06).",
     );
@@ -342,5 +343,3 @@ export function assertNoClinicalNotesOrDiagnosis(
     }
   }
 }
-
-

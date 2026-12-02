@@ -1,4 +1,5 @@
 # Bloque F6 — Consulta Profesional y Vinculación
+
 Feature: Control de acceso profesional, consulta y vinculación atómica de pases QR, auditoría minimizada y registro de atención operativa (Backend).
 Branch: `feature/f6-professional-consultation-binding`
 

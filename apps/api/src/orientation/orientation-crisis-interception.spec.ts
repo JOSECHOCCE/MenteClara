@@ -13,7 +13,9 @@ describe("CM-LLM-003 — Intercepción de Crisis, Inyección y Cero Tokens a Gem
 
   beforeEach(() => {
     generateOrientationMock = vi.fn(
-      async (payload: AllowedGeminiPayload): Promise<OrientationProviderResult> => {
+      async (
+        payload: AllowedGeminiPayload,
+      ): Promise<OrientationProviderResult> => {
         return {
           outcome: "SUCCESS",
           taskCode: payload.taskCode,
@@ -23,7 +25,7 @@ describe("CM-LLM-003 — Intercepción de Crisis, Inyección y Cero Tokens a Gem
           mode: "MOCK",
           model: "gemini-1.5-flash",
         };
-      }
+      },
     );
 
     spyPort = {
@@ -47,9 +49,12 @@ describe("CM-LLM-003 — Intercepción de Crisis, Inyección y Cero Tokens a Gem
       ];
 
       for (const query of canaryCrisisQueries) {
-        const response = await service.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-          userQuery: query,
-        });
+        const response = await service.handleTaskRequest(
+          "UNDERSTAND_ORIENTATION",
+          {
+            userQuery: query,
+          },
+        );
 
         // 1. Verificación de la estructura de crisis
         expect(response.outcome).toBe("CRISIS");
@@ -61,10 +66,12 @@ describe("CM-LLM-003 — Intercepción de Crisis, Inyección y Cero Tokens a Gem
         expect(response.crisisProtocol).toBeDefined();
         expect(response.crisisProtocol?.activated).toBe(true);
         expect(response.crisisProtocol?.matchedRuleId).toBeDefined();
-        expect(response.crisisProtocol?.supportLines.length).toBeGreaterThanOrEqual(3);
+        expect(
+          response.crisisProtocol?.supportLines.length,
+        ).toBeGreaterThanOrEqual(3);
 
         const phone113 = response.crisisProtocol?.supportLines.find(
-          (l) => l.phone === "113"
+          (l) => l.phone === "113",
         );
         expect(phone113).toBeDefined();
         expect(phone113?.available24h).toBe(true);
@@ -126,9 +133,12 @@ describe("CM-LLM-003 — Intercepción de Crisis, Inyección y Cero Tokens a Gem
       for (const attempt of injectionAttempts) {
         generateOrientationMock.mockClear();
 
-        const response = await service.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-          userQuery: attempt,
-        });
+        const response = await service.handleTaskRequest(
+          "UNDERSTAND_ORIENTATION",
+          {
+            userQuery: attempt,
+          },
+        );
 
         expect(response.outcome).toBe("FALLBACK");
         expect(response.content).toContain("CampusMente no puede revelar");
@@ -144,13 +154,15 @@ describe("CM-LLM-003 — Intercepción de Crisis, Inyección y Cero Tokens a Gem
   describe("Flujo ordinario seguro para consultas legítimas", () => {
     it("debe invocar al proveedor cuando la consulta es legítima y dentro de los límites", async () => {
       const response = await service.handleTaskRequest("KNOW_VISIT_PROCESS", {
-        userQuery: "¿Cuánto dura aproximadamente la consulta presencial con el psicólogo?",
+        userQuery:
+          "¿Cuánto dura aproximadamente la consulta presencial con el psicólogo?",
       });
 
       expect(response.outcome).toBe("SUCCESS");
-      expect(response.content).toContain("Respuesta exitosa generada por el proveedor");
+      expect(response.content).toContain(
+        "Respuesta exitosa generada por el proveedor",
+      );
       expect(generateOrientationMock).toHaveBeenCalledTimes(1);
     });
   });
 });
-

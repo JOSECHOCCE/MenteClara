@@ -1,7 +1,11 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { AdminSettingsService } from "./admin-settings.service.js";
-import { UserRole, type AuthenticatedUser, DEFAULT_QR_TTL_MINUTES } from "@campusmente/contracts";
+import {
+  UserRole,
+  type AuthenticatedUser,
+  DEFAULT_QR_TTL_MINUTES,
+} from "@campusmente/contracts";
 
 describe("AdminSettingsService — Gestión de configuración no clínica y TTL QR (CM-ADM-008 / S8 / RF-ADMIN-02, RF-ADMIN-06, DEC-P01)", () => {
   let service: AdminSettingsService;
@@ -116,9 +120,9 @@ describe("AdminSettingsService — Gestión de configuración no clínica y TTL 
     });
 
     it("debe rechazar claves fuera de catálogo", async () => {
-      await expect(service.getSetting("clave_inexistente_random")).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.getSetting("clave_inexistente_random"),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -210,7 +214,8 @@ describe("AdminSettingsService — Gestión de configuración no clínica y TTL 
         {
           expectedRevision: 1,
           value: { ttlMinutes: 2880 }, // 2 días
-          explicitScopeDecision: "DEC-P01: Aprobado por Comité Directivo para piloto piloto-fase-1",
+          explicitScopeDecision:
+            "DEC-P01: Aprobado por Comité Directivo para piloto piloto-fase-1",
         },
         { user: adminUser },
       );

@@ -19,7 +19,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
   describe("Constantes y Descargos Canónicos", () => {
     it("posee el descargo canónico formal conforme a la Ley N° 30947", () => {
       expect(CANONICAL_CRISIS_DISCLAIMER).toContain("Ley N° 30947");
-      expect(CANONICAL_CRISIS_DISCLAIMER).toContain("no es un servicio de emergencias");
+      expect(CANONICAL_CRISIS_DISCLAIMER).toContain(
+        "no es un servicio de emergencias",
+      );
     });
 
     it("provee contactos oficiales peruanos con fuentes institucionales y números reales (RF-CRISIS-04/CA-01)", () => {
@@ -82,7 +84,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
         isDemo: true,
       });
       expect(valEmpty.valid).toBe(false);
-      expect(valEmpty.errors).toContain("El número de teléfono es obligatorio.");
+      expect(valEmpty.errors).toContain(
+        "El número de teléfono es obligatorio.",
+      );
 
       const valShort = validateEmergencyContact({
         name: "Línea Test",
@@ -91,7 +95,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
         isDemo: true,
       });
       expect(valShort.valid).toBe(false);
-      expect(valShort.errors).toContain("El número de teléfono no es válido o es demasiado corto.");
+      expect(valShort.errors).toContain(
+        "El número de teléfono no es válido o es demasiado corto.",
+      );
     });
 
     it("exige fuente institucional/bibliográfica obligatoria (RF-CRISIS-07/CA-02)", () => {
@@ -102,7 +108,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
         isDemo: true,
       });
       expect(val.valid).toBe(false);
-      expect(val.errors).toContain("La fuente bibliográfica o institucional del contacto es obligatoria.");
+      expect(val.errors).toContain(
+        "La fuente bibliográfica o institucional del contacto es obligatoria.",
+      );
     });
 
     it("exige fecha de validación profesional para contactos operativos no demo (RF-CRISIS-04/CA-02)", () => {
@@ -114,7 +122,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
         validatedAt: undefined,
       });
       expect(val.valid).toBe(false);
-      expect(val.errors).toContain("Los contactos operativos de producción requieren fecha de validación profesional.");
+      expect(val.errors).toContain(
+        "Los contactos operativos de producción requieren fecha de validación profesional.",
+      );
     });
 
     it("acepta contacto demo con fuente aunque no tenga validación formal previa (RF-CRISIS-04/CA-03)", () => {
@@ -159,7 +169,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
       };
       const val = validateCrisisProtocolForPublishing(version);
       expect(val.valid).toBe(false);
-      expect(val.errors).toContain("Un protocolo en estado de borrador (DRAFT) no puede publicarse sin revisión previa.");
+      expect(val.errors).toContain(
+        "Un protocolo en estado de borrador (DRAFT) no puede publicarse sin revisión previa.",
+      );
     });
 
     it("falla si faltan campos esenciales (título, guía, pasos, fuente)", () => {
@@ -174,9 +186,15 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
       const val = validateCrisisProtocolForPublishing(version);
       expect(val.valid).toBe(false);
       expect(val.errors).toContain("El título del protocolo es obligatorio.");
-      expect(val.errors).toContain("La guía de orientación general inmediata es obligatoria.");
-      expect(val.errors).toContain("El protocolo debe contener al menos un paso secuencial inmediato.");
-      expect(val.errors).toContain("La referencia o fuente institucional del protocolo es obligatoria.");
+      expect(val.errors).toContain(
+        "La guía de orientación general inmediata es obligatoria.",
+      );
+      expect(val.errors).toContain(
+        "El protocolo debe contener al menos un paso secuencial inmediato.",
+      );
+      expect(val.errors).toContain(
+        "La referencia o fuente institucional del protocolo es obligatoria.",
+      );
     });
 
     it("falla si no se incluye ningún contacto de emergencia", () => {
@@ -190,7 +208,9 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
       };
       const val = validateCrisisProtocolForPublishing(version);
       expect(val.valid).toBe(false);
-      expect(val.errors).toContain("El protocolo debe incluir al menos un contacto de auxilio de emergencia.");
+      expect(val.errors).toContain(
+        "El protocolo debe incluir al menos un contacto de auxilio de emergencia.",
+      );
     });
 
     it("valida exitosamente un protocolo completo y aprobado con contactos válidos", () => {
@@ -215,26 +235,50 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
   describe("Fallback Estático Incondicional y Recursos Seguros (CM-CRI-003 / RF-CRISIS-03, RNF-DISP-01)", () => {
     it("provee un fallback estático a prueba de caídas de red o base de datos (RNF-DISP-01/CA-01)", () => {
       expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE).toBeDefined();
-      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.fallbackMode).toBe("HARD_STATIC_FALLBACK");
-      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.contacts.length).toBeGreaterThanOrEqual(4);
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.fallbackMode).toBe(
+        "HARD_STATIC_FALLBACK",
+      );
+      expect(
+        STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.contacts.length,
+      ).toBeGreaterThanOrEqual(4);
     });
 
     it("no afirma diagnósticos clínicos patologizantes en el fallback (RF-CRISIS-03/CA-01)", () => {
       const text = `${STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.title} ${STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.generalGuidance}`;
-      expect(text).not.toMatch(/\b(usted padece|diagnóstico de|trastorno depresivo mayor|patología mental)\b/i);
+      expect(text).not.toMatch(
+        /\b(usted padece|diagnóstico de|trastorno depresivo mayor|patología mental)\b/i,
+      );
       expect(text).toContain("no realiza diagnósticos clínicos");
     });
 
     it("evita consejos improvisados y provee pasos estructurados inmutables (RF-CRISIS-03/CA-02)", () => {
-      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps.length).toBeGreaterThanOrEqual(3);
-      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps[0]).toContain("Mantente a salvo");
-      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps.some((s) => s.includes("113"))).toBe(true);
+      expect(
+        STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps.length,
+      ).toBeGreaterThanOrEqual(3);
+      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps[0]).toContain(
+        "Mantente a salvo",
+      );
+      expect(
+        STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.immediateSteps.some((s) =>
+          s.includes("113"),
+        ),
+      ).toBe(true);
     });
 
     it("incorpora rutas y recursos seguros de retorno para el estudiante (RF-CRISIS-03/CA-03)", () => {
-      expect(STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.safeResources.length).toBeGreaterThanOrEqual(2);
-      expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.route === "/content/library")).toBe(true);
-      expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.route.includes("wellbeing"))).toBe(true);
+      expect(
+        STATIC_HARD_FALLBACK_CRISIS_GUIDANCE.safeResources.length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        CANONICAL_SAFE_RETURN_RESOURCES.some(
+          (r) => r.route === "/content/library",
+        ),
+      ).toBe(true);
+      expect(
+        CANONICAL_SAFE_RETURN_RESOURCES.some((r) =>
+          r.route.includes("wellbeing"),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -260,10 +304,18 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
       });
 
       expect(val.valid).toBe(false);
-      expect(val.errors).toContain("La fuente de activación (triggerSource) es obligatoria y debe ser un valor válido.");
-      expect(val.errors).toContain("El código de regla (ruleCode) es obligatorio.");
-      expect(val.errors).toContain("El código de protocolo (protocolCode) es obligatorio.");
-      expect(val.errors).toContain("La versión de protocolo (protocolVersion) debe ser un entero positivo.");
+      expect(val.errors).toContain(
+        "La fuente de activación (triggerSource) es obligatoria y debe ser un valor válido.",
+      );
+      expect(val.errors).toContain(
+        "El código de regla (ruleCode) es obligatorio.",
+      );
+      expect(val.errors).toContain(
+        "El código de protocolo (protocolCode) es obligatorio.",
+      );
+      expect(val.errors).toContain(
+        "La versión de protocolo (protocolVersion) debe ser un entero positivo.",
+      );
     });
 
     it("rechaza estrictamente payloads que intenten almacenar narrativa o texto libre sensible (RF-CRISIS-06/CA-01, RNF-PRI-04)", () => {
@@ -278,15 +330,20 @@ describe("Contratos de Protocolo de Crisis y Contactos de Emergencia (CM-CRI-001
 
       const val = validateCrisisEventPayload(payloadWithNarrative as any);
       expect(val.valid).toBe(false);
-      expect(val.errors).toContain("El campo 'narrative' está prohibido por política de minimización de datos (RF-CRISIS-06).");
-      expect(val.errors).toContain("El campo 'freeText' está prohibido por política de minimización de datos (RF-CRISIS-06).");
+      expect(val.errors).toContain(
+        "El campo 'narrative' está prohibido por política de minimización de datos (RF-CRISIS-06).",
+      );
+      expect(val.errors).toContain(
+        "El campo 'freeText' está prohibido por política de minimización de datos (RF-CRISIS-06).",
+      );
     });
 
     it("define estados técnicos diferenciados distinguiendo activación de confirmación (DEC-P02)", () => {
       expect(CrisisEventStatus.TRIGGERED).toBe("TRIGGERED");
       expect(CrisisEventStatus.ACKNOWLEDGED).toBe("ACKNOWLEDGED");
-      expect(CrisisEventStatus.SAFE_RESOURCE_ROUTED).toBe("SAFE_RESOURCE_ROUTED");
+      expect(CrisisEventStatus.SAFE_RESOURCE_ROUTED).toBe(
+        "SAFE_RESOURCE_ROUTED",
+      );
     });
   });
 });
-

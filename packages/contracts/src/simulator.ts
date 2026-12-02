@@ -110,7 +110,7 @@ export interface SimulatorStagesResponseDto {
  * Validador puro: verifica que las etapas sigan el orden institucional estricto.
  */
 export function validateSimulatorStageOrder(
-  stages: { code: string; displayOrder: number }[]
+  stages: { code: string; displayOrder: number }[],
 ): boolean {
   if (!stages || stages.length !== SIMULATOR_STAGE_ORDER.length) {
     return false;
@@ -136,12 +136,12 @@ export function assertNoDigitalBooking(stage: {
 }): boolean {
   if (stage.hasDigitalBooking === true) {
     throw new Error(
-      "VIOLATION_RF_SIM_01: El simulador no debe ofrecer una agenda digital inexistente."
+      "VIOLATION_RF_SIM_01: El simulador no debe ofrecer una agenda digital inexistente.",
     );
   }
   if (stage.requiresInPersonRegistration === false) {
     throw new Error(
-      "VIOLATION_RF_SIM_01: Toda etapa presencial debe requerir registro presencial manual."
+      "VIOLATION_RF_SIM_01: Toda etapa presencial debe requerir registro presencial manual.",
     );
   }
   return true;
@@ -162,10 +162,10 @@ export function isStagePublishedAndActive(stage: { status: string }): boolean {
  */
 export function canNavigateDirectlyToStage(
   targetCode: SimulatorStageCode | string,
-  availableStages: { code: string; status: string }[]
+  availableStages: { code: string; status: string }[],
 ): boolean {
   const match = availableStages.find(
-    (s) => s.code === targetCode && isStagePublishedAndActive(s)
+    (s) => s.code === targetCode && isStagePublishedAndActive(s),
   );
   return Boolean(match);
 }
@@ -226,7 +226,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
     displayOrder: 1,
     status: SimulatorStatus.PUBLISHED,
     contentVersion: "1.0.0",
-    sourceReference: "Protocolo de Atención en Salud Mental UNMSM/UNSCH - Dirección de Bienestar",
+    sourceReference:
+      "Protocolo de Atención en Salud Mental UNMSM/UNSCH - Dirección de Bienestar",
     isInstitutionalValidationPending: false,
     requiresInPersonRegistration: true,
     hasDigitalBooking: false,
@@ -240,7 +241,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
           "Temo que otras personas en la fila escuchen que voy al psicólogo o que el encargado me pregunte cosas íntimas en voz alta.",
         guidanceMarkdown:
           "El personal administrativo está instruido para respetar la privacidad de los usuarios. Solo necesitas pedir una consulta general o decir que vas a orientación psicológica; no tienes obligación de explicar los motivos de tu consulta en ventanilla.",
-        suggestedPhrase: "Buenos días, quisiera registrarme para una orientación psicológica por favor.",
+        suggestedPhrase:
+          "Buenos días, quisiera registrarme para una orientación psicológica por favor.",
         isSuggestedPhraseOptional: true,
         displayOrder: 1,
         status: SimulatorStatus.PUBLISHED,
@@ -256,7 +258,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
           "Siento que me voy a bloquear al momento de hablar con el personal de recepción.",
         guidanceMarkdown:
           "No necesitas dar discursos elaborados ni justificar tu estado de ánimo ante recepción. Una frase breve y directa es suficiente para registrar tu turno.",
-        suggestedPhrase: "Hola, deseo inscribirme para atención con el profesional de psicología.",
+        suggestedPhrase:
+          "Hola, deseo inscribirme para atención con el profesional de psicología.",
         isSuggestedPhraseOptional: true,
         displayOrder: 2,
         status: SimulatorStatus.PUBLISHED,
@@ -274,7 +277,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
     displayOrder: 2,
     status: SimulatorStatus.PUBLISHED,
     contentVersion: "1.0.0",
-    sourceReference: "Manual de Procedimientos de Triaje en Servicios Médicos Universitarios",
+    sourceReference:
+      "Manual de Procedimientos de Triaje en Servicios Médicos Universitarios",
     isInstitutionalValidationPending: false,
     requiresInPersonRegistration: true,
     hasDigitalBooking: false,
@@ -288,7 +292,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
           "Si vengo por un tema emocional o estrés, ¿por qué tengo que pasar por enfermería y pesaje?",
         guidanceMarkdown:
           "El triaje físico es rutinario y obligatorio para todo paciente que ingresa a los consultorios de bienestar. Permite comprobar que tus síntomas físicos (como taquicardias o mareos por ansiedad) no tengan un origen biológico agudo. Dura usualmente menos de 5 minutos.",
-        suggestedPhrase: "Vengo derivado de recepción para el triaje antes de psicología.",
+        suggestedPhrase:
+          "Vengo derivado de recepción para el triaje antes de psicología.",
         isSuggestedPhraseOptional: true,
         displayOrder: 1,
         status: SimulatorStatus.PUBLISHED,
@@ -306,7 +311,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
     displayOrder: 3,
     status: SimulatorStatus.PUBLISHED,
     contentVersion: "1.0.0",
-    sourceReference: "Guía de Acogida y Confort en Salas de Espera Institucionales",
+    sourceReference:
+      "Guía de Acogida y Confort en Salas de Espera Institucionales",
     isInstitutionalValidationPending: false,
     requiresInPersonRegistration: true,
     hasDigitalBooking: false,
@@ -338,7 +344,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
     displayOrder: 4,
     status: SimulatorStatus.PUBLISHED,
     contentVersion: "1.0.0",
-    sourceReference: "Código de Ética del Colegio de Psicólogos del Perú y Ley de Salud Mental N° 30947",
+    sourceReference:
+      "Código de Ética del Colegio de Psicólogos del Perú y Ley de Salud Mental N° 30947",
     isInstitutionalValidationPending: false,
     requiresInPersonRegistration: true,
     hasDigitalBooking: false,
@@ -352,7 +359,8 @@ export const CANONICAL_SIMULATOR_STAGES_SEED: SimulatorStageItem[] = [
           "Siento que tengo muchos problemas acumulados y no sabré por cuál comenzar.",
         guidanceMarkdown:
           "El psicólogo guiará la conversación con preguntas sencillas para ayudarte a ordenar tus pensamientos. Puedes empezar simplemente diciendo cómo te has sentido en los últimos días o qué situación reciente te motivó a acudir.",
-        suggestedPhrase: "No sé muy bien por dónde empezar, pero últimamente me he sentido muy abrumado con los estudios.",
+        suggestedPhrase:
+          "No sé muy bien por dónde empezar, pero últimamente me he sentido muy abrumado con los estudios.",
         isSuggestedPhraseOptional: true,
         displayOrder: 1,
         status: SimulatorStatus.PUBLISHED,
@@ -452,18 +460,33 @@ export function validateSimulatorEventPayload(
 ): SimulatorEventValidationResult {
   const errors: string[] = [];
 
-  if (!payload.eventId || typeof payload.eventId !== "string" || payload.eventId.trim().length === 0) {
-    errors.push("El campo 'eventId' es obligatorio para garantizar idempotencia y unicidad.");
+  if (
+    !payload.eventId ||
+    typeof payload.eventId !== "string" ||
+    payload.eventId.trim().length === 0
+  ) {
+    errors.push(
+      "El campo 'eventId' es obligatorio para garantizar idempotencia y unicidad.",
+    );
   }
 
-  if (!payload.eventCode || !SIMULATOR_ALLOWED_EVENT_CODES.includes(payload.eventCode as SimulatorEventCode)) {
+  if (
+    !payload.eventCode ||
+    !SIMULATOR_ALLOWED_EVENT_CODES.includes(
+      payload.eventCode as SimulatorEventCode,
+    )
+  ) {
     errors.push(
       `El campo 'eventCode' '${payload.eventCode}' no pertenece al catálogo permitido: [${SIMULATOR_ALLOWED_EVENT_CODES.join(", ")}].`,
     );
   }
 
   for (const field of PROHIBITED_SIMULATOR_EVENT_FIELDS) {
-    if (field in payload && payload[field] !== undefined && payload[field] !== null) {
+    if (
+      field in payload &&
+      payload[field] !== undefined &&
+      payload[field] !== null
+    ) {
       errors.push(
         `VIOLATION_DATA_MINIMIZATION: El campo '${field}' está estrictamente prohibido en eventos del simulador para proteger la privacidad del estudiante (RF-SIM-07/CA-01, RNF-SEC-04).`,
       );
@@ -726,7 +749,9 @@ export function validateChecklistInput(input: {
   const errors: string[] = [];
 
   if (input.title && input.title.length > 200) {
-    errors.push("El título de la checklist no debe superar los 200 caracteres.");
+    errors.push(
+      "El título de la checklist no debe superar los 200 caracteres.",
+    );
   }
 
   const textFields = [
@@ -750,9 +775,13 @@ export function validateChecklistInput(input: {
     for (let i = 0; i < input.items.length; i++) {
       const it = input.items[i];
       if (!it || !it.text || it.text.trim().length === 0) {
-        errors.push(`El ítem en la posición ${i + 1} no puede tener texto vacío.`);
+        errors.push(
+          `El ítem en la posición ${i + 1} no puede tener texto vacío.`,
+        );
       } else if (it.text.length > 500) {
-        errors.push(`El ítem en la posición ${i + 1} no debe superar los 500 caracteres.`);
+        errors.push(
+          `El ítem en la posición ${i + 1} no debe superar los 500 caracteres.`,
+        );
       }
     }
   }

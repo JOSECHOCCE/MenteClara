@@ -25,7 +25,8 @@ export class DemoEmailController {
 
   private assertDemoEnvironment(): void {
     const isProd = process.env.NODE_ENV === "production";
-    const isDemo = process.env.DEMO_MODE === "true" || process.env.DEMO_MODE === undefined;
+    const isDemo =
+      process.env.DEMO_MODE === "true" || process.env.DEMO_MODE === undefined;
     if (isProd && !isDemo) {
       throw new NotFoundException("Ruta no disponible en producción.");
     }

@@ -32,22 +32,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshUser = useCallback(async (): Promise<AuthenticatedUser | null> => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const currentUser = await authApi.getMe();
-      setUser(currentUser);
-      return currentUser;
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Error al obtener sesión";
-      setError(message);
-      setUser(null);
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const refreshUser =
+    useCallback(async (): Promise<AuthenticatedUser | null> => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const currentUser = await authApi.getMe();
+        setUser(currentUser);
+        return currentUser;
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Error al obtener sesión";
+        setError(message);
+        setUser(null);
+        return null;
+      } finally {
+        setIsLoading(false);
+      }
+    }, []);
 
   useEffect(() => {
     void refreshUser();

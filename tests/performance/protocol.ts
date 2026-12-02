@@ -1,6 +1,6 @@
 /**
  * Protocolo de Evaluación y Medición de Rendimiento Reproducible (CM-QAL-002)
- * 
+ *
  * Cumple con:
  * - Spec S2: "Informe muestra muestras suficientes y p95<metas o bloqueos; diez repeticiones exploratorias no acreditan capacidad productiva"
  * - Criterios: RNF-PERF-01 a RNF-PERF-07, HU-QA-07/CA-01, HU-QA-07/CA-02
@@ -14,7 +14,11 @@ export interface BenchmarkTarget {
   name: string;
   requirement: string;
   slaTargetMs: number;
-  category: "payload_assembly" | "local_computation" | "security_crypto" | "ai_pipeline";
+  category:
+    | "payload_assembly"
+    | "local_computation"
+    | "security_crypto"
+    | "ai_pipeline";
   minSamples: number;
   description: string;
 }
@@ -54,7 +58,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 3000,
     category: "payload_assembly",
     minSamples: 50,
-    description: "Ensamblado y proyección de vista k-anónima del dashboard con agregaciones de eventos",
+    description:
+      "Ensamblado y proyección de vista k-anónima del dashboard con agregaciones de eventos",
   },
   RNF_PERF_02: {
     id: "RNF-PERF-02",
@@ -63,7 +68,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 2000,
     category: "payload_assembly",
     minSamples: 50,
-    description: "Carga y validación en memoria del catálogo de instrumentos PHQ-9, GAD-7 y GHQ-12",
+    description:
+      "Carga y validación en memoria del catálogo de instrumentos PHQ-9, GAD-7 y GHQ-12",
   },
   RNF_PERF_03: {
     id: "RNF-PERF-03",
@@ -72,7 +78,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 1000,
     category: "local_computation",
     minSamples: 50,
-    description: "Cálculo determinista local de respuestas PHQ-9 con desglose y umbrales normados",
+    description:
+      "Cálculo determinista local de respuestas PHQ-9 con desglose y umbrales normados",
   },
   RNF_PERF_04: {
     id: "RNF-PERF-04",
@@ -81,7 +88,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 1000,
     category: "local_computation",
     minSamples: 50,
-    description: "Intercepción de emergencia (ítem 9 PHQ-9 o texto libre crítico) con derivación MINSA 113",
+    description:
+      "Intercepción de emergencia (ítem 9 PHQ-9 o texto libre crítico) con derivación MINSA 113",
   },
   RNF_PERF_05: {
     id: "RNF-PERF-05",
@@ -90,7 +98,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 2000,
     category: "security_crypto",
     minSamples: 50,
-    description: "Generación de token criptográfico seguro con salting, HMAC-SHA256 y proyección auditada",
+    description:
+      "Generación de token criptográfico seguro con salting, HMAC-SHA256 y proyección auditada",
   },
   RNF_PERF_06: {
     id: "RNF-PERF-06",
@@ -99,7 +108,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 2000,
     category: "security_crypto",
     minSamples: 50,
-    description: "Verificación de integridad, TTL, descifrado AES-256-GCM y proyección sin datos clínicos brutos",
+    description:
+      "Verificación de integridad, TTL, descifrado AES-256-GCM y proyección sin datos clínicos brutos",
   },
   RNF_PERF_07: {
     id: "RNF-PERF-07",
@@ -108,7 +118,8 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
     slaTargetMs: 10000,
     category: "ai_pipeline",
     minSamples: 50,
-    description: "Pipeline de seguridad con filtro de entrada, ensamblado de prompt y fallback seguro ante timeout",
+    description:
+      "Pipeline de seguridad con filtro de entrada, ensamblado de prompt y fallback seguro ante timeout",
   },
 };
 
@@ -116,7 +127,10 @@ export const TARGET_BENCHMARKS: Record<string, BenchmarkTarget> = {
  * Calcula un percentil exacto ordenando la muestra ascendente y utilizando
  * interpolación de rango de rango percentil para distribuciones empíricas.
  */
-export function calculatePercentile(samples: number[], percentile: number): number {
+export function calculatePercentile(
+  samples: number[],
+  percentile: number,
+): number {
   if (samples.length === 0) {
     throw new Error("No se pueden calcular percentiles de una muestra vacía.");
   }
@@ -154,7 +168,8 @@ export function calculateStats(
   const sum = samples.reduce((acc, v) => acc + v, 0);
   const mean = sum / samples.length;
   const variance =
-    samples.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (samples.length - 1);
+    samples.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) /
+    (samples.length - 1);
   const stdDev = Math.sqrt(variance);
 
   const sorted = [...samples].sort((a, b) => a - b);

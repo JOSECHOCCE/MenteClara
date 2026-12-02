@@ -113,17 +113,19 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
         findMany: vi.fn(async () => {
           return Array.from(inMemoryUsers.values());
         }),
-        findUnique: vi.fn(async (params: { where: { id?: string; email?: string } }) => {
-          if (params.where.id) {
-            return inMemoryUsers.get(params.where.id) || null;
-          }
-          if (params.where.email) {
-            for (const u of inMemoryUsers.values()) {
-              if (u.email === params.where.email) return u;
+        findUnique: vi.fn(
+          async (params: { where: { id?: string; email?: string } }) => {
+            if (params.where.id) {
+              return inMemoryUsers.get(params.where.id) || null;
             }
-          }
-          return null;
-        }),
+            if (params.where.email) {
+              for (const u of inMemoryUsers.values()) {
+                if (u.email === params.where.email) return u;
+              }
+            }
+            return null;
+          },
+        ),
         update: vi.fn(async (params: { where: { id: string }; data: any }) => {
           const u = inMemoryUsers.get(params.where.id);
           if (u) {
@@ -139,9 +141,14 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
           let count = 0;
           for (const u of inMemoryUsers.values()) {
             if (u.status === AccountStatus.ACTIVE) {
-              const isAdmin = u.userRoles.some((ur: any) => ur.role.code === UserRole.ADMIN);
+              const isAdmin = u.userRoles.some(
+                (ur: any) => ur.role.code === UserRole.ADMIN,
+              );
               if (isAdmin) {
-                if (params?.where?.user?.id?.not && u.id === params.where.user.id.not) {
+                if (
+                  params?.where?.user?.id?.not &&
+                  u.id === params.where.user.id.not
+                ) {
                   continue;
                 }
                 count++;
@@ -154,7 +161,9 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
         create: vi.fn(async (params: any) => {
           const u = inMemoryUsers.get(params.data.userId);
           if (u) {
-            u.userRoles = [{ role: { code: params.data.roleId.replace("role-uuid-", "") } }];
+            u.userRoles = [
+              { role: { code: params.data.roleId.replace("role-uuid-", "") } },
+            ];
           }
           return { id: "ura-new" };
         }),
@@ -163,20 +172,28 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
         findUnique: vi.fn(async (params: { where: { tokenHash: string } }) => {
           return inMemorySessions.get(params.where.tokenHash) || null;
         }),
-        updateMany: vi.fn(async (params: { where: { userId?: string; tokenHash?: string }; data: any }) => {
-          let modified = 0;
-          for (const s of inMemorySessions.values()) {
-            if (params.where.userId && s.userId === params.where.userId) {
-              Object.assign(s, params.data);
-              modified++;
+        updateMany: vi.fn(
+          async (params: {
+            where: { userId?: string; tokenHash?: string };
+            data: any;
+          }) => {
+            let modified = 0;
+            for (const s of inMemorySessions.values()) {
+              if (params.where.userId && s.userId === params.where.userId) {
+                Object.assign(s, params.data);
+                modified++;
+              }
+              if (
+                params.where.tokenHash &&
+                s.tokenHash === params.where.tokenHash
+              ) {
+                Object.assign(s, params.data);
+                modified++;
+              }
             }
-            if (params.where.tokenHash && s.tokenHash === params.where.tokenHash) {
-              Object.assign(s, params.data);
-              modified++;
-            }
-          }
-          return { count: modified };
-        }),
+            return { count: modified };
+          },
+        ),
       },
       $transaction: vi.fn(async (cb: any) => cb(mockPrisma)),
     };
@@ -238,7 +255,10 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
     const res = await request(app.getHttpServer())
       .patch(`/admin/users/${studentId}/role`)
       .set("Origin", "http://localhost:3000")
-      .set("Cookie", `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`)
+      .set(
+        "Cookie",
+        `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      )
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         role: UserRole.PSYCHOLOGIST,
@@ -250,7 +270,9 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
     expect(res.body.user.roles).toContain(UserRole.PSYCHOLOGIST);
 
     // Verificar evento en auditoría
-    const roleEvent = auditLog.find((e) => e.action === "ROLE_ASSIGNED" && e.entityId === studentId);
+    const roleEvent = auditLog.find(
+      (e) => e.action === "ROLE_ASSIGNED" && e.entityId === studentId,
+    );
     expect(roleEvent).toBeDefined();
     expect(roleEvent.actorId).toBe(adminId);
     expect(roleEvent.actorRole).toBe(UserRole.ADMIN);
@@ -260,7 +282,10 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
     const res = await request(app.getHttpServer())
       .patch(`/admin/users/${studentId}/role`)
       .set("Origin", "http://localhost:3000")
-      .set("Cookie", `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`)
+      .set(
+        "Cookie",
+        `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      )
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ role: "SUPER_HACKER" });
 
@@ -287,9 +312,15 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
     const res = await request(app.getHttpServer())
       .patch(`/admin/users/${studentId}/status`)
       .set("Origin", "http://localhost:3000")
-      .set("Cookie", `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`)
+      .set(
+        "Cookie",
+        `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      )
       .set(CSRF_HEADER_NAME, validCsrfToken)
-      .send({ status: AccountStatus.SUSPENDED, reason: "Infracción a normas universitarias" });
+      .send({
+        status: AccountStatus.SUSPENDED,
+        reason: "Infracción a normas universitarias",
+      });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -320,18 +351,26 @@ describe("Gestión Administrativa de Roles y Estados HTTP (CM-IDN-005 / GET/PATC
     const resStatus = await request(app.getHttpServer())
       .patch(`/admin/users/${adminId}/status`)
       .set("Origin", "http://localhost:3000")
-      .set("Cookie", `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`)
+      .set(
+        "Cookie",
+        `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      )
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ status: AccountStatus.SUSPENDED });
 
     expect(resStatus.status).toBe(403);
     const msgStatus = resStatus.body.error?.message || resStatus.body.message;
-    expect(msgStatus).toContain("No puedes suspender o desactivar tu propia cuenta");
+    expect(msgStatus).toContain(
+      "No puedes suspender o desactivar tu propia cuenta",
+    );
 
     const resRole = await request(app.getHttpServer())
       .patch(`/admin/users/${adminId}/role`)
       .set("Origin", "http://localhost:3000")
-      .set("Cookie", `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`)
+      .set(
+        "Cookie",
+        `${COOKIE_NAMES.SESSION}=${adminToken}; ${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      )
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ role: UserRole.STUDENT });
 

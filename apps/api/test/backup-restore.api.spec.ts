@@ -27,21 +27,45 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
       { key: "QR_TTL_MINUTES", value: "10080", isClinical: false },
     ],
     users: [
-      { id: "usr-student-001", email: "student.test@unsch.edu.pe", role: "STUDENT" },
-      { id: "usr-psych-001", email: "psych.test@unsch.edu.pe", role: "PSYCHOLOGIST" },
+      {
+        id: "usr-student-001",
+        email: "student.test@unsch.edu.pe",
+        role: "STUDENT",
+      },
+      {
+        id: "usr-psych-001",
+        email: "psych.test@unsch.edu.pe",
+        role: "PSYCHOLOGIST",
+      },
       { id: "usr-admin-001", email: "admin.test@unsch.edu.pe", role: "ADMIN" },
     ],
     consents: [
-      { id: "cns-001", userId: "usr-student-001", type: "GENERAL", version: "1.0.0", status: "ACCEPTED" },
+      {
+        id: "cns-001",
+        userId: "usr-student-001",
+        type: "GENERAL",
+        version: "1.0.0",
+        status: "ACCEPTED",
+      },
     ],
     contentResources: [
       { id: "res-001", slug: "guia-manejo-estres", category: "MANEJO_ESTRES" },
     ],
     contentVersions: [
-      { id: "ver-001", resourceId: "res-001", versionNumber: 1, title: "Guía de Respiración" },
+      {
+        id: "ver-001",
+        resourceId: "res-001",
+        versionNumber: 1,
+        title: "Guía de Respiración",
+      },
     ],
     contentChunks: [
-      { id: "chk-001", versionId: "ver-001", chunkIndex: 0, text: "Inhala profundamente en 4 tiempos..." },
+      {
+        id: "chk-001",
+        versionId: "ver-001",
+        chunkIndex: 0,
+        text: "Inhala profundamente en 4 tiempos...",
+      },
     ],
     assessments: [
       { id: "asm-001", userId: "usr-student-001", status: "SUBMITTED" },
@@ -50,7 +74,12 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
       { id: "ans-001", assessmentId: "asm-001", itemCode: "PHQ9_01", value: 1 },
     ],
     qrPasses: [
-      { id: "qr-001", assessmentId: "asm-001", tokenHash: "a".repeat(64), status: "ACTIVE" },
+      {
+        id: "qr-001",
+        assessmentId: "asm-001",
+        tokenHash: "a".repeat(64),
+        status: "ACTIVE",
+      },
     ],
     auditLogs: [
       { id: "aud-001", action: "USER_LOGIN", actorId: "usr-student-001" },
@@ -107,7 +136,8 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
     });
 
     it("RNF-DISP-05/CA-03: Sanitiza credenciales de conexión en los metadatos del respaldo (RNF-SEC-10)", () => {
-      const rawUrl = "postgresql://campus_admin:SuperSecretPass123!@db.internal:5432/campusmente?schema=public";
+      const rawUrl =
+        "postgresql://campus_admin:SuperSecretPass123!@db.internal:5432/campusmente?schema=public";
       const sanitized = sanitizeConnectionUrl(rawUrl);
       expect(sanitized).not.toContain("SuperSecretPass123!");
       expect(sanitized).toContain("[REDACTED]");
@@ -191,7 +221,8 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
       const usersIdx = restoreResult.orderedTables.indexOf("users");
       const consentsIdx = restoreResult.orderedTables.indexOf("consents");
       const assessmentsIdx = restoreResult.orderedTables.indexOf("assessments");
-      const answersIdx = restoreResult.orderedTables.indexOf("assessmentAnswers");
+      const answersIdx =
+        restoreResult.orderedTables.indexOf("assessmentAnswers");
       const qrPassesIdx = restoreResult.orderedTables.indexOf("qrPasses");
 
       expect(usersIdx).toBeLessThan(consentsIdx);
@@ -213,7 +244,9 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
 
       const backup = createBackupPayload(corruptedSeed);
 
-      expect(() => restoreBackup(backup.serialized)).toThrow(/RESTORE_ABORTED[\s\S]*FK_VIOLATION/i);
+      expect(() => restoreBackup(backup.serialized)).toThrow(
+        /RESTORE_ABORTED[\s\S]*FK_VIOLATION/i,
+      );
     });
 
     it("Spec S2 / CA-03: Realiza sample check validando roles conformes y usuarios esperados", () => {
@@ -236,22 +269,32 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
 
       // Archivo 1: Reciente (creado hace 2 días) -> DEBE PRESERVARSE
       const recentDate = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
-      const recentBackup = createBackupPayload(mockDatabaseSeed, { timestamp: recentDate });
+      const recentBackup = createBackupPayload(mockDatabaseSeed, {
+        timestamp: recentDate,
+      });
       writeBackupToFile(recentBackup, { backupDir: TEST_TEMP_BACKUP_DIR });
 
       // Archivo 2: Límite vigente (creado hace 6 días) -> DEBE PRESERVARSE
       const sixDaysOldDate = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
-      const sixDaysBackup = createBackupPayload(mockDatabaseSeed, { timestamp: sixDaysOldDate });
+      const sixDaysBackup = createBackupPayload(mockDatabaseSeed, {
+        timestamp: sixDaysOldDate,
+      });
       writeBackupToFile(sixDaysBackup, { backupDir: TEST_TEMP_BACKUP_DIR });
 
       // Archivo 3: Expirado (creado hace 8 días) -> DEBE ELIMINARSE
-      const eightDaysOldDate = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000);
-      const eightDaysBackup = createBackupPayload(mockDatabaseSeed, { timestamp: eightDaysOldDate });
+      const eightDaysOldDate = new Date(
+        now.getTime() - 8 * 24 * 60 * 60 * 1000,
+      );
+      const eightDaysBackup = createBackupPayload(mockDatabaseSeed, {
+        timestamp: eightDaysOldDate,
+      });
       writeBackupToFile(eightDaysBackup, { backupDir: TEST_TEMP_BACKUP_DIR });
 
       // Archivo 4: Muy antiguo (creado hace 30 días) -> DEBE ELIMINARSE
       const oldDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      const oldBackup = createBackupPayload(mockDatabaseSeed, { timestamp: oldDate });
+      const oldBackup = createBackupPayload(mockDatabaseSeed, {
+        timestamp: oldDate,
+      });
       writeBackupToFile(oldBackup, { backupDir: TEST_TEMP_BACKUP_DIR });
 
       const pruneResult = pruneExpiredBackups({
@@ -284,7 +327,10 @@ describe("Motor de Copias de Seguridad, Restauración y Retención (CM-OPS-002 /
     });
 
     it("docs/operacion/politica-respaldos-y-restauracion.md debe existir y documentar la política", () => {
-      const policyPath = path.join(MONOREPO_ROOT, "docs/operacion/politica-respaldos-y-restauracion.md");
+      const policyPath = path.join(
+        MONOREPO_ROOT,
+        "docs/operacion/politica-respaldos-y-restauracion.md",
+      );
       expect(fs.existsSync(policyPath)).toBe(true);
 
       const content = fs.readFileSync(policyPath, "utf-8");

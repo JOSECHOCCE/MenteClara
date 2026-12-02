@@ -22,7 +22,7 @@ export class OrientationAuditService {
   constructor(
     @Optional()
     @Inject(PrismaService)
-    private readonly prisma?: PrismaService
+    private readonly prisma?: PrismaService,
   ) {}
 
   /**

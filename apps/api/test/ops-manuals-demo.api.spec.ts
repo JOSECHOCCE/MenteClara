@@ -30,7 +30,10 @@ const MONOREPO_ROOT = path.resolve(__dirname, "../../..");
 describe("CM-OPS-008: Consolidar manuales y demostración completa (Spec S7)", () => {
   describe("Concordancia de Manuales con la Aplicación Real (DOC-17, DOC-18, DOC-19)", () => {
     it("S7/CA-01: Manual del estudiante coincide con rutas reales del frontend en Next.js", () => {
-      const studentManualPath = path.resolve(MONOREPO_ROOT, "docs/manuales/manual-estudiante.md");
+      const studentManualPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/manuales/manual-estudiante.md",
+      );
       expect(fs.existsSync(studentManualPath)).toBe(true);
       const content = fs.readFileSync(studentManualPath, "utf-8");
 
@@ -41,14 +44,36 @@ describe("CM-OPS-008: Consolidar manuales y demostración completa (Spec S7)", (
       expect(content).toContain(DOCUMENTED_REAL_ROUTES.privacy);
 
       // Verificar existencia física de las rutas en apps/web/src/app
-      expect(fs.existsSync(path.resolve(MONOREPO_ROOT, "apps/web/src/app/login/page.tsx"))).toBe(true);
-      expect(fs.existsSync(path.resolve(MONOREPO_ROOT, "apps/web/src/app/consent/page.tsx"))).toBe(true);
-      expect(fs.existsSync(path.resolve(MONOREPO_ROOT, "apps/web/src/app/dashboard/student/page.tsx"))).toBe(true);
-      expect(fs.existsSync(path.resolve(MONOREPO_ROOT, "apps/web/src/app/privacidad/page.tsx"))).toBe(true);
+      expect(
+        fs.existsSync(
+          path.resolve(MONOREPO_ROOT, "apps/web/src/app/login/page.tsx"),
+        ),
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          path.resolve(MONOREPO_ROOT, "apps/web/src/app/consent/page.tsx"),
+        ),
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          path.resolve(
+            MONOREPO_ROOT,
+            "apps/web/src/app/dashboard/student/page.tsx",
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          path.resolve(MONOREPO_ROOT, "apps/web/src/app/privacidad/page.tsx"),
+        ),
+      ).toBe(true);
     });
 
     it("S7/CA-02: Manual profesional y admin formaliza aislamiento clínico por arquitectura (RNF-SEC-01)", () => {
-      const proManualPath = path.resolve(MONOREPO_ROOT, "docs/manuales/manual-profesional-y-admin.md");
+      const proManualPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/manuales/manual-profesional-y-admin.md",
+      );
       expect(fs.existsSync(proManualPath)).toBe(true);
       const content = fs.readFileSync(proManualPath, "utf-8");
 
@@ -60,23 +85,48 @@ describe("CM-OPS-008: Consolidar manuales y demostración completa (Spec S7)", (
       expect(content).toContain("/admin/usuarios");
 
       // Verificar existencia de páginas en apps/web
-      expect(fs.existsSync(path.resolve(MONOREPO_ROOT, "apps/web/src/app/dashboard/psychologist/page.tsx"))).toBe(true);
-      expect(fs.existsSync(path.resolve(MONOREPO_ROOT, "apps/web/src/app/dashboard/admin/page.tsx"))).toBe(true);
+      expect(
+        fs.existsSync(
+          path.resolve(
+            MONOREPO_ROOT,
+            "apps/web/src/app/dashboard/psychologist/page.tsx",
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          path.resolve(
+            MONOREPO_ROOT,
+            "apps/web/src/app/dashboard/admin/page.tsx",
+          ),
+        ),
+      ).toBe(true);
     });
 
     it("S7/CA-03: Guion de demostración formaliza las 6 etapas requeridas y Plan B (HU-QA-10/CA-02)", () => {
-      const demoGuidePath = path.resolve(MONOREPO_ROOT, "docs/manuales/guion-demostracion-y-plan-b.md");
+      const demoGuidePath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/manuales/guion-demostracion-y-plan-b.md",
+      );
       expect(fs.existsSync(demoGuidePath)).toBe(true);
       const content = fs.readFileSync(demoGuidePath, "utf-8");
 
       expect(content).toContain("GUIA-OPS-008-DEMO");
-      expect(content).toContain("Etapa 1: Portada Institucional y Banner de Demostración");
+      expect(content).toContain(
+        "Etapa 1: Portada Institucional y Banner de Demostración",
+      );
       expect(content).toContain("Etapa 2: Caso Ordinario de Estudiante");
       expect(content).toContain("Etapa 3: Caso Crítico — Protocolo de Crisis");
       expect(content).toContain("Etapa 4: Simulador Presencial");
-      expect(content).toContain("Etapa 5: Consulta Profesional por Psicólogo Autorizado");
-      expect(content).toContain("Etapa 6: Consola Administrativa y Garantía de Aislamiento Clínico");
-      expect(content).toContain("Plan B de Exposición ante Contingencias Técnicas");
+      expect(content).toContain(
+        "Etapa 5: Consulta Profesional por Psicólogo Autorizado",
+      );
+      expect(content).toContain(
+        "Etapa 6: Consola Administrativa y Garantía de Aislamiento Clínico",
+      );
+      expect(content).toContain(
+        "Plan B de Exposición ante Contingencias Técnicas",
+      );
     });
   });
 
@@ -147,4 +197,3 @@ describe("CM-OPS-008: Consolidar manuales y demostración completa (Spec S7)", (
     });
   });
 });
-

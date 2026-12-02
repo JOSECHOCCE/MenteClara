@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, vi, beforeEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  vi,
+  beforeEach,
+} from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import express from "express";
@@ -126,11 +134,17 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
           inMemoryDeletionRequests.set(id, rec);
           return rec;
         }),
-        findMany: vi.fn(async () => Array.from(inMemoryDeletionRequests.values())),
+        findMany: vi.fn(async () =>
+          Array.from(inMemoryDeletionRequests.values()),
+        ),
       },
       auditEvent: {
         create: vi.fn(async ({ data }) => {
-          const rec = { id: `audit-${Date.now()}`, ...data, createdAt: new Date() };
+          const rec = {
+            id: `audit-${Date.now()}`,
+            ...data,
+            createdAt: new Date(),
+          };
           auditLog.push(rec);
           return rec;
         }),
@@ -176,7 +190,10 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
   it("1. POST /auth/me/deactivation rechaza si falta la confirmación explícita requerida (RF-AUTH-08/CA-01)", async () => {
     const res = await request(app.getHttpServer())
       .post("/auth/me/deactivation")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         confirmation: "SI_DESEO", // Incorrecto
@@ -191,7 +208,10 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
   it("2. POST /auth/me/deactivation desactiva la cuenta, informa el tratamiento de datos y registra auditoría (RF-AUTH-08/CA-01, CA-03)", async () => {
     const res = await request(app.getHttpServer())
       .post("/auth/me/deactivation")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         confirmation: "CONFIRMAR_DESACTIVACION",
@@ -212,7 +232,9 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
     expect(inMemorySessions.get(tokenHash).isValid).toBe(false);
 
     // Auditoría registrada
-    const audit = auditLog.find((a) => a.action === AuditAction.ACCOUNT_DEACTIVATED);
+    const audit = auditLog.find(
+      (a) => a.action === AuditAction.ACCOUNT_DEACTIVATED,
+    );
     expect(audit).toBeDefined();
     expect(audit.actorId).toBe(studentId);
   });
@@ -221,7 +243,10 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
     // 3.1. Desactivar cuenta
     await request(app.getHttpServer())
       .post("/auth/me/deactivation")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         confirmation: "CONFIRMAR_DESACTIVACION",
@@ -242,7 +267,10 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
   it("4. POST /auth/me/deletion-requests registra solicitud rastreable en base de datos y auditoría (RNF-PRI-05/CA-02, RF-AUTH-08)", async () => {
     const res = await request(app.getHttpServer())
       .post("/auth/me/deletion-requests")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         confirmation: "CONFIRMAR_ELIMINACION",
@@ -261,7 +289,9 @@ describe("Account Lifecycle HTTP API Integration (CM-IDN-012 / RF-AUTH-08, RNF-P
     expect(storedRequest.status).toBe("PENDING");
 
     // Auditoría emitida
-    const audit = auditLog.find((a) => a.action === AuditAction.ACCOUNT_DELETION_REQUESTED);
+    const audit = auditLog.find(
+      (a) => a.action === AuditAction.ACCOUNT_DELETION_REQUESTED,
+    );
     expect(audit).toBeDefined();
     expect(audit.actorId).toBe(studentId);
   });

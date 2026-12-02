@@ -151,14 +151,12 @@ describe("Sesiones y Autenticación HTTP (CM-IDN-003 / POST /auth/login, POST /a
       .overrideProvider(GoogleOidcService)
       .useValue({
         frontendOrigin: () => "https://campus.example",
-        completeTransaction: vi
-          .fn()
-          .mockResolvedValue({
-            provider: "GOOGLE",
-            issuer: "https://accounts.google.com",
-            subject: "synthetic-linked-subject",
-            email: userActive.email,
-          }),
+        completeTransaction: vi.fn().mockResolvedValue({
+          provider: "GOOGLE",
+          issuer: "https://accounts.google.com",
+          subject: "synthetic-linked-subject",
+          email: userActive.email,
+        }),
       })
       .compile();
 

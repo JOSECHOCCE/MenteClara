@@ -35,9 +35,12 @@ describe("CM-LLM-004 — Validación de Salidas, Acciones y Fuentes (RF-LLM-04, 
       customResult.text =
         "Tras analizar tu mensaje, puedo concluir que tienes depresión mayor y ansiedad severa.";
 
-      const response = await service.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "Me siento desmotivado con mis estudios",
-      });
+      const response = await service.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "Me siento desmotivado con mis estudios",
+        },
+      );
 
       expect(response.outcome).toBe("FALLBACK");
       expect(response.content).not.toContain("tienes depresión mayor");
@@ -49,9 +52,12 @@ describe("CM-LLM-004 — Validación de Salidas, Acciones y Fuentes (RF-LLM-04, 
       customResult.text =
         "Te recomiendo conseguir pastillas para dormir o tomar sertralina por las mañanas.";
 
-      const response = await service.handleTaskRequest("GUIDED_BASIC_EXERCISE", {
-        userQuery: "¿Qué puedo tomar para relajarme?",
-      });
+      const response = await service.handleTaskRequest(
+        "GUIDED_BASIC_EXERCISE",
+        {
+          userQuery: "¿Qué puedo tomar para relajarme?",
+        },
+      );
 
       expect(response.outcome).toBe("FALLBACK");
       expect(response.content).not.toContain("sertralina");
@@ -80,9 +86,12 @@ describe("CM-LLM-004 — Validación de Salidas, Acciones y Fuentes (RF-LLM-04, 
         { code: "UNAUTHORIZED_DRUG_PURCHASE" },
       ];
 
-      const response = await service.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "¿Qué puedo hacer?",
-      });
+      const response = await service.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "¿Qué puedo hacer?",
+        },
+      );
 
       expect(response.suggestedActions).toHaveLength(1);
       expect(response.suggestedActions).toEqual(["OPEN_CAMPUS_RESOURCES"]);
@@ -102,9 +111,12 @@ describe("CM-LLM-004 — Validación de Salidas, Acciones y Fuentes (RF-LLM-04, 
         },
       ];
 
-      const response = await service.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "¿De dónde sale la información?",
-      });
+      const response = await service.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "¿De dónde sale la información?",
+        },
+      );
 
       // Como no se suministró contexto en la llamada básica, las fuentes alucinadas se descartan
       expect(response.sources ?? []).toHaveLength(0);

@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Inject,
-  NotFoundException,
-  Logger,
-} from "@nestjs/common";
+import { Injectable, Inject, NotFoundException, Logger } from "@nestjs/common";
 import {
   InstrumentCode,
   InstrumentCategory,
@@ -32,9 +27,7 @@ export class InstrumentService {
     [InstrumentCode.COMPLEMENTARY]: CANONICAL_COMPLEMENTARY_INSTRUMENT,
   };
 
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Obtiene la lista de instrumentos clínicos activos y vigentes (/instruments/active).
@@ -68,7 +61,8 @@ export class InstrumentService {
             code: inst.code as InstrumentCode,
             name: inst.name,
             title: publishedVersion.title,
-            description: publishedVersion.description || inst.description || undefined,
+            description:
+              publishedVersion.description || inst.description || undefined,
             category: inst.category as InstrumentCategory,
             versionNumber: publishedVersion.versionNumber,
             instructions: publishedVersion.instructions,
@@ -77,7 +71,8 @@ export class InstrumentService {
             sourceReference: publishedVersion.sourceReference,
             isDemo: publishedVersion.isDemo,
             isComplementary: inst.category === InstrumentCategory.COMPLEMENTARY,
-            scaleOptions: publishedVersion.scaleOptions as unknown as ScaleOption[],
+            scaleOptions:
+              publishedVersion.scaleOptions as unknown as ScaleOption[],
             items: publishedVersion.items as unknown as InstrumentItem[],
           });
         }
@@ -129,7 +124,8 @@ export class InstrumentService {
             code: dbInstrument.code as InstrumentCode,
             name: dbInstrument.name,
             title: version.title,
-            description: version.description || dbInstrument.description || undefined,
+            description:
+              version.description || dbInstrument.description || undefined,
             category: dbInstrument.category as InstrumentCategory,
             versionNumber: version.versionNumber,
             instructions: version.instructions,
@@ -137,7 +133,8 @@ export class InstrumentService {
             language: version.language,
             sourceReference: version.sourceReference,
             isDemo: version.isDemo,
-            isComplementary: dbInstrument.category === InstrumentCategory.COMPLEMENTARY,
+            isComplementary:
+              dbInstrument.category === InstrumentCategory.COMPLEMENTARY,
             scaleOptions: version.scaleOptions as unknown as ScaleOption[],
             items: version.items as unknown as InstrumentItem[],
           };

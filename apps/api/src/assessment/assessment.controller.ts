@@ -10,10 +10,7 @@ import {
   HttpCode,
   Inject,
 } from "@nestjs/common";
-import {
-  CurrentUser,
-  ZodValidationPipe,
-} from "../common/index.js";
+import { CurrentUser, ZodValidationPipe } from "../common/index.js";
 import { type AuthenticatedUser } from "@campusmente/contracts";
 import { AssessmentService } from "./assessment.service.js";
 import {

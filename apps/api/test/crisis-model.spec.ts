@@ -36,10 +36,14 @@ describe("Modelo y Contratos de Protocolos de Crisis (CM-CRI-001 / RF-CRISIS-04,
       expect(model).toBeDefined();
       expect(model?.dbName).toBe("crisis_protocol_versions");
 
-      const generalGuidance = model?.fields.find((f) => f.name === "generalGuidance");
+      const generalGuidance = model?.fields.find(
+        (f) => f.name === "generalGuidance",
+      );
       expect(generalGuidance?.dbName).toBe("general_guidance");
 
-      const immediateSteps = model?.fields.find((f) => f.name === "immediateSteps");
+      const immediateSteps = model?.fields.find(
+        (f) => f.name === "immediateSteps",
+      );
       expect(immediateSteps?.type).toBe("Json");
 
       const sourceRef = model?.fields.find((f) => f.name === "sourceReference");
@@ -121,7 +125,9 @@ describe("Modelo y Contratos de Protocolos de Crisis (CM-CRI-001 / RF-CRISIS-04,
       });
       expect(parsed.success).toBe(false);
       if (!parsed.success) {
-        expect(parsed.error.errors[0]?.message).toContain("fuente institucional");
+        expect(parsed.error.errors[0]?.message).toContain(
+          "fuente institucional",
+        );
       }
     });
 

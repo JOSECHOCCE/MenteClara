@@ -43,7 +43,10 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
       const validPreview: Partial<QrPassPreviewDto> = {
         id: "prev-123",
         userId: "user-456",
-        selectedFields: [QrShareableField.ORIENTATION_LEVEL, QrShareableField.GOALS],
+        selectedFields: [
+          QrShareableField.ORIENTATION_LEVEL,
+          QrShareableField.GOALS,
+        ],
         projection: {
           orientationLevel: "Sintomatología Leve",
           goals: "Aprender técnicas de manejo del estrés",
@@ -191,7 +194,10 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
   describe("Máquina de estados del pase QR (S2, DOC-22 §117)", () => {
     it("permite transiciones válidas desde ACTIVE", () => {
       expect(() =>
-        assertValidQrPassTransition(QrPassStatus.ACTIVE, QrPassStatus.CONSULTED),
+        assertValidQrPassTransition(
+          QrPassStatus.ACTIVE,
+          QrPassStatus.CONSULTED,
+        ),
       ).not.toThrow();
       expect(() =>
         assertValidQrPassTransition(QrPassStatus.ACTIVE, QrPassStatus.REVOKED),
@@ -227,25 +233,16 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
 
     it("prohíbe que un pase REVOKED pase a ACTIVE, CONSULTED o EXPIRED (terminal, no borra revocación)", () => {
       expect(() =>
-        assertValidQrPassTransition(
-          QrPassStatus.REVOKED,
-          QrPassStatus.ACTIVE,
-        ),
+        assertValidQrPassTransition(QrPassStatus.REVOKED, QrPassStatus.ACTIVE),
       ).toThrow(/INVALID_QR_PASS_TRANSITION/);
       expect(() =>
-        assertValidQrPassTransition(
-          QrPassStatus.REVOKED,
-          QrPassStatus.EXPIRED,
-        ),
+        assertValidQrPassTransition(QrPassStatus.REVOKED, QrPassStatus.EXPIRED),
       ).toThrow(/INVALID_QR_PASS_TRANSITION/);
     });
 
     it("prohíbe transiciones desde un pase EXPIRED hacia estados activos o consultados", () => {
       expect(() =>
-        assertValidQrPassTransition(
-          QrPassStatus.EXPIRED,
-          QrPassStatus.ACTIVE,
-        ),
+        assertValidQrPassTransition(QrPassStatus.EXPIRED, QrPassStatus.ACTIVE),
       ).toThrow(/INVALID_QR_PASS_TRANSITION/);
     });
   });
@@ -635,11 +632,17 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
 
     it("rechaza si el DTO contiene tokenHash o token_hash", () => {
       expect(() =>
-        assertPassHasNoSecretMaterial({ id: "pass-123", tokenHash: "hash-123" }),
+        assertPassHasNoSecretMaterial({
+          id: "pass-123",
+          tokenHash: "hash-123",
+        }),
       ).toThrow(/PASS_SECRET_CONTAMINATION/);
 
       expect(() =>
-        assertPassHasNoSecretMaterial({ id: "pass-123", token_hash: "hash-123" }),
+        assertPassHasNoSecretMaterial({
+          id: "pass-123",
+          token_hash: "hash-123",
+        }),
       ).toThrow(/PASS_SECRET_CONTAMINATION/);
     });
 
@@ -740,4 +743,3 @@ describe("QR Pass & Preview Contracts (CM-QRP-001 / S2)", () => {
     });
   });
 });
-

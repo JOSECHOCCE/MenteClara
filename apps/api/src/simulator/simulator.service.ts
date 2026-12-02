@@ -1,4 +1,9 @@
-import { Injectable, Inject, NotFoundException, BadRequestException } from "@nestjs/common";
+import {
+  Injectable,
+  Inject,
+  NotFoundException,
+  BadRequestException,
+} from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import {
   SimulatorStatus,
@@ -15,9 +20,7 @@ import {
 
 @Injectable()
 export class SimulatorService {
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Retorna el recorrido completo del simulador de primera visita.
@@ -107,7 +110,9 @@ export class SimulatorService {
         scenarioCode: input.scenarioCode ?? null,
         stepNumber: input.stepNumber ?? null,
         contentVersion: input.contentVersion ?? null,
-        clientTimestamp: input.clientTimestamp ? new Date(input.clientTimestamp) : null,
+        clientTimestamp: input.clientTimestamp
+          ? new Date(input.clientTimestamp)
+          : null,
       },
     });
 
@@ -194,26 +199,23 @@ export class SimulatorService {
       isInstitutionalValidationPending: stage.isInstitutionalValidationPending,
       requiresInPersonRegistration: stage.requiresInPersonRegistration,
       hasDigitalBooking: stage.hasDigitalBooking,
-      scenarios: publishedScenarios.map(
-        (sc: any): SimulatorScenarioItem => ({
-          id: sc.id,
-          stageId: sc.stageId,
-          code: sc.code,
-          title: sc.title,
-          promptMarkdown: sc.promptMarkdown,
-          guidanceMarkdown: sc.guidanceMarkdown,
-          suggestedPhrase: sc.suggestedPhrase,
-          isSuggestedPhraseOptional: sc.isSuggestedPhraseOptional,
-          displayOrder: sc.displayOrder,
-          status: sc.status,
-          isInstitutionalValidationPending:
-            sc.isInstitutionalValidationPending,
-          hasConfidentialityLimitsDisclaimer:
-            sc.hasConfidentialityLimitsDisclaimer,
-          createdAt: sc.createdAt,
-          updatedAt: sc.updatedAt,
-        }),
-      ),
+      scenarios: publishedScenarios.map((sc: any): SimulatorScenarioItem => ({
+        id: sc.id,
+        stageId: sc.stageId,
+        code: sc.code,
+        title: sc.title,
+        promptMarkdown: sc.promptMarkdown,
+        guidanceMarkdown: sc.guidanceMarkdown,
+        suggestedPhrase: sc.suggestedPhrase,
+        isSuggestedPhraseOptional: sc.isSuggestedPhraseOptional,
+        displayOrder: sc.displayOrder,
+        status: sc.status,
+        isInstitutionalValidationPending: sc.isInstitutionalValidationPending,
+        hasConfidentialityLimitsDisclaimer:
+          sc.hasConfidentialityLimitsDisclaimer,
+        createdAt: sc.createdAt,
+        updatedAt: sc.updatedAt,
+      })),
       createdAt: stage.createdAt,
       updatedAt: stage.updatedAt,
     };
@@ -222,9 +224,7 @@ export class SimulatorService {
   /**
    * Deriva una versión compuesta a partir de las versiones de contenido de las etapas.
    */
-  private deriveVersion(
-    stages: { contentVersion: string }[],
-  ): string {
+  private deriveVersion(stages: { contentVersion: string }[]): string {
     if (stages.length === 0) return "0.0.0";
     const versions = stages.map((s) => s.contentVersion);
     return versions.join("+");

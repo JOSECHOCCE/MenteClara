@@ -84,11 +84,15 @@ describe("AdminUsersController & CM-ADM-009 — Gestión de roles, revocación d
       expect(user.roles).toContain(UserRole.STUDENT);
 
       // Verificación estricta de exclusión de secretos y datos clínicos
-      expect(() => assertAdminUserExcludesSecretsAndClinicalData(user)).not.toThrow();
+      expect(() =>
+        assertAdminUserExcludesSecretsAndClinicalData(user),
+      ).not.toThrow();
     });
 
     it("debe consultar detalle de usuario por ID asegurando exclusión de secretos y datos clínicos", async () => {
-      const result = await controller.getUserById("11111111-2222-3333-4444-555555555555");
+      const result = await controller.getUserById(
+        "11111111-2222-3333-4444-555555555555",
+      );
 
       expect(result.success).toBe(true);
       expect(result.user.id).toBe("11111111-2222-3333-4444-555555555555");
@@ -96,7 +100,9 @@ describe("AdminUsersController & CM-ADM-009 — Gestión de roles, revocación d
         "11111111-2222-3333-4444-555555555555",
       );
 
-      expect(() => assertAdminUserExcludesSecretsAndClinicalData(result.user)).not.toThrow();
+      expect(() =>
+        assertAdminUserExcludesSecretsAndClinicalData(result.user),
+      ).not.toThrow();
     });
   });
 

@@ -38,7 +38,8 @@ export const deletionRequestSchema = z
   .object({
     confirmation: z
       .string({
-        required_error: "La confirmación de solicitud de eliminación es obligatoria",
+        required_error:
+          "La confirmación de solicitud de eliminación es obligatoria",
       })
       .trim()
       .refine(

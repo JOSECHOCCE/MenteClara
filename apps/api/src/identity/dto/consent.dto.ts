@@ -13,7 +13,8 @@ export const acceptConsentSchema = z
       })
       .trim()
       .refine((val) => isConsentCodeValid(val), {
-        message: "El código de consentimiento no es válido (debe ser GENERAL_PRIVACY, LLM_LIMITS o QR_SHARING)",
+        message:
+          "El código de consentimiento no es válido (debe ser GENERAL_PRIVACY, LLM_LIMITS o QR_SHARING)",
       }),
     version: z
       .string({
@@ -40,7 +41,8 @@ export const revokeConsentSchema = z
       })
       .trim()
       .refine((val) => isConsentCodeValid(val), {
-        message: "El código de consentimiento no es válido (debe ser GENERAL_PRIVACY, LLM_LIMITS o QR_SHARING)",
+        message:
+          "El código de consentimiento no es válido (debe ser GENERAL_PRIVACY, LLM_LIMITS o QR_SHARING)",
       }),
     reason: z
       .string({

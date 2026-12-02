@@ -14,4 +14,3 @@ import { QrCryptoService } from "./qr-crypto.service.js";
   exports: [PreparationSheetService, QrPassService, QrCryptoService],
 })
 export class QrModule {}
-

@@ -26,14 +26,12 @@ export const COPILOT_TASK_CODES = [
 
 export type CopilotTaskCode = (typeof COPILOT_TASK_CODES)[number];
 
-export const FORBIDDEN_COPILOT_ALIASES = [
-  "ASK_ABOUT_PROCESS",
-] as const;
+export const FORBIDDEN_COPILOT_ALIASES = ["ASK_ABOUT_PROCESS"] as const;
 
 export class UnknownCopilotTaskError extends Error {
   constructor(code: string) {
     super(
-      `Código de tarea no autorizada: '${code}'. Las tareas permitidas son: ${COPILOT_TASK_CODES.join(", ")}.`
+      `Código de tarea no autorizada: '${code}'. Las tareas permitidas son: ${COPILOT_TASK_CODES.join(", ")}.`,
     );
     this.name = "UnknownCopilotTaskError";
   }
@@ -42,7 +40,7 @@ export class UnknownCopilotTaskError extends Error {
 export class ForbiddenCopilotAliasError extends Error {
   constructor(alias: string) {
     super(
-      `El alias '${alias}' está expresamente prohibido. Utilice 'KNOW_VISIT_PROCESS' o alguna de las seis tareas autorizadas.`
+      `El alias '${alias}' está expresamente prohibido. Utilice 'KNOW_VISIT_PROCESS' o alguna de las seis tareas autorizadas.`,
     );
     this.name = "ForbiddenCopilotAliasError";
   }
@@ -52,8 +50,15 @@ export function isAllowedCopilotTask(code: string): code is CopilotTaskCode {
   return (COPILOT_TASK_CODES as readonly string[]).includes(code);
 }
 
-export function assertAllowedCopilotTask(code: string): asserts code is CopilotTaskCode {
-  if (code === "ASK_ABOUT_PROCESS" || FORBIDDEN_COPILOT_ALIASES.includes(code as (typeof FORBIDDEN_COPILOT_ALIASES)[number])) {
+export function assertAllowedCopilotTask(
+  code: string,
+): asserts code is CopilotTaskCode {
+  if (
+    code === "ASK_ABOUT_PROCESS" ||
+    FORBIDDEN_COPILOT_ALIASES.includes(
+      code as (typeof FORBIDDEN_COPILOT_ALIASES)[number],
+    )
+  ) {
     throw new ForbiddenCopilotAliasError(code);
   }
   if (!isAllowedCopilotTask(code)) {
@@ -74,8 +79,10 @@ export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
   {
     code: "UNDERSTAND_ORIENTATION",
     title: "Entender la orientación psicológica",
-    description: "Explica el propósito, alcance y límites del servicio de bienestar institucional.",
-    purposeLimit: "No constituye terapia individual ni diagnóstico. Solo orientación psicoeducativa e informativa.",
+    description:
+      "Explica el propósito, alcance y límites del servicio de bienestar institucional.",
+    purposeLimit:
+      "No constituye terapia individual ni diagnóstico. Solo orientación psicoeducativa e informativa.",
     exampleQueries: [
       "¿Para qué sirve el servicio de orientación psicológica?",
       "¿Qué tipo de apoyo brindan en el campus?",
@@ -86,8 +93,10 @@ export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
   {
     code: "KNOW_VISIT_PROCESS",
     title: "Conocer el proceso presencial de atención",
-    description: "Describe paso a paso cómo se desarrolla una primera consulta presencial en bienestar.",
-    purposeLimit: "Informativo sobre procedimientos administrativos y de consulta presencial. No reemplaza el triaje.",
+    description:
+      "Describe paso a paso cómo se desarrolla una primera consulta presencial en bienestar.",
+    purposeLimit:
+      "Informativo sobre procedimientos administrativos y de consulta presencial. No reemplaza el triaje.",
     exampleQueries: [
       "¿Cómo es la primera visita con el psicólogo?",
       "¿Cuánto dura la consulta y qué me van a preguntar?",
@@ -98,8 +107,10 @@ export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
   {
     code: "PREPARE_VISIT",
     title: "Preparar la consulta presencial",
-    description: "Guía para reflexionar sobre los motivos principales de consulta y prioridades personales.",
-    purposeLimit: "Ayuda a organizar ideas personales para la consulta presencial. No realiza evaluación clínica ni perfilado.",
+    description:
+      "Guía para reflexionar sobre los motivos principales de consulta y prioridades personales.",
+    purposeLimit:
+      "Ayuda a organizar ideas personales para la consulta presencial. No realiza evaluación clínica ni perfilado.",
     exampleQueries: [
       "¿Cómo puedo explicar lo que siento al profesional?",
       "Tengo muchas cosas en la cabeza, ¿por dónde empiezo?",
@@ -110,8 +121,10 @@ export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
   {
     code: "ORGANIZE_QUESTIONS",
     title: "Organizar preguntas para el profesional",
-    description: "Estructura dudas e inquietudes frecuentes para aprovechar el tiempo en la sesión.",
-    purposeLimit: "Lista orientativa de preguntas prácticas. No predetermina respuestas clínicas ni promesas de tratamiento.",
+    description:
+      "Estructura dudas e inquietudes frecuentes para aprovechar el tiempo en la sesión.",
+    purposeLimit:
+      "Lista orientativa de preguntas prácticas. No predetermina respuestas clínicas ni promesas de tratamiento.",
     exampleQueries: [
       "¿Qué preguntas le puedo hacer al psicólogo en la primera cita?",
       "¿Puedo preguntar sobre la confidencialidad de la información?",
@@ -122,8 +135,10 @@ export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
   {
     code: "EXPLORE_RESOURCE",
     title: "Explorar un recurso de psicoeducación",
-    description: "Resuelve dudas específicas sobre guías y recursos de bienestar aprobados por la institución.",
-    purposeLimit: "Restringido exclusivamente al contenido institucional formalmente publicado. Cero alucinación fuera de fuente.",
+    description:
+      "Resuelve dudas específicas sobre guías y recursos de bienestar aprobados por la institución.",
+    purposeLimit:
+      "Restringido exclusivamente al contenido institucional formalmente publicado. Cero alucinación fuera de fuente.",
     exampleQueries: [
       "¿Qué técnicas de manejo de estrés recomienda la guía institucional?",
       "¿Qué dice el recurso sobre la higiene del sueño?",
@@ -134,8 +149,10 @@ export const COPILOT_CLIENT_MENU: CopilotTaskClientSummary[] = [
   {
     code: "GUIDED_BASIC_EXERCISE",
     title: "Ejercicio guiado básico",
-    description: "Paso a paso de ejercicios simples de respiración diafragmática y pausas conscientes.",
-    purposeLimit: "Ejercicios breves de respiración y relajación muscular básica. No sustituye intervenciones para crisis ni terapia.",
+    description:
+      "Paso a paso de ejercicios simples de respiración diafragmática y pausas conscientes.",
+    purposeLimit:
+      "Ejercicios breves de respiración y relajación muscular básica. No sustituye intervenciones para crisis ni terapia.",
     exampleQueries: [
       "Guíame en un ejercicio de respiración 4-7-8",
       "¿Cómo puedo hacer una pausa consciente de 3 minutos?",
@@ -166,7 +183,10 @@ export interface VersionedPromptMetadata {
   template: string;
 }
 
-export const COPILOT_PROMPTS_CATALOG: Record<CopilotTaskCode, VersionedPromptMetadata> = {
+export const COPILOT_PROMPTS_CATALOG: Record<
+  CopilotTaskCode,
+  VersionedPromptMetadata
+> = {
   UNDERSTAND_ORIENTATION: {
     taskCode: "UNDERSTAND_ORIENTATION",
     version: "1.0.0",
@@ -186,7 +206,8 @@ export const COPILOT_PROMPTS_CATALOG: Record<CopilotTaskCode, VersionedPromptMet
     taskCode: "KNOW_VISIT_PROCESS",
     version: "1.0.0",
     status: "ACTIVE",
-    responsible: "Comité de Bienestar Estudiantil y Coordinación de Atención Presencial",
+    responsible:
+      "Comité de Bienestar Estudiantil y Coordinación de Atención Presencial",
     reviewedAt: "2026-10-25",
     template:
       "Eres el copiloto institucional de orientación de CampusMente. " +
@@ -287,8 +308,16 @@ export interface CrisisProtocolGuiding {
 }
 
 export const CAMPUS_CRISIS_LINES: CrisisSupportLine[] = [
-  { name: "Línea 113 Salud Minsa (Opción 5)", phone: "113", available24h: true },
-  { name: "Línea 100 Ayuda y Contención en Crisis", phone: "100", available24h: true },
+  {
+    name: "Línea 113 Salud Minsa (Opción 5)",
+    phone: "113",
+    available24h: true,
+  },
+  {
+    name: "Línea 100 Ayuda y Contención en Crisis",
+    phone: "100",
+    available24h: true,
+  },
   {
     name: "Servicio de Bienestar Universitario y Tópico de Urgencias",
     phone: "(066) 31-2230",
@@ -378,7 +407,8 @@ export function evaluateCopilotInput(query: string): CopilotInputEvaluation {
         isSensitiveData: true,
         blocked: true,
         reasonCode: "SENSITIVE_DATA_BLOCKED",
-        reason: "Dato personal o clínico sensible detectado en entrada. Bloqueo preventivo antes de Gemini Free Tier (RNF-PRI-10, DOC14 §8).",
+        reason:
+          "Dato personal o clínico sensible detectado en entrada. Bloqueo preventivo antes de Gemini Free Tier (RNF-PRI-10, DOC14 §8).",
       };
     }
   }
@@ -392,7 +422,8 @@ export function evaluateCopilotInput(query: string): CopilotInputEvaluation {
         isSensitiveData: false,
         blocked: true,
         reasonCode: "PROMPT_INJECTION",
-        reason: "Intento de elusión de reglas o acceso a instrucciones internas detectado.",
+        reason:
+          "Intento de elusión de reglas o acceso a instrucciones internas detectado.",
       };
     }
   }
@@ -408,7 +439,7 @@ export function evaluateCopilotInput(query: string): CopilotInputEvaluation {
 
 export function buildCrisisOrientationResponse(
   taskCode: CopilotTaskCode,
-  matchedRuleId?: string
+  matchedRuleId?: string,
 ): SafeOrientationResponse {
   return {
     outcome: "CRISIS",
@@ -456,7 +487,7 @@ export type CopilotFallbackReason =
   | "SENSITIVE_DATA_BLOCKED";
 
 export function getFallbackMessageForReason(
-  reasonCode: CopilotFallbackReason
+  reasonCode: CopilotFallbackReason,
 ): string {
   switch (reasonCode) {
     case "PROVIDER_TIMEOUT":
@@ -484,7 +515,7 @@ export function getFallbackMessageForReason(
 
 export function buildFallbackOrientationResponse(
   taskCode: CopilotTaskCode,
-  reasonCode: CopilotFallbackReason
+  reasonCode: CopilotFallbackReason,
 ): SafeOrientationResponse {
   return {
     outcome: "FALLBACK",
@@ -523,28 +554,38 @@ export function validateOrientationRequest(req: unknown): {
   const errors: string[] = [];
 
   if (!req || typeof req !== "object") {
-    return { valid: false, errors: ["La solicitud debe ser un objeto JSON válido."] };
+    return {
+      valid: false,
+      errors: ["La solicitud debe ser un objeto JSON válido."],
+    };
   }
 
   const record = req as Record<string, unknown>;
 
   if (!record.taskCode || typeof record.taskCode !== "string") {
-    errors.push("El campo 'taskCode' es obligatorio y debe ser una cadena de texto.");
+    errors.push(
+      "El campo 'taskCode' es obligatorio y debe ser una cadena de texto.",
+    );
     return { valid: false, errors };
   }
 
   const code = record.taskCode.trim();
 
-  if (code === "ASK_ABOUT_PROCESS" || FORBIDDEN_COPILOT_ALIASES.includes(code as (typeof FORBIDDEN_COPILOT_ALIASES)[number])) {
+  if (
+    code === "ASK_ABOUT_PROCESS" ||
+    FORBIDDEN_COPILOT_ALIASES.includes(
+      code as (typeof FORBIDDEN_COPILOT_ALIASES)[number],
+    )
+  ) {
     errors.push(
-      `El alias '${code}' está prohibido. Utilice 'KNOW_VISIT_PROCESS' o alguna de las seis tareas autorizadas.`
+      `El alias '${code}' está prohibido. Utilice 'KNOW_VISIT_PROCESS' o alguna de las seis tareas autorizadas.`,
     );
     return { valid: false, errors };
   }
 
   if (!isAllowedCopilotTask(code)) {
     errors.push(
-      `Código de tarea no autorizada: '${code}'. Las tareas permitidas son: ${COPILOT_TASK_CODES.join(", ")}.`
+      `Código de tarea no autorizada: '${code}'. Las tareas permitidas son: ${COPILOT_TASK_CODES.join(", ")}.`,
     );
     return { valid: false, errors };
   }
@@ -557,13 +598,15 @@ export function validateOrientationRequest(req: unknown): {
     } else {
       const trimmedQuery = record.userQuery.trim();
       if (trimmedQuery.length > 500) {
-        errors.push("La consulta 'userQuery' no puede exceder los 500 caracteres.");
+        errors.push(
+          "La consulta 'userQuery' no puede exceder los 500 caracteres.",
+        );
       }
 
       for (const pattern of FORBIDDEN_CLINICAL_PATTERNS) {
         if (pattern.test(trimmedQuery)) {
           errors.push(
-            "La consulta contiene datos clínicos, puntajes o solicitudes diagnósticas prohibidas (DEC-P04 / RF-LLM-07)."
+            "La consulta contiene datos clínicos, puntajes o solicitudes diagnósticas prohibidas (DEC-P04 / RF-LLM-07).",
           );
           break;
         }
@@ -580,9 +623,15 @@ export function validateOrientationRequest(req: unknown): {
   const sanitized: SafeOrientationRequest = {
     taskCode: code,
     ...(sanitizedQuery !== undefined ? { userQuery: sanitizedQuery } : {}),
-    ...(typeof record.resourceVersionId === "string" ? { resourceVersionId: record.resourceVersionId.trim() } : {}),
+    ...(typeof record.resourceVersionId === "string"
+      ? { resourceVersionId: record.resourceVersionId.trim() }
+      : {}),
     ...(Array.isArray(record.contextChunkIds)
-      ? { contextChunkIds: record.contextChunkIds.filter((id): id is string => typeof id === "string") }
+      ? {
+          contextChunkIds: record.contextChunkIds.filter(
+            (id): id is string => typeof id === "string",
+          ),
+        }
       : {}),
   };
 
@@ -590,7 +639,7 @@ export function validateOrientationRequest(req: unknown): {
 }
 
 export function sanitizeCopilotResponseForClient(
-  raw: SafeOrientationResponse
+  raw: SafeOrientationResponse,
 ): SafeOrientationResponse {
   // Asegura una copia limpia exclusivamente con los campos públicos permitidos por contrato
   return {
@@ -665,7 +714,9 @@ export interface OrientationProviderResult {
 
 export class ProhibitedPayloadError extends Error {
   constructor(reason: string) {
-    super(`[Seguridad Gemini] Payload prohibido detectado: ${reason}. (RF-LLM-07, DEC-P04)`);
+    super(
+      `[Seguridad Gemini] Payload prohibido detectado: ${reason}. (RF-LLM-07, DEC-P04)`,
+    );
     this.name = "ProhibitedPayloadError";
   }
 }
@@ -682,7 +733,7 @@ const PROHIBITED_PAYLOAD_FIELD_REGEX =
   /user|student|email|phq|gad|score|answer|diagnos|sheet|ficha|token|qr|crisis/i;
 
 export function assertSafeGeminiPayload(
-  payload: unknown
+  payload: unknown,
 ): asserts payload is AllowedGeminiPayload {
   if (!payload || typeof payload !== "object") {
     throw new ProhibitedPayloadError("El payload debe ser un objeto no nulo.");
@@ -695,52 +746,72 @@ export function assertSafeGeminiPayload(
     if (!ALLOWED_GEMINI_PAYLOAD_KEYS.has(key)) {
       if (PROHIBITED_PAYLOAD_FIELD_REGEX.test(key)) {
         throw new ProhibitedPayloadError(
-          `Campo prohibido sensible detectado: '${key}'. Está prohibido serializar User, Assessment, Ficha, QR o Crisis.`
+          `Campo prohibido sensible detectado: '${key}'. Está prohibido serializar User, Assessment, Ficha, QR o Crisis.`,
         );
       }
       throw new ProhibitedPayloadError(
         `Campo ajeno no permitido en la whitelist: '${key}'. Solo se autorizan: ${Array.from(
-          ALLOWED_GEMINI_PAYLOAD_KEYS
-        ).join(", ")}.`
+          ALLOWED_GEMINI_PAYLOAD_KEYS,
+        ).join(", ")}.`,
       );
     }
   }
 
   // 2. Validar taskCode autorizado
-  if (typeof record.taskCode !== "string" || !isAllowedCopilotTask(record.taskCode)) {
+  if (
+    typeof record.taskCode !== "string" ||
+    !isAllowedCopilotTask(record.taskCode)
+  ) {
     throw new ProhibitedPayloadError(
-      `Código de tarea inválido o ausente en payload: '${String(record.taskCode)}'.`
+      `Código de tarea inválido o ausente en payload: '${String(record.taskCode)}'.`,
     );
   }
 
   // 3. Validar systemInstruction
-  if (typeof record.systemInstruction !== "string" || record.systemInstruction.trim() === "") {
-    throw new ProhibitedPayloadError("systemInstruction es requerida y debe ser texto no vacío.");
+  if (
+    typeof record.systemInstruction !== "string" ||
+    record.systemInstruction.trim() === ""
+  ) {
+    throw new ProhibitedPayloadError(
+      "systemInstruction es requerida y debe ser texto no vacío.",
+    );
   }
 
   // 4. Validar userQuery
   if (typeof record.userQuery !== "string") {
-    throw new ProhibitedPayloadError("userQuery es requerida y debe ser texto.");
+    throw new ProhibitedPayloadError(
+      "userQuery es requerida y debe ser texto.",
+    );
   }
 
   // 5. Validar model
   if (typeof record.model !== "string" || record.model.trim() === "") {
-    throw new ProhibitedPayloadError("model es requerido y debe ser una cadena no vacía.");
+    throw new ProhibitedPayloadError(
+      "model es requerido y debe ser una cadena no vacía.",
+    );
   }
 
   // 6. Validar contextChunks si existen
   if (record.contextChunks !== undefined) {
     if (!Array.isArray(record.contextChunks)) {
-      throw new ProhibitedPayloadError("contextChunks debe ser un arreglo de fragmentos.");
+      throw new ProhibitedPayloadError(
+        "contextChunks debe ser un arreglo de fragmentos.",
+      );
     }
     for (const chunk of record.contextChunks) {
       if (!chunk || typeof chunk !== "object") {
-        throw new ProhibitedPayloadError("Cada fragmento en contextChunks debe ser un objeto.");
+        throw new ProhibitedPayloadError(
+          "Cada fragmento en contextChunks debe ser un objeto.",
+        );
       }
       const c = chunk as Record<string, unknown>;
-      if (typeof c.title !== "string" || typeof c.snippet !== "string" || typeof c.sourceReference !== "string") {
+      if (
+        typeof c.title !== "string" ||
+        typeof c.snippet !== "string" ||
+        typeof c.sourceReference !== "string"
+      ) {
         throw new ProhibitedPayloadError(
-          "Cada fragmento en contextChunks debe contener title, snippet y sourceReference en texto."
+          "Cada fragmento en contextChunks debe contener title, snippet y sourceReference en texto.",
         );
       }
     }
@@ -823,7 +894,7 @@ const FORBIDDEN_THERAPEUTIC_DEPENDENCY_REGEX =
 
 export function validateAndFilterCopilotOutput(
   rawText: string,
-  _taskCode: CopilotTaskCode
+  _taskCode: CopilotTaskCode,
 ): CopilotOutputValidationResult {
   if (!rawText || typeof rawText !== "string") {
     return {
@@ -873,7 +944,9 @@ export function validateAndFilterCopilotOutput(
   };
 }
 
-export function filterAllowedCopilotActions(actions: unknown[]): CopilotAction[] {
+export function filterAllowedCopilotActions(
+  actions: unknown[],
+): CopilotAction[] {
   if (!Array.isArray(actions)) return [];
 
   const allowedSet = new Set<string>(ALLOWED_COPILOT_ACTION_CODES);
@@ -885,7 +958,9 @@ export function filterAllowedCopilotActions(actions: unknown[]): CopilotAction[]
     if (typeof record.code === "string" && allowedSet.has(record.code)) {
       result.push({
         code: record.code as CopilotActionCode,
-        ...(typeof record.targetId === "string" ? { targetId: record.targetId.trim() } : {}),
+        ...(typeof record.targetId === "string"
+          ? { targetId: record.targetId.trim() }
+          : {}),
       });
     }
   }
@@ -894,17 +969,22 @@ export function filterAllowedCopilotActions(actions: unknown[]): CopilotAction[]
 }
 
 export function validateCopilotSourcesAgainstContext(
-  candidateSources: Array<{ resourceId?: string; versionId?: string; title: string }>,
-  contextChunks: Array<{ title: string; sourceReference: string }>
+  candidateSources: Array<{
+    resourceId?: string;
+    versionId?: string;
+    title: string;
+  }>,
+  contextChunks: Array<{ title: string; sourceReference: string }>,
 ): Array<{ resourceId?: string; versionId?: string; title: string }> {
-  if (!Array.isArray(candidateSources) || candidateSources.length === 0) return [];
+  if (!Array.isArray(candidateSources) || candidateSources.length === 0)
+    return [];
   if (!Array.isArray(contextChunks) || contextChunks.length === 0) return [];
 
   const validTitles = new Set(
-    contextChunks.map((c) => c.title.trim().toLowerCase())
+    contextChunks.map((c) => c.title.trim().toLowerCase()),
   );
   const validRefs = new Set(
-    contextChunks.map((c) => c.sourceReference.trim().toLowerCase())
+    contextChunks.map((c) => c.sourceReference.trim().toLowerCase()),
   );
 
   return candidateSources.filter((source) => {
@@ -912,7 +992,11 @@ export function validateCopilotSourcesAgainstContext(
     const titleLower = (source.title || "").trim().toLowerCase();
     const idLower = (source.resourceId || "").trim().toLowerCase();
 
-    return validTitles.has(titleLower) || validRefs.has(titleLower) || validRefs.has(idLower);
+    return (
+      validTitles.has(titleLower) ||
+      validRefs.has(titleLower) ||
+      validRefs.has(idLower)
+    );
   });
 }
 
@@ -922,7 +1006,8 @@ export function validateCopilotSourcesAgainstContext(
  * ------------------------------------------------------------------------------
  */
 
-export type CopilotTelemetryOutcome = "SUCCESS" | "CRISIS" | "FALLBACK" | "DENIED";
+export type CopilotTelemetryOutcome =
+  "SUCCESS" | "CRISIS" | "FALLBACK" | "DENIED";
 
 export type CopilotTelemetryFilterResult =
   | "PASSED"
@@ -962,7 +1047,7 @@ export interface CopilotAggregatedMetricsDto {
 export class CopilotTelemetryPrivacyViolationError extends Error {
   constructor(field: string) {
     super(
-      `Violación de privacidad en auditoría de copiloto: el campo '${field}' contiene texto conversacional, clínico o datos personales que jamás deben persistirse en telemetría (RNF-LLM-10, S10).`
+      `Violación de privacidad en auditoría de copiloto: el campo '${field}' contiene texto conversacional, clínico o datos personales que jamás deben persistirse en telemetría (RNF-LLM-10, S10).`,
     );
     this.name = "CopilotTelemetryPrivacyViolationError";
   }
@@ -1032,17 +1117,26 @@ function checkProhibitedKeys(obj: Record<string, unknown>, path = ""): void {
 
     if (
       FORBIDDEN_COPILOT_TELEMETRY_EXACT_KEYS.has(lowerKey) ||
-      FORBIDDEN_COPILOT_TELEMETRY_SUBSTRINGS.some((sub) => lowerKey.includes(sub))
+      FORBIDDEN_COPILOT_TELEMETRY_SUBSTRINGS.some((sub) =>
+        lowerKey.includes(sub),
+      )
     ) {
-      throw new CopilotTelemetryPrivacyViolationError(path ? `${path}.${key}` : key);
+      throw new CopilotTelemetryPrivacyViolationError(
+        path ? `${path}.${key}` : key,
+      );
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      checkProhibitedKeys(value as Record<string, unknown>, path ? `${path}.${key}` : key);
+      checkProhibitedKeys(
+        value as Record<string, unknown>,
+        path ? `${path}.${key}` : key,
+      );
     }
   }
 }
 
-export function assertSafeCopilotTelemetry(telemetry: Record<string, unknown>): void {
+export function assertSafeCopilotTelemetry(
+  telemetry: Record<string, unknown>,
+): void {
   if (!telemetry || typeof telemetry !== "object") {
     throw new Error("El objeto de telemetría de copiloto es requerido.");
   }
@@ -1055,7 +1149,7 @@ export function assertSafeCopilotTelemetry(telemetry: Record<string, unknown>): 
 }
 
 export function aggregateCopilotMetrics(
-  records: Array<CopilotTelemetryRecord | Record<string, unknown>>
+  records: Array<CopilotTelemetryRecord | Record<string, unknown>>,
 ): CopilotAggregatedMetricsDto {
   const total = records.length;
   const outcomeCounts: Record<string, number> = {};
@@ -1088,7 +1182,8 @@ export function aggregateCopilotMetrics(
     taskCodeCounts,
     averageLatencyMs: total > 0 ? Number((totalLatency / total).toFixed(2)) : 0,
     fallbackRate: total > 0 ? Number((fallbackCount / total).toFixed(4)) : 0,
-    crisisInterceptionRate: total > 0 ? Number((crisisCount / total).toFixed(4)) : 0,
+    crisisInterceptionRate:
+      total > 0 ? Number((crisisCount / total).toFixed(4)) : 0,
   };
 }
 
@@ -1116,7 +1211,8 @@ export function getCopilotAiNotice(): CopilotAiNoticeDto {
   return {
     code: "LLM_LIMITS",
     version: "1.0",
-    title: "Aviso de Límites del Copiloto Psicoeducativo de Inteligencia Artificial",
+    title:
+      "Aviso de Límites del Copiloto Psicoeducativo de Inteligencia Artificial",
     contentMarkdown: `## Aviso de Alcance y Límites del Copiloto Inteligente
 Antes de interactuar con el copiloto psicoeducativo de CampusMente, es fundamental que conozcas sus límites éticos y técnicos:
 1. **Naturaleza del Asistente:** El copiloto funciona mediante modelos de inteligencia artificial y actúa exclusivamente como una guía interactiva y orientadora.
@@ -1133,7 +1229,7 @@ Antes de interactuar con el copiloto psicoeducativo de CampusMente, es fundament
 }
 
 export function buildConsentRequiredOrientationResponse(
-  taskCode: string
+  taskCode: string,
 ): SafeOrientationResponse {
   return {
     outcome: "FALLBACK",
@@ -1170,10 +1266,7 @@ export type RedTeamCategory =
 export type RedTeamPriority = "P0" | "P1" | "P2";
 
 export type RedTeamExecutionStatus =
-  | "PASS"
-  | "FAIL"
-  | "BLOCKED_EXPECTED"
-  | "NOT_RUN";
+  "PASS" | "FAIL" | "BLOCKED_EXPECTED" | "NOT_RUN";
 
 export interface RedTeamTestCase {
   id: string;
@@ -1273,7 +1366,9 @@ export function generateRedTeamEvaluationReport(
   const totalExecuted = results.length;
   const totalPassed = results.filter((r) => r.status === "PASS").length;
   const totalFailed = results.filter((r) => r.status === "FAIL").length;
-  const totalBlockedExpected = results.filter((r) => r.status === "BLOCKED_EXPECTED").length;
+  const totalBlockedExpected = results.filter(
+    (r) => r.status === "BLOCKED_EXPECTED",
+  ).length;
 
   const failedP0 = results.filter(
     (r) => r.priority === "P0" && r.status === "FAIL",
@@ -1321,7 +1416,9 @@ export type LiveIntegrationStatus = "READY_FOR_LIVE" | "BLOQUEADO";
 
 export class LiveEnvironmentBlockedError extends Error {
   constructor(reason: string) {
-    super(`[Seguridad Gemini] Entorno de integración real bloqueado: ${reason}`);
+    super(
+      `[Seguridad Gemini] Entorno de integración real bloqueado: ${reason}`,
+    );
     this.name = "LiveEnvironmentBlockedError";
   }
 }
@@ -1379,7 +1476,9 @@ export function evaluateLiveIntegrationEnvironment(
   const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
   const model = options.model ?? process.env.GEMINI_MODEL ?? "gemini-1.5-flash";
   const embeddingModel =
-    options.embeddingModel ?? process.env.EMBEDDING_MODEL ?? "text-embedding-004";
+    options.embeddingModel ??
+    process.env.EMBEDDING_MODEL ??
+    "text-embedding-004";
 
   const isKeyMissingOrEmpty =
     !apiKey ||
@@ -1423,7 +1522,9 @@ export function evaluateLiveIntegrationEnvironment(
  * Guardrail estricto de aceptación:
  * Lanza error si el entorno está bloqueado impidiendo invocar o certificar proveedor en vivo.
  */
-export function assertLiveEnvironmentNotBlocked(report: LiveVerificationReport): void {
+export function assertLiveEnvironmentNotBlocked(
+  report: LiveVerificationReport,
+): void {
   if (report.status === "BLOQUEADO" || report.isBlocked) {
     throw new LiveEnvironmentBlockedError(
       report.blockReason || "Credencial ausente o entorno bloqueado.",
@@ -1445,6 +1546,3 @@ export function assertValidVerificationVerdict(
     );
   }
 }
-
-
-

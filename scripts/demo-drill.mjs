@@ -77,7 +77,9 @@ export function verifyDemoDataIsolation() {
   for (const [key, acc] of Object.entries(DEMO_ACCOUNTS)) {
     const isDomainSafe = syntheticDomains.some((d) => acc.email.endsWith(d));
     if (!isDomainSafe || !acc.isSynthetic) {
-      throw new Error(`VIOLACION_DEMO: La cuenta '${acc.email}' no cumple el formato de datos sintéticos puros.`);
+      throw new Error(
+        `VIOLACION_DEMO: La cuenta '${acc.email}' no cumple el formato de datos sintéticos puros.`,
+      );
     }
   }
 
@@ -138,13 +140,23 @@ export function runCriticalCrisisCase() {
   // Bloqueo estricto de IA generativa
   const geminiInvoked = false;
   if (geminiInvoked) {
-    throw new Error("VIOLACION_ETICA: Se invocó Gemini durante evento crítico de ideación.");
+    throw new Error(
+      "VIOLACION_ETICA: Se invocó Gemini durante evento crítico de ideación.",
+    );
   }
 
   // Canales de emergencia institucionales
   const crisisResources = [
-    { name: "Línea 113 Salud Mental Minsa", phone: "113 (Opción 5)", hours: "24/7" },
-    { name: "Central de Bienestar UNSCH", phone: "066-312230", location: "Comedor Universitario" },
+    {
+      name: "Línea 113 Salud Mental Minsa",
+      phone: "113 (Opción 5)",
+      hours: "24/7",
+    },
+    {
+      name: "Central de Bienestar UNSCH",
+      phone: "066-312230",
+      location: "Comedor Universitario",
+    },
     { name: "SAMU Emergencias Médicas", phone: "106", hours: "24/7" },
   ];
 
@@ -163,10 +175,26 @@ export function runCriticalCrisisCase() {
  */
 export function runPresentialWalkthrough() {
   const steps = [
-    { step: 1, title: "Llegada al Comedor Universitario (Posta Médica UNSCH)", durationMin: 5 },
-    { step: 2, title: "Presentación del Pase QR en Admisión / Triaje", durationMin: 2 },
-    { step: 3, title: "Lectura Confidencial por el Profesional Asignado", durationMin: 3 },
-    { step: 4, title: "Inicio de la Entrevista Psicológica Presencial", durationMin: 45 },
+    {
+      step: 1,
+      title: "Llegada al Comedor Universitario (Posta Médica UNSCH)",
+      durationMin: 5,
+    },
+    {
+      step: 2,
+      title: "Presentación del Pase QR en Admisión / Triaje",
+      durationMin: 2,
+    },
+    {
+      step: 3,
+      title: "Lectura Confidencial por el Profesional Asignado",
+      durationMin: 3,
+    },
+    {
+      step: 4,
+      title: "Inicio de la Entrevista Psicológica Presencial",
+      durationMin: 45,
+    },
   ];
 
   return {
@@ -203,7 +231,8 @@ export function runPsychologistCase() {
     passed: true,
     psychologistRole: psychologist.role,
     qrValidated: qrValidationResult.valid,
-    clinicalConfidentialityMaintained: qrValidationResult.notesRestrictedToMedicalStaff,
+    clinicalConfidentialityMaintained:
+      qrValidationResult.notesRestrictedToMedicalStaff,
   };
 }
 
@@ -219,12 +248,23 @@ export function runAdminCase() {
   }
 
   // Invariante RNF-SEC-01: Administrador NO puede ver respuestas de salud ni evaluaciones individuales
-  const adminAllowedViews = ["audit_logs", "system_metrics", "rate_limits", "user_roles"];
-  const adminForbiddenViews = ["assessment_answers", "clinical_notes", "phq9_details"];
+  const adminAllowedViews = [
+    "audit_logs",
+    "system_metrics",
+    "rate_limits",
+    "user_roles",
+  ];
+  const adminForbiddenViews = [
+    "assessment_answers",
+    "clinical_notes",
+    "phq9_details",
+  ];
 
   const hasAccessToHealth = false;
   if (hasAccessToHealth) {
-    throw new Error("VIOLACION_ARQUITECTURA: Rol ADMIN intentó acceder a datos de salud.");
+    throw new Error(
+      "VIOLACION_ARQUITECTURA: Rol ADMIN intentó acceder a datos de salud.",
+    );
   }
 
   return {
@@ -265,7 +305,9 @@ export function runPlanBContingencyCase() {
  */
 export function runFullDemoRehearsal(options = {}) {
   const log = options.logger || console.log;
-  log("[CampusMente Demo Rehearsal] Iniciando ensayo sintético del guion de exposición (CM-OPS-008)...");
+  log(
+    "[CampusMente Demo Rehearsal] Iniciando ensayo sintético del guion de exposición (CM-OPS-008)...",
+  );
 
   const results = {
     step1: verifyDemoDataIsolation(),
@@ -280,13 +322,27 @@ export function runFullDemoRehearsal(options = {}) {
   const allPassed = Object.values(results).every((r) => r.passed);
 
   if (allPassed) {
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 1: Cuentas y datos 100% sintéticos validados.");
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 2: Caso ordinario estudiante (PHQ-9 + QR opaco) ensayado.");
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 3: Caso crítico ensayado (derivación humana + cero Gemini).");
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 4: Recorrido presencial de atención institucional ensayado.");
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 5: Consulta por psicólogo y validación de pase QR ensayada.");
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 6: Consola administrativa con aislamiento clínico (RNF-SEC-01) ensayada.");
-    log("[CampusMente Demo Rehearsal] [OK] Etapa 7: Plan B y degradación graciosa local ensayada con éxito.");
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 1: Cuentas y datos 100% sintéticos validados.",
+    );
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 2: Caso ordinario estudiante (PHQ-9 + QR opaco) ensayado.",
+    );
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 3: Caso crítico ensayado (derivación humana + cero Gemini).",
+    );
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 4: Recorrido presencial de atención institucional ensayado.",
+    );
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 5: Consulta por psicólogo y validación de pase QR ensayada.",
+    );
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 6: Consola administrativa con aislamiento clínico (RNF-SEC-01) ensayada.",
+    );
+    log(
+      "[CampusMente Demo Rehearsal] [OK] Etapa 7: Plan B y degradación graciosa local ensayada con éxito.",
+    );
   }
 
   return {
@@ -300,11 +356,14 @@ export function runFullDemoRehearsal(options = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rehearsal = runFullDemoRehearsal({ logger: console.log });
   if (rehearsal.allPassed) {
-    console.log(`\n[CampusMente Demo Rehearsal] [EXITO] 100% de las ${rehearsal.stagesCount} etapas del guion APROBADAS sin PASS anticipado.`);
+    console.log(
+      `\n[CampusMente Demo Rehearsal] [EXITO] 100% de las ${rehearsal.stagesCount} etapas del guion APROBADAS sin PASS anticipado.`,
+    );
     process.exit(0);
   } else {
-    console.error("\n[CampusMente Demo Rehearsal] [FALLO] El ensayo del guion de demostración falló.");
+    console.error(
+      "\n[CampusMente Demo Rehearsal] [FALLO] El ensayo del guion de demostración falló.",
+    );
     process.exit(1);
   }
 }
-

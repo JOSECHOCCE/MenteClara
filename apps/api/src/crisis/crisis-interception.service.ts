@@ -49,7 +49,10 @@ export class CrisisInterceptionService {
     dto: EvaluateStructuredAnswersDto,
     requestId?: string,
   ): Promise<StructuredEvaluationResponse> {
-    const result = detectStructuredCriticalSignal(dto.answers, dto.isPartialDraft);
+    const result = detectStructuredCriticalSignal(
+      dto.answers,
+      dto.isPartialDraft,
+    );
 
     if (result.detected) {
       // Registro inmutable y mínimo sin datos patologizantes (RF-CRISIS-02/CA-02, RF-RULE-04/CA-03)

@@ -88,4 +88,3 @@ export class ProfessionalController {
     return this.professionalService.markAttended(user.id, id, body);
   }
 }
-

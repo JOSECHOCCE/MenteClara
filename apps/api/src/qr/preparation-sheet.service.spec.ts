@@ -235,9 +235,9 @@ describe("PreparationSheetService (CM-FIC-001 / RF-QR-01, HU-QR-01, HU-QR-02, RN
       const existing = mockSheetRecord("sheet-1", studentAId);
       prismaMock.preparationSheet.findUnique.mockResolvedValue(existing);
 
-      await expect(
-        service.delete(studentBId, "sheet-1"),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.delete(studentBId, "sheet-1")).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it("arroja 404 NotFoundException si la ficha no existe", async () => {

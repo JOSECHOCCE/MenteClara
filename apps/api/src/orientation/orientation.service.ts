@@ -55,7 +55,7 @@ export class OrientationService {
     ragService?: RagService,
     @Optional()
     @Inject(ConsentService)
-    consentService?: ConsentService
+    consentService?: ConsentService,
   ) {
     this.assistantPort = assistantPort || new MockGeminiOrientationAdapter();
     this.auditService = auditService || null;
@@ -92,7 +92,7 @@ export class OrientationService {
    */
   async handleTaskRequest(
     taskCode: string,
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
   ): Promise<SafeOrientationResponse> {
     const startTime = Date.now();
 
@@ -129,14 +129,15 @@ export class OrientationService {
           latencyMs: Date.now() - startTime,
           promptVersion: null,
           actorId: null,
-          reasonCode: evaluation.crisisSignal?.matchedPatternId || "CRISIS_DETECTED",
+          reasonCode:
+            evaluation.crisisSignal?.matchedPatternId || "CRISIS_DETECTED",
           sourcesCount: 0,
           actionsCount: 0,
         });
 
         const crisisResponse = buildCrisisOrientationResponse(
           sanitizedReq.taskCode,
-          evaluation.crisisSignal?.matchedPatternId
+          evaluation.crisisSignal?.matchedPatternId,
         );
         return sanitizeCopilotResponseForClient(crisisResponse);
       }
@@ -205,7 +206,9 @@ export class OrientationService {
       hasConsent = false;
     } else if (payload.userId && this.consentService) {
       try {
-        const summary = await this.consentService.getUserConsentSummary(String(payload.userId));
+        const summary = await this.consentService.getUserConsentSummary(
+          String(payload.userId),
+        );
         if (!summary.llmAccepted) {
           hasConsent = false;
         }
@@ -220,7 +223,9 @@ export class OrientationService {
         outcome: "FALLBACK",
         filterResult: "FALLBACK_TRIGGERED",
         latencyMs: Date.now() - startTime,
-        promptVersion: COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode]?.version || null,
+        promptVersion:
+          COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode]
+            ?.version || null,
         modelId: this.assistantPort.getModel(),
         reasonCode: "CONSENT_REQUIRED",
         sourcesCount: 0,
@@ -229,7 +234,7 @@ export class OrientationService {
       });
 
       return sanitizeCopilotResponseForClient(
-        buildConsentRequiredOrientationResponse(sanitizedReq.taskCode)
+        buildConsentRequiredOrientationResponse(sanitizedReq.taskCode),
       );
     }
 
@@ -249,13 +254,18 @@ export class OrientationService {
         });
 
         // Caso especial: EXPLORE_RESOURCE requiere material aprobado suficiente (RF-LLM-03/CA-03, HU-LLM-04/CA-02)
-        if (sanitizedReq.taskCode === "EXPLORE_RESOURCE" && !retrieval.hasSufficientContext) {
+        if (
+          sanitizedReq.taskCode === "EXPLORE_RESOURCE" &&
+          !retrieval.hasSufficientContext
+        ) {
           await this.auditService?.recordTelemetry({
             taskCode: sanitizedReq.taskCode,
             outcome: "FALLBACK",
             filterResult: "FALLBACK_TRIGGERED",
             latencyMs: Date.now() - startTime,
-            promptVersion: COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode]?.version || null,
+            promptVersion:
+              COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode]
+                ?.version || null,
             modelId: this.assistantPort.getModel(),
             reasonCode: "RAG_INSUFFICIENT_CONTEXT",
             sourcesCount: 0,
@@ -288,14 +298,18 @@ export class OrientationService {
         }
       } catch (_ragError: unknown) {
         if (sanitizedReq.taskCode === "EXPLORE_RESOURCE") {
-          const fallback = buildFallbackOrientationResponse(sanitizedReq.taskCode, "PROVIDER_UNAVAILABLE");
+          const fallback = buildFallbackOrientationResponse(
+            sanitizedReq.taskCode,
+            "PROVIDER_UNAVAILABLE",
+          );
           return sanitizeCopilotResponseForClient(fallback);
         }
       }
     }
 
     // 4. Construcción de AllowedGeminiPayload con contexto recuperado
-    const promptMeta = COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode];
+    const promptMeta =
+      COPILOT_PROMPTS_CATALOG[sanitizedReq.taskCode as CopilotTaskCode];
     const allowedPayload = buildAllowedGeminiPayload({
       taskCode: sanitizedReq.taskCode,
       systemInstruction: promptMeta.template,
@@ -331,7 +345,7 @@ export class OrientationService {
       });
 
       return sanitizeCopilotResponseForClient(
-        buildFallbackOrientationResponse(sanitizedReq.taskCode, reasonCode)
+        buildFallbackOrientationResponse(sanitizedReq.taskCode, reasonCode),
       );
     }
 
@@ -354,7 +368,7 @@ export class OrientationService {
 
       const fallbackResponse = buildFallbackOrientationResponse(
         sanitizedReq.taskCode,
-        reasonCode
+        reasonCode,
       );
       return sanitizeCopilotResponseForClient(fallbackResponse);
     }
@@ -362,12 +376,12 @@ export class OrientationService {
     // 6. Filtro de salida: bloqueo de diagnósticos, prescripción o dependencia (CM-LLM-004 / RF-LLM-04 / RNF-LLM-06)
     const outputFilter = validateAndFilterCopilotOutput(
       result.text,
-      sanitizedReq.taskCode
+      sanitizedReq.taskCode,
     );
 
     // 7. Descarte de acciones ajenas no autorizadas
     const verifiedActions = filterAllowedCopilotActions(result.actions).map(
-      (a) => a.code
+      (a) => a.code,
     );
 
     // 8. Validación de fuentes reales contra el contexto recuperado (cero alucinación de fuentes)
@@ -376,10 +390,14 @@ export class OrientationService {
       contextChunks.map((c) => ({
         title: c.title,
         sourceReference: c.sourceReference,
-      }))
+      })),
     );
 
-    let finalSources: Array<{ sourceReference: string; versionNumber: number; title: string }> = [];
+    let finalSources: Array<{
+      sourceReference: string;
+      versionNumber: number;
+      title: string;
+    }> = [];
     if (verifiedSources.length > 0) {
       finalSources = verifiedSources.map((s) => ({
         sourceReference: s.resourceId || s.title,
@@ -395,8 +413,12 @@ export class OrientationService {
     }
 
     const outcome: "SUCCESS" | "FALLBACK" =
-      outputFilter.substituted || result.outcome !== "SUCCESS" ? "FALLBACK" : "SUCCESS";
-    const filterResult = outputFilter.substituted ? "OUTPUT_SUBSTITUTED" : "PASSED";
+      outputFilter.substituted || result.outcome !== "SUCCESS"
+        ? "FALLBACK"
+        : "SUCCESS";
+    const filterResult = outputFilter.substituted
+      ? "OUTPUT_SUBSTITUTED"
+      : "PASSED";
 
     await this.auditService?.recordTelemetry({
       taskCode: sanitizedReq.taskCode,
@@ -405,7 +427,9 @@ export class OrientationService {
       latencyMs: Date.now() - startTime,
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       modelId: this.assistantPort.getModel(),
-      reasonCode: outputFilter.substituted ? outputFilter.blockedCategory : undefined,
+      reasonCode: outputFilter.substituted
+        ? outputFilter.blockedCategory
+        : undefined,
       sourcesCount: finalSources.length,
       actionsCount: verifiedActions.length,
       actorId: null,
@@ -416,7 +440,9 @@ export class OrientationService {
       taskCode: sanitizedReq.taskCode,
       content:
         outputFilter.sanitizedText ||
-        this.getDefaultOrientationContent(sanitizedReq.taskCode as CopilotTaskCode),
+        this.getDefaultOrientationContent(
+          sanitizedReq.taskCode as CopilotTaskCode,
+        ),
       promptVersion: promptMeta ? promptMeta.version : "1.0.0",
       disclaimer:
         "CampusMente es una herramienta institucional de orientación psicoeducativa y no proporciona diagnósticos clínicos, psicoterapia ni prescripción médica.",

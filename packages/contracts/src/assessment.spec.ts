@@ -15,7 +15,9 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
   describe("Descargo Ético y Legal (RF-EVAL-01/CA-02)", () => {
     it("posee el descargo formal conforme a la Ley N° 30947", () => {
       expect(CANONICAL_ASSESSMENT_DISCLAIMER).toContain("Ley N° 30947");
-      expect(CANONICAL_ASSESSMENT_DISCLAIMER).toContain("no constituye un diagnóstico clínico");
+      expect(CANONICAL_ASSESSMENT_DISCLAIMER).toContain(
+        "no constituye un diagnóstico clínico",
+      );
       expect(CANONICAL_ASSESSMENT_DISCLAIMER).toContain("orientación");
     });
   });
@@ -54,30 +56,46 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
   describe("Validador de Valores de Respuesta (validateAssessmentAnswerValue / RF-EVAL-06/CA-03)", () => {
     it("acepta valores enteros dentro del rango Likert permitido [0..3]", () => {
       for (let val = 0; val <= 3; val++) {
-        const result = validateAssessmentAnswerValue("phq9_1", { numericValue: val });
+        const result = validateAssessmentAnswerValue("phq9_1", {
+          numericValue: val,
+        });
         expect(result.valid).toBe(true);
         expect(result.errors).toHaveLength(0);
       }
     });
 
     it("rechaza números decimales que no sean enteros", () => {
-      const result = validateAssessmentAnswerValue("phq9_1", { numericValue: 1.5 });
+      const result = validateAssessmentAnswerValue("phq9_1", {
+        numericValue: 1.5,
+      });
       expect(result.valid).toBe(false);
-      expect(result.errors).toContain("El valor para 'phq9_1' debe ser un número entero.");
+      expect(result.errors).toContain(
+        "El valor para 'phq9_1' debe ser un número entero.",
+      );
     });
 
     it("rechaza valores fuera del rango permitido [0..3] (RF-EVAL-06/CA-03)", () => {
-      const resNeg = validateAssessmentAnswerValue("phq9_1", { numericValue: -1 });
+      const resNeg = validateAssessmentAnswerValue("phq9_1", {
+        numericValue: -1,
+      });
       expect(resNeg.valid).toBe(false);
-      expect(resNeg.errors[0]).toContain("está fuera del rango permitido [0..3]");
+      expect(resNeg.errors[0]).toContain(
+        "está fuera del rango permitido [0..3]",
+      );
 
-      const resHigh = validateAssessmentAnswerValue("phq9_1", { numericValue: 4 });
+      const resHigh = validateAssessmentAnswerValue("phq9_1", {
+        numericValue: 4,
+      });
       expect(resHigh.valid).toBe(false);
-      expect(resHigh.errors[0]).toContain("está fuera del rango permitido [0..3]");
+      expect(resHigh.errors[0]).toContain(
+        "está fuera del rango permitido [0..3]",
+      );
     });
 
     it("acepta marca voluntaria de no responder (isPreferNotToAnswer) sin valor numérico (HU-EVAL-02)", () => {
-      const result = validateAssessmentAnswerValue("comp_q1", { isPreferNotToAnswer: true });
+      const result = validateAssessmentAnswerValue("comp_q1", {
+        isPreferNotToAnswer: true,
+      });
       expect(result.valid).toBe(true);
       expect(result.errors).toHaveLength(0);
     });
@@ -134,7 +152,10 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
       }
       answersWithOptOut["phq9_9"] = { isPreferNotToAnswer: true };
 
-      const result = validateAssessmentCompleteness(phq9Items, answersWithOptOut);
+      const result = validateAssessmentCompleteness(
+        phq9Items,
+        answersWithOptOut,
+      );
       expect(result.complete).toBe(true);
       expect(result.missingItems).toHaveLength(0);
     });
@@ -154,8 +175,12 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
     it("rechaza y genera mensaje formal cuando la revisión esperada difiere de la actual (409 Conflict)", () => {
       const resultMismatch = validateOptimisticRevision(2, 1);
       expect(resultMismatch.match).toBe(false);
-      expect(resultMismatch.error).toContain("Conflicto de concurrencia optimista");
-      expect(resultMismatch.error).toContain("la revisión enviada (1) no coincide con la versión actual en servidor (2)");
+      expect(resultMismatch.error).toContain(
+        "Conflicto de concurrencia optimista",
+      );
+      expect(resultMismatch.error).toContain(
+        "la revisión enviada (1) no coincide con la versión actual en servidor (2)",
+      );
       expect(resultMismatch.error).toContain("RF-EVAL-05/CA-02");
     });
   });
@@ -177,28 +202,70 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
     it("falla si la evaluación ya fue procesada (PROCESSED) o enviada (SUBMITTED) (S3)", () => {
       const resProcessed = canDiscardAssessment(AssessmentStatus.PROCESSED);
       expect(resProcessed.allowed).toBe(false);
-      expect(resProcessed.reason).toContain("No se puede descartar una evaluación en estado 'PROCESSED'");
+      expect(resProcessed.reason).toContain(
+        "No se puede descartar una evaluación en estado 'PROCESSED'",
+      );
       expect(resProcessed.reason).toContain("S3");
 
       const resSubmitted = canDiscardAssessment(AssessmentStatus.SUBMITTED);
       expect(resSubmitted.allowed).toBe(false);
-      expect(resSubmitted.reason).toContain("No se puede descartar una evaluación en estado 'SUBMITTED'");
+      expect(resSubmitted.reason).toContain(
+        "No se puede descartar una evaluación en estado 'SUBMITTED'",
+      );
 
       const resCrisis = canDiscardAssessment(AssessmentStatus.CRISIS_ROUTED);
       expect(resCrisis.allowed).toBe(false);
-      expect(resCrisis.reason).toContain("No se puede descartar una evaluación en estado 'CRISIS_ROUTED'");
+      expect(resCrisis.reason).toContain(
+        "No se puede descartar una evaluación en estado 'CRISIS_ROUTED'",
+      );
     });
   });
 
   describe("Validación Multi-Instrumento de Integridad y Completitud (validateAssessmentDraftIntegrity / CM-EVA-005, S4, HU-EVAL-02)", () => {
-    const phq9Items = ["phq9_1", "phq9_2", "phq9_3", "phq9_4", "phq9_5", "phq9_6", "phq9_7", "phq9_8", "phq9_9"];
-    const gad7Items = ["gad7_1", "gad7_2", "gad7_3", "gad7_4", "gad7_5", "gad7_6", "gad7_7"];
+    const phq9Items = [
+      "phq9_1",
+      "phq9_2",
+      "phq9_3",
+      "phq9_4",
+      "phq9_5",
+      "phq9_6",
+      "phq9_7",
+      "phq9_8",
+      "phq9_9",
+    ];
+    const gad7Items = [
+      "gad7_1",
+      "gad7_2",
+      "gad7_3",
+      "gad7_4",
+      "gad7_5",
+      "gad7_6",
+      "gad7_7",
+    ];
     const compItems = ["comp_academic_stress", "comp_sleep_quality"];
 
     const baseConfig = [
-      { instrumentCode: "PHQ9", requiredItemCodes: phq9Items, isComplementary: false, minRange: 0, maxRange: 3 },
-      { instrumentCode: "GAD7", requiredItemCodes: gad7Items, isComplementary: false, minRange: 0, maxRange: 3 },
-      { instrumentCode: "COMPLEMENTARY", requiredItemCodes: compItems, isComplementary: true, minRange: 0, maxRange: 3 },
+      {
+        instrumentCode: "PHQ9",
+        requiredItemCodes: phq9Items,
+        isComplementary: false,
+        minRange: 0,
+        maxRange: 3,
+      },
+      {
+        instrumentCode: "GAD7",
+        requiredItemCodes: gad7Items,
+        isComplementary: false,
+        minRange: 0,
+        maxRange: 3,
+      },
+      {
+        instrumentCode: "COMPLEMENTARY",
+        requiredItemCodes: compItems,
+        isComplementary: true,
+        minRange: 0,
+        maxRange: 3,
+      },
     ];
 
     it("valida exitosamente cuando todos los instrumentos obligatorios están completos con valores válidos", () => {
@@ -207,7 +274,11 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
       for (const item of gad7Items) answers[item] = { numericValue: 2 };
       for (const item of compItems) answers[item] = { numericValue: 0 };
 
-      const result = validateAssessmentDraftIntegrity("draft-1", baseConfig, answers);
+      const result = validateAssessmentDraftIntegrity(
+        "draft-1",
+        baseConfig,
+        answers,
+      );
       expect(result.isComplete).toBe(true);
       expect(result.canSubmit).toBe(true);
       expect(result.missingRequiredItems).toHaveLength(0);
@@ -220,7 +291,11 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
         phq9_1: { numericValue: 1 },
       };
 
-      const result = validateAssessmentDraftIntegrity("draft-2", baseConfig, partialAnswers);
+      const result = validateAssessmentDraftIntegrity(
+        "draft-2",
+        baseConfig,
+        partialAnswers,
+      );
       expect(result.isComplete).toBe(false);
       expect(result.canSubmit).toBe(false);
       expect(result.missingRequiredItems.length).toBeGreaterThan(0);
@@ -231,17 +306,25 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
 
     it("detecta valores fuera de rango o decimales e invalida canSubmit (RF-EVAL-06/CA-03)", () => {
       const answersWithOutOfRange: Record<string, any> = {};
-      for (const item of phq9Items) answersWithOutOfRange[item] = { numericValue: 1 };
-      for (const item of gad7Items) answersWithOutOfRange[item] = { numericValue: 2 };
+      for (const item of phq9Items)
+        answersWithOutOfRange[item] = { numericValue: 1 };
+      for (const item of gad7Items)
+        answersWithOutOfRange[item] = { numericValue: 2 };
       // Valor fuera de rango [0..3]
       answersWithOutOfRange["phq9_1"] = { numericValue: 5 };
 
-      const result = validateAssessmentDraftIntegrity("draft-3", baseConfig, answersWithOutOfRange);
+      const result = validateAssessmentDraftIntegrity(
+        "draft-3",
+        baseConfig,
+        answersWithOutOfRange,
+      );
       expect(result.isComplete).toBe(true); // Todos respondidos
       expect(result.canSubmit).toBe(false); // Pero inválido por rango
       expect(result.invalidItems).toHaveLength(1);
       expect(result.invalidItems[0]?.itemCode).toBe("phq9_1");
-      expect(result.invalidItems[0]?.error).toContain("está fuera del rango permitido");
+      expect(result.invalidItems[0]?.error).toContain(
+        "está fuera del rango permitido",
+      );
       expect(result.message).toContain("respuestas fuera de rango o inválidas");
     });
 
@@ -253,7 +336,11 @@ describe("Contratos de Evaluación e Instrumentos Clínicos (CM-EVA-001 / RF-EVA
       answers["comp_academic_stress"] = { isPreferNotToAnswer: true };
       // comp_sleep_quality ni siquiera respondido (opcional)
 
-      const result = validateAssessmentDraftIntegrity("draft-4", baseConfig, answers);
+      const result = validateAssessmentDraftIntegrity(
+        "draft-4",
+        baseConfig,
+        answers,
+      );
       expect(result.isComplete).toBe(true);
       expect(result.canSubmit).toBe(true);
       expect(result.hasComplementaryOptOut).toBe(true);

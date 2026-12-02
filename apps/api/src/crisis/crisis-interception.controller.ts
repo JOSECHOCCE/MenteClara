@@ -8,10 +8,7 @@ import {
   Req,
 } from "@nestjs/common";
 import type { Request } from "express";
-import {
-  CurrentUser,
-  ZodValidationPipe,
-} from "../common/index.js";
+import { CurrentUser, ZodValidationPipe } from "../common/index.js";
 import { type AuthenticatedUser } from "@campusmente/contracts";
 import { CrisisInterceptionService } from "./crisis-interception.service.js";
 import {
@@ -43,7 +40,8 @@ export class CrisisInterceptionController {
     dto: EvaluateStructuredAnswersDto,
     @Req() req: Request,
   ) {
-    const requestId = (req.headers["x-request-id"] as string) || "eval-answers-req";
+    const requestId =
+      (req.headers["x-request-id"] as string) || "eval-answers-req";
     return this.interceptionService.evaluateStructuredAnswers(
       user.id,
       dto,
@@ -62,7 +60,8 @@ export class CrisisInterceptionController {
     dto: EvaluateFreeTextDto,
     @Req() req: Request,
   ) {
-    const requestId = (req.headers["x-request-id"] as string) || "eval-text-req";
+    const requestId =
+      (req.headers["x-request-id"] as string) || "eval-text-req";
     return this.interceptionService.evaluateFreeText(user.id, dto, requestId);
   }
 }

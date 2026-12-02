@@ -69,23 +69,32 @@ export const ApiEnvSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["GEMINI_API_KEY"],
-        message: "GEMINI_API_KEY contiene un placeholder no válido (CM-OPS-005)",
+        message:
+          "GEMINI_API_KEY contiene un placeholder no válido (CM-OPS-005)",
       });
     }
 
-    if (env.GOOGLE_OIDC_CLIENT_ID && isPlaceholderKey(env.GOOGLE_OIDC_CLIENT_ID)) {
+    if (
+      env.GOOGLE_OIDC_CLIENT_ID &&
+      isPlaceholderKey(env.GOOGLE_OIDC_CLIENT_ID)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["GOOGLE_OIDC_CLIENT_ID"],
-        message: "GOOGLE_OIDC_CLIENT_ID contiene un placeholder no válido (CM-OPS-005)",
+        message:
+          "GOOGLE_OIDC_CLIENT_ID contiene un placeholder no válido (CM-OPS-005)",
       });
     }
 
-    if (env.GOOGLE_OIDC_CLIENT_SECRET && isPlaceholderKey(env.GOOGLE_OIDC_CLIENT_SECRET)) {
+    if (
+      env.GOOGLE_OIDC_CLIENT_SECRET &&
+      isPlaceholderKey(env.GOOGLE_OIDC_CLIENT_SECRET)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["GOOGLE_OIDC_CLIENT_SECRET"],
-        message: "GOOGLE_OIDC_CLIENT_SECRET contiene un placeholder no válido (CM-OPS-005)",
+        message:
+          "GOOGLE_OIDC_CLIENT_SECRET contiene un placeholder no válido (CM-OPS-005)",
       });
     }
 
@@ -93,7 +102,8 @@ export const ApiEnvSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["SESSION_SECRET"],
-        message: "SESSION_SECRET contiene un placeholder no seguro (CM-OPS-005)",
+        message:
+          "SESSION_SECRET contiene un placeholder no seguro (CM-OPS-005)",
       });
     }
 
@@ -105,7 +115,8 @@ export const ApiEnvSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["EMBEDDING_DIMENSION"],
-        message: "La dimensión configurada debe ser 768 para compatibilidad con pgvector y el modelo elegido",
+        message:
+          "La dimensión configurada debe ser 768 para compatibilidad con pgvector y el modelo elegido",
       });
     }
 

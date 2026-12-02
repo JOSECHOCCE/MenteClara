@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
-import {
-  Controller,
-  Get,
-  INestApplication,
-} from "@nestjs/common";
+import { Controller, Get, INestApplication } from "@nestjs/common";
 import express from "express";
 import request from "supertest";
 import cookieParser from "cookie-parser";
@@ -252,7 +248,9 @@ describe("ConsentGuard HTTP API Integration (CM-IDN-010 / RF-AUTH-06, RF-LLM-01,
     expect(res.status).toBe(422);
     expect(res.body.error).toBeDefined();
     expect(res.body.error.code).toBe(ApiErrorCode.CONSENT_REQUIRED);
-    expect(res.body.data?.requiredConsents).toContain(ConsentCode.GENERAL_PRIVACY);
+    expect(res.body.data?.requiredConsents).toContain(
+      ConsentCode.GENERAL_PRIVACY,
+    );
   });
 
   it("deniega acceso con HTTP 422 CONSENT_REQUIRED a /demo-protected/copilot si falta LLM_LIMITS (RF-LLM-01/CA-01)", async () => {
@@ -345,7 +343,9 @@ describe("ConsentGuard HTTP API Integration (CM-IDN-010 / RF-AUTH-06, RF-LLM-01,
 
   it("exige nueva aceptación (422) si la versión de un consentimiento se actualiza (RF-AUTH-06/CA-03)", async () => {
     // Publicar versión v2.0 de GENERAL_PRIVACY y remover v1.0 activa
-    const oldV1 = inMemoryConsentVersions.get(`${ConsentCode.GENERAL_PRIVACY}_1.0`);
+    const oldV1 = inMemoryConsentVersions.get(
+      `${ConsentCode.GENERAL_PRIVACY}_1.0`,
+    );
     if (oldV1) {
       oldV1.effectiveTo = new Date(Date.now() - 1000); // Expirada
     }
@@ -370,6 +370,8 @@ describe("ConsentGuard HTTP API Integration (CM-IDN-010 / RF-AUTH-06, RF-LLM-01,
 
     expect(evalRes.status).toBe(422);
     expect(evalRes.body.error.code).toBe(ApiErrorCode.CONSENT_REQUIRED);
-    expect(evalRes.body.data?.requiredConsents).toContain(ConsentCode.GENERAL_PRIVACY);
+    expect(evalRes.body.data?.requiredConsents).toContain(
+      ConsentCode.GENERAL_PRIVACY,
+    );
   });
 });

@@ -24,16 +24,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export const GCM_NONCE_BYTES = 12; // 96 bits NIST SP 800-38D
-export const GCM_TAG_BYTES = 16;   // 128 bits
-export const AES_KEY_BYTES = 32;   // 256 bits
+export const GCM_TAG_BYTES = 16; // 128 bits
+export const AES_KEY_BYTES = 32; // 256 bits
 
 /**
  * Normaliza una clave simétrica a un Buffer de 32 bytes exactos.
  */
 export function normalizeAesKey(key) {
-  if (!key) throw new Error("CLAVE_REQUERIDA: La clave de cifrado no puede ser vacía.");
+  if (!key)
+    throw new Error("CLAVE_REQUERIDA: La clave de cifrado no puede ser vacía.");
   if (Buffer.isBuffer(key)) {
-    return key.length === AES_KEY_BYTES ? key : crypto.createHash("sha256").update(key).digest();
+    return key.length === AES_KEY_BYTES
+      ? key
+      : crypto.createHash("sha256").update(key).digest();
   }
   if (typeof key === "string") {
     if (key.length === 64 && /^[a-fA-F0-9]{64}$/.test(key)) {
@@ -83,7 +86,9 @@ export function decryptAes256Gcm(data, key) {
     plaintext += decipher.final("utf8");
     return plaintext;
   } catch (err) {
-    throw new Error(`AUTH_FAILED: AEAD authentication failed or invalid key: ${err?.message || "verification error"}`);
+    throw new Error(
+      `AUTH_FAILED: AEAD authentication failed or invalid key: ${err?.message || "verification error"}`,
+    );
   }
 }
 
@@ -113,7 +118,9 @@ export async function reencryptQrPasses(prisma, options) {
   } = options;
 
   if (!fromKeyId || !toKeyId) {
-    throw new Error("ROTATION_ARGS_ERROR: Se requieren 'fromKeyId' y 'toKeyId'.");
+    throw new Error(
+      "ROTATION_ARGS_ERROR: Se requieren 'fromKeyId' y 'toKeyId'.",
+    );
   }
 
   const oldKeyBuf = normalizeAesKey(oldKey);
@@ -121,7 +128,12 @@ export async function reencryptQrPasses(prisma, options) {
   const referenceTime = now instanceof Date ? now : new Date(now);
 
   if (!prisma?.qrPass) {
-    return { totalFound: 0, reencryptedCount: 0, skippedCount: 0, errors: ["Model qrPass unavailable in prisma"] };
+    return {
+      totalFound: 0,
+      reencryptedCount: 0,
+      skippedCount: 0,
+      errors: ["Model qrPass unavailable in prisma"],
+    };
   }
 
   // 1. Buscar pases que tengan la clave anterior
@@ -163,7 +175,9 @@ export async function reencryptQrPasses(prisma, options) {
       // Invariante de seguridad: El tokenHash en base de datos debe coincidir exactamente con el token descifrado
       const expectedHash = hashTokenSha256(decryptedToken);
       if (pass.tokenHash && pass.tokenHash !== expectedHash) {
-        throw new Error(`INTEGRITY_MISMATCH: El hash del token no coincide para pase '${pass.id}'.`);
+        throw new Error(
+          `INTEGRITY_MISMATCH: El hash del token no coincide para pase '${pass.id}'.`,
+        );
       }
 
       // 4. Cifrar con la nueva clave AES-256-GCM produciendo un nuevo nonce y tag
@@ -172,7 +186,9 @@ export async function reencryptQrPasses(prisma, options) {
       // Invariante: Comprobar inmediatamente que el nuevo ciphertext descifra el token exacto
       const verifyDecrypted = decryptAes256Gcm(newEncrypted, newKeyBuf);
       if (verifyDecrypted !== decryptedToken) {
-        throw new Error(`REVERIFY_FAILED: Falló la verificación de descifrado con la nueva clave.`);
+        throw new Error(
+          `REVERIFY_FAILED: Falló la verificación de descifrado con la nueva clave.`,
+        );
       }
 
       if (!dryRun) {
@@ -217,7 +233,10 @@ export async function reencryptQrPasses(prisma, options) {
 // ==============================================================================
 // Interfaz de Línea de Comandos (CLI)
 // ==============================================================================
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
   const args = process.argv.slice(2);
   const getArg = (flag) => {
     const idx = args.indexOf(flag);
@@ -251,12 +270,17 @@ Garantías:
   const fromKeyId = getArg("--from-key-id");
   const toKeyId = getArg("--to-key-id");
   const oldKey = getArg("--old-key") || process.env.QR_OLD_KEY;
-  const newKey = getArg("--new-key") || process.env.QR_NEW_KEY || process.env.QR_ENCRYPTION_KEY;
+  const newKey =
+    getArg("--new-key") ||
+    process.env.QR_NEW_KEY ||
+    process.env.QR_ENCRYPTION_KEY;
   const asOf = getArg("--as-of") || getArg("--fake-clock");
   const dryRun = args.includes("--dry-run");
 
   if (!fromKeyId || !toKeyId || !oldKey || !newKey) {
-    console.error(`[Error] Se requieren --from-key-id, --to-key-id, --old-key y --new-key.`);
+    console.error(
+      `[Error] Se requieren --from-key-id, --to-key-id, --old-key y --new-key.`,
+    );
     process.exit(1);
   }
 
@@ -264,8 +288,11 @@ Garantías:
     .then(async ({ PrismaClient }) => {
       const prisma = new PrismaClient();
       try {
-        console.log(`[QR Key Rotation] Iniciando rotación de claves '${fromKeyId}' -> '${toKeyId}'...`);
-        if (dryRun) console.log(`[QR Key Rotation] MODO SIMULACIÓN (dry-run activo)`);
+        console.log(
+          `[QR Key Rotation] Iniciando rotación de claves '${fromKeyId}' -> '${toKeyId}'...`,
+        );
+        if (dryRun)
+          console.log(`[QR Key Rotation] MODO SIMULACIÓN (dry-run activo)`);
 
         const result = await reencryptQrPasses(prisma, {
           fromKeyId,
@@ -279,7 +306,9 @@ Garantías:
         console.log(`[QR Key Rotation] Resumen:`);
         console.log(`  - Pases encontrados: ${result.totalFound}`);
         console.log(`  - Pases re-cifrados: ${result.reencryptedCount}`);
-        console.log(`  - Pases omitidos (expirados/revocados): ${result.skippedCount}`);
+        console.log(
+          `  - Pases omitidos (expirados/revocados): ${result.skippedCount}`,
+        );
         if (result.errors.length > 0) {
           console.error(`  - Errores detectados: ${result.errors.length}`);
         }

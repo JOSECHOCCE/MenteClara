@@ -46,15 +46,25 @@ export function checkEnvTemplates() {
   const files = [rootExample, apiExample, webExample];
   for (const f of files) {
     if (!fs.existsSync(f)) {
-      throw new Error(`ENV_TEMPLATE_MISSING: Falta el archivo '${path.relative(ROOT_DIR, f)}'.`);
+      throw new Error(
+        `ENV_TEMPLATE_MISSING: Falta el archivo '${path.relative(ROOT_DIR, f)}'.`,
+      );
     }
     const content = fs.readFileSync(f, "utf-8");
-    if (content.includes("BEGIN RSA PRIVATE KEY") || content.includes("AIzaSy")) {
-      throw new Error(`SECRET_LEAK_IN_TEMPLATE: Se detectaron posibles credenciales reales en '${path.relative(ROOT_DIR, f)}'.`);
+    if (
+      content.includes("BEGIN RSA PRIVATE KEY") ||
+      content.includes("AIzaSy")
+    ) {
+      throw new Error(
+        `SECRET_LEAK_IN_TEMPLATE: Se detectaron posibles credenciales reales en '${path.relative(ROOT_DIR, f)}'.`,
+      );
     }
   }
 
-  return { pass: true, verifiedTemplates: files.map((f) => path.relative(ROOT_DIR, f)) };
+  return {
+    pass: true,
+    verifiedTemplates: files.map((f) => path.relative(ROOT_DIR, f)),
+  };
 }
 
 /**
@@ -65,30 +75,56 @@ export function checkDockerfiles() {
   const webDockerPath = path.join(ROOT_DIR, "apps/web/Dockerfile");
   const entrypointPath = path.join(ROOT_DIR, "apps/api/docker-entrypoint.sh");
 
-  if (!fs.existsSync(apiDockerPath)) throw new Error("DOCKERFILE_MISSING: apps/api/Dockerfile");
-  if (!fs.existsSync(webDockerPath)) throw new Error("DOCKERFILE_MISSING: apps/web/Dockerfile");
-  if (!fs.existsSync(entrypointPath)) throw new Error("ENTRYPOINT_MISSING: apps/api/docker-entrypoint.sh");
+  if (!fs.existsSync(apiDockerPath))
+    throw new Error("DOCKERFILE_MISSING: apps/api/Dockerfile");
+  if (!fs.existsSync(webDockerPath))
+    throw new Error("DOCKERFILE_MISSING: apps/web/Dockerfile");
+  if (!fs.existsSync(entrypointPath))
+    throw new Error("ENTRYPOINT_MISSING: apps/api/docker-entrypoint.sh");
 
   const apiContent = fs.readFileSync(apiDockerPath, "utf-8");
   const webContent = fs.readFileSync(webDockerPath, "utf-8");
   const entrypointContent = fs.readFileSync(entrypointPath, "utf-8");
 
   // Validar etapas multi-stage
-  const hasApiStages = apiContent.includes("AS base") && apiContent.includes("AS builder") && apiContent.includes("AS runner");
-  const hasWebStages = webContent.includes("AS base") && webContent.includes("AS builder") && webContent.includes("AS runner");
-  if (!hasApiStages) throw new Error("DOCKER_STAGE_ERROR: apps/api/Dockerfile no define base, builder y runner.");
-  if (!hasWebStages) throw new Error("DOCKER_STAGE_ERROR: apps/web/Dockerfile no define base, builder y runner.");
+  const hasApiStages =
+    apiContent.includes("AS base") &&
+    apiContent.includes("AS builder") &&
+    apiContent.includes("AS runner");
+  const hasWebStages =
+    webContent.includes("AS base") &&
+    webContent.includes("AS builder") &&
+    webContent.includes("AS runner");
+  if (!hasApiStages)
+    throw new Error(
+      "DOCKER_STAGE_ERROR: apps/api/Dockerfile no define base, builder y runner.",
+    );
+  if (!hasWebStages)
+    throw new Error(
+      "DOCKER_STAGE_ERROR: apps/web/Dockerfile no define base, builder y runner.",
+    );
 
   // Validar ejecución con usuario no-root
   const apiHasNonRoot = apiContent.includes("USER node");
-  const webHasNonRoot = webContent.includes("USER nextjs") || webContent.includes("USER node");
-  if (!apiHasNonRoot) throw new Error("SECURITY_RISK: apps/api/Dockerfile no corre como usuario no-root.");
-  if (!webHasNonRoot) throw new Error("SECURITY_RISK: apps/web/Dockerfile no corre como usuario no-root.");
+  const webHasNonRoot =
+    webContent.includes("USER nextjs") || webContent.includes("USER node");
+  if (!apiHasNonRoot)
+    throw new Error(
+      "SECURITY_RISK: apps/api/Dockerfile no corre como usuario no-root.",
+    );
+  if (!webHasNonRoot)
+    throw new Error(
+      "SECURITY_RISK: apps/web/Dockerfile no corre como usuario no-root.",
+    );
 
   // Validar migrations-before-serving
-  const hasMigrationsBeforeServing = entrypointContent.includes("prisma migrate deploy");
+  const hasMigrationsBeforeServing = entrypointContent.includes(
+    "prisma migrate deploy",
+  );
   if (!hasMigrationsBeforeServing) {
-    throw new Error("MIGRATION_GUARANTEE_ERROR: docker-entrypoint.sh no ejecuta 'prisma migrate deploy' antes de iniciar.");
+    throw new Error(
+      "MIGRATION_GUARANTEE_ERROR: docker-entrypoint.sh no ejecuta 'prisma migrate deploy' antes de iniciar.",
+    );
   }
 
   return {
@@ -105,16 +141,21 @@ export function checkDockerfiles() {
  */
 export function checkDockerCompose() {
   const composePath = path.join(ROOT_DIR, "docker-compose.yml");
-  if (!fs.existsSync(composePath)) throw new Error("COMPOSE_MISSING: docker-compose.yml no existe.");
+  if (!fs.existsSync(composePath))
+    throw new Error("COMPOSE_MISSING: docker-compose.yml no existe.");
 
   const content = fs.readFileSync(composePath, "utf-8");
-  const hasPostgres = content.includes("campusmente_postgres") && content.includes("pgvector");
+  const hasPostgres =
+    content.includes("campusmente_postgres") && content.includes("pgvector");
   const hasMaildev = content.includes("campusmente_maildev");
-  const hasApi = content.includes("campusmente_api") && content.includes("service_healthy");
+  const hasApi =
+    content.includes("campusmente_api") && content.includes("service_healthy");
   const hasWeb = content.includes("campusmente_web");
 
   if (!hasPostgres || !hasMaildev || !hasApi || !hasWeb) {
-    throw new Error("COMPOSE_SERVICES_INCOMPLETE: Falta definir postgres (pgvector), maildev, api o web.");
+    throw new Error(
+      "COMPOSE_SERVICES_INCOMPLETE: Falta definir postgres (pgvector), maildev, api o web.",
+    );
   }
 
   return {
@@ -164,7 +205,9 @@ export async function runDeploymentSmokeTest(options = {}) {
     ];
     results.checks.minimumUserDB = checkMinimumUserRolesSeed(usersSample);
 
-    results.allPassed = Object.values(results.checks).every((c) => c.pass === true);
+    results.allPassed = Object.values(results.checks).every(
+      (c) => c.pass === true,
+    );
   } catch (err) {
     results.error = err?.message;
     results.allPassed = false;
@@ -174,19 +217,33 @@ export async function runDeploymentSmokeTest(options = {}) {
 }
 
 // CLI execution
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  console.log("[CampusMente Smoke Test] Iniciando verificación de despliegue reproducible (CM-OPS-005)...");
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+  console.log(
+    "[CampusMente Smoke Test] Iniciando verificación de despliegue reproducible (CM-OPS-005)...",
+  );
   runDeploymentSmokeTest()
     .then((res) => {
       if (res.allPassed) {
-        console.log("[CampusMente Smoke Test] [OK] 100% de verificaciones de despliegue reproducible APROBADAS.");
+        console.log(
+          "[CampusMente Smoke Test] [OK] 100% de verificaciones de despliegue reproducible APROBADAS.",
+        );
         console.log("  - Plantillas de entorno sin fugas: OK");
         console.log("  - Dockerfiles multi-stage con usuario no-root: OK");
         console.log("  - Garantía migrations-before-serving: OK");
-        console.log("  - Servicios docker-compose (postgres+pgvector, maildev, api, web): OK");
-        console.log("  - Roles mínimos de usuario (STUDENT, PSYCHOLOGIST, ADMIN): OK");
+        console.log(
+          "  - Servicios docker-compose (postgres+pgvector, maildev, api, web): OK",
+        );
+        console.log(
+          "  - Roles mínimos de usuario (STUDENT, PSYCHOLOGIST, ADMIN): OK",
+        );
       } else {
-        console.error("[CampusMente Smoke Test] [FALLÓ] Verificación incompleta:", res.error);
+        console.error(
+          "[CampusMente Smoke Test] [FALLÓ] Verificación incompleta:",
+          res.error,
+        );
         process.exit(1);
       }
     })
@@ -195,4 +252,3 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       process.exit(1);
     });
 }
-

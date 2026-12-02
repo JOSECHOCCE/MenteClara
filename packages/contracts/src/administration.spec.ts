@@ -282,9 +282,7 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       expect(NON_CLINICAL_POPULATION_DISCLAIMER).toContain(
         "no constituyen diagnóstico epidemiológico ni poblacional",
       );
-      expect(NON_CLINICAL_POPULATION_DISCLAIMER).toContain(
-        "volumen operativo",
-      );
+      expect(NON_CLINICAL_POPULATION_DISCLAIMER).toContain("volumen operativo");
     });
 
     it("debe validar resúmenes agregados que incluyan el descargo legal obligatorio", () => {
@@ -350,7 +348,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       const result = validateMetricSummaryQuery(invalidFilter);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("startDate no puede ser posterior a endDate");
+      expect(result.error).toContain(
+        "startDate no puede ser posterior a endDate",
+      );
     });
 
     it("debe rechazar formatos de fecha inválidos", () => {
@@ -455,7 +455,11 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         { key: "FAC_INGENIERIA", totalEvents: 15, uniqueUsersCount: 9 },
       ];
 
-      const suppressed = applyKAnonymitySuppression(groups, 50, K_ANONYMITY_THRESHOLD);
+      const suppressed = applyKAnonymitySuppression(
+        groups,
+        50,
+        K_ANONYMITY_THRESHOLD,
+      );
 
       expect(suppressed).toHaveLength(1);
       expect(suppressed[0].suppressed).toBe(true);
@@ -470,7 +474,11 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         { key: "FAC_LETRAS", totalEvents: 30, uniqueUsersCount: 15 },
       ];
 
-      const suppressed = applyKAnonymitySuppression(groups, 25, K_ANONYMITY_THRESHOLD);
+      const suppressed = applyKAnonymitySuppression(
+        groups,
+        25,
+        K_ANONYMITY_THRESHOLD,
+      );
 
       expect(suppressed[0].suppressed).toBe(false);
       expect(suppressed[0].uniqueUsersCount).toBe(10);
@@ -494,7 +502,11 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         { key: "FAC_C", totalEvents: 8, uniqueUsersCount: 5 },
       ];
 
-      const processed = applyKAnonymitySuppression(groups, 70, K_ANONYMITY_THRESHOLD);
+      const processed = applyKAnonymitySuppression(
+        groups,
+        70,
+        K_ANONYMITY_THRESHOLD,
+      );
 
       // Fac C suprimida primariamente
       const groupC = processed.find((g) => g.key === "FAC_C");
@@ -523,7 +535,11 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         { key: "CICLO_2", totalEvents: 3, uniqueUsersCount: 3 },
       ];
 
-      const processed = applyKAnonymitySuppression(groups, 6, K_ANONYMITY_THRESHOLD);
+      const processed = applyKAnonymitySuppression(
+        groups,
+        6,
+        K_ANONYMITY_THRESHOLD,
+      );
 
       expect(processed[0].suppressed).toBe(true);
       expect(processed[1].suppressed).toBe(true);
@@ -588,12 +604,32 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         [MetricEventCode.COPILOT_INTERACTION_RECORDED]: 80,
       },
       byModule: {
-        [MetricModuleCode.ASSESSMENT]: { totalEvents: 75, errors: 0, avgLatencyMs: 120 },
-        [MetricModuleCode.SIMULATOR]: { totalEvents: 25, errors: 1, avgLatencyMs: 250 },
-        [MetricModuleCode.LIBRARY]: { totalEvents: 60, errors: 0, avgLatencyMs: 45 },
-        [MetricModuleCode.PREPARATION]: { totalEvents: 10, errors: 0, avgLatencyMs: 80 },
+        [MetricModuleCode.ASSESSMENT]: {
+          totalEvents: 75,
+          errors: 0,
+          avgLatencyMs: 120,
+        },
+        [MetricModuleCode.SIMULATOR]: {
+          totalEvents: 25,
+          errors: 1,
+          avgLatencyMs: 250,
+        },
+        [MetricModuleCode.LIBRARY]: {
+          totalEvents: 60,
+          errors: 0,
+          avgLatencyMs: 45,
+        },
+        [MetricModuleCode.PREPARATION]: {
+          totalEvents: 10,
+          errors: 0,
+          avgLatencyMs: 80,
+        },
         [MetricModuleCode.QR]: { totalEvents: 53, errors: 0, avgLatencyMs: 15 },
-        [MetricModuleCode.COPILOT]: { totalEvents: 80, errors: 2, avgLatencyMs: 850 },
+        [MetricModuleCode.COPILOT]: {
+          totalEvents: 80,
+          errors: 2,
+          avgLatencyMs: 850,
+        },
         [MetricModuleCode.SYSTEM]: { totalEvents: 0, errors: 0 },
       },
       byFaculty: [
@@ -663,7 +699,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       expect(vm.cards.copilotInteractions.value).toBe(80);
 
       // Verificación de observabilidad de módulos
-      const copilotMod = vm.modulesObservability.find((m) => m.module === MetricModuleCode.COPILOT);
+      const copilotMod = vm.modulesObservability.find(
+        (m) => m.module === MetricModuleCode.COPILOT,
+      );
       expect(copilotMod).toBeDefined();
       expect(copilotMod?.totalEvents).toBe(80);
       expect(copilotMod?.errors).toBe(2);
@@ -677,23 +715,31 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
     it("garantiza que los grupos ocultos NO se vuelven cero bajo ninguna circunstancia (S4)", () => {
       const vm = buildDashboardMetricsViewModel(baseSummary);
 
-      const suppressedFaculties = vm.demographics.faculties.filter((f) => f.isSuppressed);
+      const suppressedFaculties = vm.demographics.faculties.filter(
+        (f) => f.isSuppressed,
+      );
       expect(suppressedFaculties.length).toBeGreaterThanOrEqual(2);
 
       for (const fac of suppressedFaculties) {
         // Regla estricta S4: un grupo oculto JAMÁS debe mostrarse como 0 ni "0", pues falsearía la presencia institucional
         expect(fac.displayValue).not.toBe(0);
         expect(fac.displayValue).not.toBe("0");
-        expect([SUPPRESSED_DISPLAY_LABEL, RESIDUAL_PROTECTION_LABEL]).toContain(fac.displayValue);
+        expect([SUPPRESSED_DISPLAY_LABEL, RESIDUAL_PROTECTION_LABEL]).toContain(
+          fac.displayValue,
+        );
       }
 
-      const suppressedCampuses = vm.demographics.campuses.filter((c) => c.isSuppressed);
+      const suppressedCampuses = vm.demographics.campuses.filter(
+        (c) => c.isSuppressed,
+      );
       expect(suppressedCampuses.length).toBeGreaterThanOrEqual(1);
 
       for (const camp of suppressedCampuses) {
         expect(camp.displayValue).not.toBe(0);
         expect(camp.displayValue).not.toBe("0");
-        expect([SUPPRESSED_DISPLAY_LABEL, RESIDUAL_PROTECTION_LABEL]).toContain(camp.displayValue);
+        expect([SUPPRESSED_DISPLAY_LABEL, RESIDUAL_PROTECTION_LABEL]).toContain(
+          camp.displayValue,
+        );
       }
     });
 
@@ -705,16 +751,24 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       // Si por error se intentara colar un ID de estudiante, correo, o puntaje clínico
       const taintedVm1 = { ...vm, studentId: "usr_student_xyz123" };
-      expect(() => assertDashboardExcludesIndividualDetail(taintedVm1)).toThrow(/Propiedad prohibida/);
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm1)).toThrow(
+        /Propiedad prohibida/,
+      );
 
       const taintedVm2 = { ...vm, email: "alumno@universidad.edu.pe" };
-      expect(() => assertDashboardExcludesIndividualDetail(taintedVm2)).toThrow(/Propiedad prohibida/);
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm2)).toThrow(
+        /Propiedad prohibida/,
+      );
 
       const taintedVm3 = { ...vm, phq9Score: 18 };
-      expect(() => assertDashboardExcludesIndividualDetail(taintedVm3)).toThrow(/Propiedad prohibida/);
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm3)).toThrow(
+        /Propiedad prohibida/,
+      );
 
       const taintedVm4 = { ...vm, clinicalDiagnosis: "Depresión moderada" };
-      expect(() => assertDashboardExcludesIndividualDetail(taintedVm4)).toThrow(/Propiedad prohibida/);
+      expect(() => assertDashboardExcludesIndividualDetail(taintedVm4)).toThrow(
+        /Propiedad prohibida/,
+      );
     });
   });
 
@@ -739,10 +793,26 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         [MetricEventCode.COPILOT_INTERACTION_RECORDED]: 80,
       },
       byModule: {
-        [MetricModuleCode.ASSESSMENT]: { totalEvents: 75, errors: 0, avgLatencyMs: 120 },
-        [MetricModuleCode.SIMULATOR]: { totalEvents: 25, errors: 1, avgLatencyMs: 250 },
-        [MetricModuleCode.LIBRARY]: { totalEvents: 60, errors: 0, avgLatencyMs: 45 },
-        [MetricModuleCode.COPILOT]: { totalEvents: 80, errors: 2, avgLatencyMs: 850 },
+        [MetricModuleCode.ASSESSMENT]: {
+          totalEvents: 75,
+          errors: 0,
+          avgLatencyMs: 120,
+        },
+        [MetricModuleCode.SIMULATOR]: {
+          totalEvents: 25,
+          errors: 1,
+          avgLatencyMs: 250,
+        },
+        [MetricModuleCode.LIBRARY]: {
+          totalEvents: 60,
+          errors: 0,
+          avgLatencyMs: 45,
+        },
+        [MetricModuleCode.COPILOT]: {
+          totalEvents: 80,
+          errors: 2,
+          avgLatencyMs: 850,
+        },
       },
       byFaculty: [
         {
@@ -792,7 +862,7 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
     it("sanitizeCsvCell debe neutralizar fórmulas de inyección anteponiendo comilla simple (=, +, -, @, %, tab, cr) (S5)", () => {
       // Fórmulas comunes de explotación en CSV
       expect(sanitizeCsvCell("=cmd|'/C calc'!A0")).toBe("'=cmd|'/C calc'!A0");
-      expect(sanitizeCsvCell("=SUM(A1, B1)")).toBe("\"'=SUM(A1, B1)\"");
+      expect(sanitizeCsvCell("=SUM(A1, B1)")).toBe('"\'=SUM(A1, B1)"');
       expect(sanitizeCsvCell("+1+2")).toBe("'+1+2");
       expect(sanitizeCsvCell("-5")).toBe("'-5");
       expect(sanitizeCsvCell("@SUM(A1:A10)")).toBe("'@SUM(A1:A10)");
@@ -802,17 +872,25 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       // Valores normales sin fórmula
       expect(sanitizeCsvCell("FAC_INGENIERIA")).toBe("FAC_INGENIERIA");
       expect(sanitizeCsvCell(150)).toBe("150");
-      expect(sanitizeCsvCell("Texto con, coma y \"comillas\"")).toBe("\"Texto con, coma y \"\"comillas\"\"\"");
+      expect(sanitizeCsvCell('Texto con, coma y "comillas"')).toBe(
+        '"Texto con, coma y ""comillas"""',
+      );
     });
 
     it("formatAggregatedMetricsToCsv debe producir un CSV equivalente al panel permitido con esquema estable (S5)", () => {
       const csv = formatAggregatedMetricsToCsv(testSummary);
 
       // Verificación de secciones del esquema estable
-      expect(csv).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
+      expect(csv).toContain(
+        "# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE",
+      );
       expect(csv).toContain("--- RESUMEN EJECUTIVO ---");
-      expect(csv).toContain("Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida");
-      expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,150,NO");
+      expect(csv).toContain(
+        "Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida",
+      );
+      expect(csv).toContain(
+        "2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,150,NO",
+      );
 
       // Totales por evento
       expect(csv).toContain("--- TOTALES POR EVENTO OPERATIVO ---");
@@ -821,7 +899,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       // Observabilidad de módulos
       expect(csv).toContain("--- OBSERVABILIDAD DE MODULOS ---");
-      expect(csv).toContain("Modulo,Total Eventos,Errores,Latencia Promedio (ms)");
+      expect(csv).toContain(
+        "Modulo,Total Eventos,Errores,Latencia Promedio (ms)",
+      );
       expect(csv).toContain("COPILOT,80,2,850");
 
       // Cláusula legal obligatoria Ley N° 30947
@@ -834,10 +914,12 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       // Facultad con supresión primaria
       expect(csv).toContain("FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP");
       expect(csv).not.toContain("FAC_ARQUITECTURA,0");
-      expect(csv).not.toContain("FAC_ARQUITECTURA,\"0\"");
+      expect(csv).not.toContain('FAC_ARQUITECTURA,"0"');
 
       // Facultad con protección residual
-      expect(csv).toContain("FAC_EDUCACION,PROTEGIDO_RESIDUAL,SI,RESIDUAL_DIFFERENCE_PROTECTION");
+      expect(csv).toContain(
+        "FAC_EDUCACION,PROTEGIDO_RESIDUAL,SI,RESIDUAL_DIFFERENCE_PROTECTION",
+      );
       expect(csv).not.toContain("FAC_EDUCACION,0");
 
       // Sede con supresión primaria
@@ -859,7 +941,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         ...testSummary,
         studentId: "student-12345",
       };
-      expect(() => formatAggregatedMetricsToCsv(taintedSummary as any)).toThrow(/Propiedad prohibida/);
+      expect(() => formatAggregatedMetricsToCsv(taintedSummary as any)).toThrow(
+        /Propiedad prohibida/,
+      );
     });
   });
 
@@ -874,17 +958,23 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       const tainted1 = { ...validBaseFilter, diagnosticCategory: "DEPRESSION" };
       const res1 = validateMetricSummaryQuery(tainted1);
       expect(res1.success).toBe(false);
-      expect(res1.error).toContain("Filtro fuera de catálogo no permitido: 'diagnosticCategory' (S6).");
+      expect(res1.error).toContain(
+        "Filtro fuera de catálogo no permitido: 'diagnosticCategory' (S6).",
+      );
 
       const tainted2 = { ...validBaseFilter, studentId: "usr_12345" };
       const res2 = validateMetricSummaryQuery(tainted2);
       expect(res2.success).toBe(false);
-      expect(res2.error).toContain("Filtro fuera de catálogo no permitido: 'studentId' (S6).");
+      expect(res2.error).toContain(
+        "Filtro fuera de catálogo no permitido: 'studentId' (S6).",
+      );
 
       const tainted3 = { ...validBaseFilter, extraParam: "malicious" };
       const res3 = validateMetricSummaryQuery(tainted3);
       expect(res3.success).toBe(false);
-      expect(res3.error).toContain("Filtro fuera de catálogo no permitido: 'extraParam' (S6).");
+      expect(res3.error).toContain(
+        "Filtro fuera de catálogo no permitido: 'extraParam' (S6).",
+      );
     });
 
     it("validateMetricSummaryQuery debe rechazar módulos no autorizados o fuera de catálogo (S6)", () => {
@@ -894,15 +984,22 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       };
       const res = validateMetricSummaryQuery(invalidModuleFilter);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("Módulo fuera de catálogo: 'PSYCHOLOGICAL_EVALUATIONS_UNAUTHORIZED' (S6).");
+      expect(res.error).toContain(
+        "Módulo fuera de catálogo: 'PSYCHOLOGICAL_EVALUATIONS_UNAUTHORIZED' (S6).",
+      );
     });
 
     it("validateMetricSummaryQuery debe rechazar códigos de facultad o sedes inválidos o con caracteres peligrosos (S6)", () => {
       // Facultad inválida o con inyección de código
-      const invalidFaculty = { ...validBaseFilter, facultyCode: "!!!DROP TABLE" };
+      const invalidFaculty = {
+        ...validBaseFilter,
+        facultyCode: "!!!DROP TABLE",
+      };
       const res1 = validateMetricSummaryQuery(invalidFaculty);
       expect(res1.success).toBe(false);
-      expect(res1.error).toContain("Código de facultad fuera de catálogo o inválido");
+      expect(res1.error).toContain(
+        "Código de facultad fuera de catálogo o inválido",
+      );
 
       // Sede inválida
       const invalidCampus = { ...validBaseFilter, campus: "???<script>" };
@@ -914,7 +1011,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       const invalidFormat = { ...validBaseFilter, format: "xml" };
       const res3 = validateMetricSummaryQuery(invalidFormat);
       expect(res3.success).toBe(false);
-      expect(res3.error).toContain("Formato de exportación no soportado: 'xml'");
+      expect(res3.error).toContain(
+        "Formato de exportación no soportado: 'xml'",
+      );
     });
 
     it("validateMetricSummaryQuery debe aceptar filtros válidos combinados del catálogo (S6)", () => {
@@ -954,10 +1053,16 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       const csv = formatAggregatedMetricsToCsv(emptySummary);
 
-      expect(csv).toContain("# Mensaje: Sin registros operativos para el período o filtros seleccionados.");
+      expect(csv).toContain(
+        "# Mensaje: Sin registros operativos para el período o filtros seleccionados.",
+      );
       expect(csv).toContain("Sin datos en el período o filtro,N/D,NO,");
-      expect(csv).toContain("Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida");
-      expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,0,NO");
+      expect(csv).toContain(
+        "Periodo Inicio,Periodo Fin,Usuarios Unicos Estimados,Poblacion Suprimida",
+      );
+      expect(csv).toContain(
+        "2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,0,NO",
+      );
       expect(csv).toContain("Ley N° 30947");
     });
 
@@ -994,7 +1099,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
       // Grupos suprimidos se conservan fielmente en la exportación CSV
       expect(csv).toContain("FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP");
-      expect(csv).toContain("2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,< 10,SI");
+      expect(csv).toContain(
+        "2026-11-01T00:00:00.000Z,2026-11-03T23:59:59.999Z,< 10,SI",
+      );
       expect(csv).not.toContain("FAC_ARQUITECTURA,0");
       expect(csv).not.toContain("FAC_ARQUITECTURA,4");
     });
@@ -1010,7 +1117,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       };
       const res1 = validateAdminAuditQuery(tainted1);
       expect(res1.success).toBe(false);
-      expect(res1.error).toContain("Filtro de auditoría no permitido: 'studentDni' (S7).");
+      expect(res1.error).toContain(
+        "Filtro de auditoría no permitido: 'studentDni' (S7).",
+      );
 
       const tainted2 = {
         action: "PREPARATION_SHEET_CREATED",
@@ -1018,7 +1127,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       };
       const res2 = validateAdminAuditQuery(tainted2);
       expect(res2.success).toBe(false);
-      expect(res2.error).toContain("Filtro de auditoría no permitido: 'clinicalDiagnosis' (S7).");
+      expect(res2.error).toContain(
+        "Filtro de auditoría no permitido: 'clinicalDiagnosis' (S7).",
+      );
 
       // Validación de rango de fechas
       const invalidDates = {
@@ -1027,13 +1138,17 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       };
       const resDates = validateAdminAuditQuery(invalidDates);
       expect(resDates.success).toBe(false);
-      expect(resDates.error).toContain("startDate no puede ser posterior a endDate.");
+      expect(resDates.error).toContain(
+        "startDate no puede ser posterior a endDate.",
+      );
 
       // Validación de límites de paginación
       const invalidLimit = { limit: 500 };
       const resLimit = validateAdminAuditQuery(invalidLimit);
       expect(resLimit.success).toBe(false);
-      expect(resLimit.error).toContain("El límite de registros debe ser un entero entre 1 y 100.");
+      expect(resLimit.error).toContain(
+        "El límite de registros debe ser un entero entre 1 y 100.",
+      );
     });
 
     it("validateAdminAuditQuery debe aceptar consultas con filtros legítimos y paginación por defecto (S7)", () => {
@@ -1091,7 +1206,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       expect(sanitized.metadata?.phq9).toBeUndefined();
 
       // Pasa la aserción estricta sin lanzar errores
-      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(sanitized)).not.toThrow();
+      expect(() =>
+        assertAdminAuditEventExcludesSecretsAndClinicalBody(sanitized),
+      ).not.toThrow();
     });
 
     it("sanitizeAuditEventForAdmin garantiza salida sin secretos (S7: salida sin secretos)", () => {
@@ -1107,7 +1224,8 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           requestId: "req-xyz-789",
           ipHash: "ip_hash_abc123",
           token: "jwt.secret.token.here",
-          passwordHash: "$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW",
+          passwordHash:
+            "$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW",
           apiKey: "secret_api_key_456",
           jwt: "bearer_token",
           otp: "123456",
@@ -1131,7 +1249,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       expect(sanitized.metadata?.salt).toBeUndefined();
 
       // Pasa la aserción estricta
-      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(sanitized)).not.toThrow();
+      expect(() =>
+        assertAdminAuditEventExcludesSecretsAndClinicalBody(sanitized),
+      ).not.toThrow();
     });
 
     it("assertAdminAuditEventExcludesSecretsAndClinicalBody rechaza intrusión de secretos o texto clínico (S7)", () => {
@@ -1146,9 +1266,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         metadata: { token: "leak" },
         createdAt: new Date().toISOString(),
       };
-      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(taintedSecret)).toThrow(
-        /Secreto detectado en evento de auditoría/,
-      );
+      expect(() =>
+        assertAdminAuditEventExcludesSecretsAndClinicalBody(taintedSecret),
+      ).toThrow(/Secreto detectado en evento de auditoría/);
 
       const taintedClinical = {
         id: "evt-2",
@@ -1161,55 +1281,97 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         metadata: { clinicalNotes: "diagnóstico reservado" },
         createdAt: new Date().toISOString(),
       };
-      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(taintedClinical)).toThrow(
-        /Cuerpo clínico o dato personal detectado en auditoría/,
-      );
+      expect(() =>
+        assertAdminAuditEventExcludesSecretsAndClinicalBody(taintedClinical),
+      ).toThrow(/Cuerpo clínico o dato personal detectado en auditoría/);
     });
   });
 
   describe("13. Configuración no clínica, concurrencia (CAS) y TTL de pases QR (CM-ADM-008 / S8 / RF-ADMIN-02, RF-ADMIN-06, DEC-P01)", () => {
     describe("13.1 Lista blanca de claves y prohibición clínica/secretos (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02, S8)", () => {
       it("acepta claves legítimas de configuración operativa en la lista blanca", () => {
-        expect(validateSystemSettingKey("qr.ttl_minutes")).toBe("qr.ttl_minutes");
-        expect(validateSystemSettingKey("metrics.k_anonymity_threshold")).toBe("metrics.k_anonymity_threshold");
-        expect(validateSystemSettingKey("session.timeout_minutes")).toBe("session.timeout_minutes");
-        expect(validateSystemSettingKey("observability.log_level")).toBe("observability.log_level");
-        expect(validateSystemSettingKey("notifications.email_enabled")).toBe("notifications.email_enabled");
-        expect(validateSystemSettingKey("system.maintenance_mode")).toBe("system.maintenance_mode");
+        expect(validateSystemSettingKey("qr.ttl_minutes")).toBe(
+          "qr.ttl_minutes",
+        );
+        expect(validateSystemSettingKey("metrics.k_anonymity_threshold")).toBe(
+          "metrics.k_anonymity_threshold",
+        );
+        expect(validateSystemSettingKey("session.timeout_minutes")).toBe(
+          "session.timeout_minutes",
+        );
+        expect(validateSystemSettingKey("observability.log_level")).toBe(
+          "observability.log_level",
+        );
+        expect(validateSystemSettingKey("notifications.email_enabled")).toBe(
+          "notifications.email_enabled",
+        );
+        expect(validateSystemSettingKey("system.maintenance_mode")).toBe(
+          "system.maintenance_mode",
+        );
       });
 
       it("rechaza claves clínicas con ProhibitedSystemSettingError (RF-ADMIN-02/CA-01, HU-ADMIN-02/CA-02)", () => {
-        expect(() => validateSystemSettingKey("phq9_threshold")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("phq9_threshold")).toThrow(/umbrales clínicos/i);
+        expect(() => validateSystemSettingKey("phq9_threshold")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("phq9_threshold")).toThrow(
+          /umbrales clínicos/i,
+        );
 
-        expect(() => validateSystemSettingKey("gad7_cutoff")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("crisis_contacts")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("clinical_triage_rules")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("gad7_cutoff")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("crisis_contacts")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("clinical_triage_rules")).toThrow(
+          ProhibitedSystemSettingError,
+        );
       });
 
       it("rechaza claves de secretos técnicos con ProhibitedSystemSettingError", () => {
-        expect(() => validateSystemSettingKey("jwt_secret")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("db_password")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("api_key")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("encryption_token")).toThrow(ProhibitedSystemSettingError);
+        expect(() => validateSystemSettingKey("jwt_secret")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("db_password")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("api_key")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("encryption_token")).toThrow(
+          ProhibitedSystemSettingError,
+        );
       });
 
       it("rechaza claves fuera de catálogo", () => {
-        expect(() => validateSystemSettingKey("random_setting_key")).toThrow(ProhibitedSystemSettingError);
-        expect(() => validateSystemSettingKey("random_setting_key")).toThrow(/fuera de catálogo/i);
+        expect(() => validateSystemSettingKey("random_setting_key")).toThrow(
+          ProhibitedSystemSettingError,
+        );
+        expect(() => validateSystemSettingKey("random_setting_key")).toThrow(
+          /fuera de catálogo/i,
+        );
       });
 
       it("assertNoClinicalOrSecretSetting detecta y rechaza valores con datos clínicos o secretos", () => {
         expect(() =>
-          assertNoClinicalOrSecretSetting("qr.ttl_minutes", { ttlMinutes: 10080, jwtToken: "secret123" }),
+          assertNoClinicalOrSecretSetting("qr.ttl_minutes", {
+            ttlMinutes: 10080,
+            jwtToken: "secret123",
+          }),
         ).toThrow(ProhibitedSystemSettingError);
 
         expect(() =>
-          assertNoClinicalOrSecretSetting("qr.ttl_minutes", { ttlMinutes: 10080, phqScore: 15 }),
+          assertNoClinicalOrSecretSetting("qr.ttl_minutes", {
+            ttlMinutes: 10080,
+            phqScore: 15,
+          }),
         ).toThrow(ProhibitedSystemSettingError);
 
         expect(() =>
-          assertNoClinicalOrSecretSetting("qr.ttl_minutes", { ttlMinutes: 10080 }),
+          assertNoClinicalOrSecretSetting("qr.ttl_minutes", {
+            ttlMinutes: 10080,
+          }),
         ).not.toThrow();
       });
     });
@@ -1225,7 +1387,10 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           value: { ttlMinutes: 10080 },
         };
 
-        const validated = validateUpdateSystemSetting("qr.ttl_minutes", payload);
+        const validated = validateUpdateSystemSetting(
+          "qr.ttl_minutes",
+          payload,
+        );
         expect(validated.expectedRevision).toBe(1);
         expect(validated.value).toEqual({ ttlMinutes: 10080 });
         expect(validated.explicitScopeDecision).toBeUndefined();
@@ -1237,7 +1402,10 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           value: 10080,
         };
 
-        const validated = validateUpdateSystemSetting("qr.ttl_minutes", payload);
+        const validated = validateUpdateSystemSetting(
+          "qr.ttl_minutes",
+          payload,
+        );
         expect(validated.expectedRevision).toBe(2);
         expect(validated.value).toBe(10080);
       });
@@ -1248,10 +1416,12 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           value: { ttlMinutes: 1440 }, // 1 día en lugar de 7
         };
 
-        expect(() => validateUpdateSystemSetting("qr.ttl_minutes", payloadWithoutDecision)).toThrow(
-          DecP01ScopeDecisionRequiredError,
-        );
-        expect(() => validateUpdateSystemSetting("qr.ttl_minutes", payloadWithoutDecision)).toThrow(
+        expect(() =>
+          validateUpdateSystemSetting("qr.ttl_minutes", payloadWithoutDecision),
+        ).toThrow(DecP01ScopeDecisionRequiredError);
+        expect(() =>
+          validateUpdateSystemSetting("qr.ttl_minutes", payloadWithoutDecision),
+        ).toThrow(
           /TTL distinto de 10080 minutos \(7 días\) no aplica sin decisión de alcance explícita/i,
         );
       });
@@ -1260,10 +1430,14 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         const payloadWithDecision = {
           expectedRevision: 1,
           value: { ttlMinutes: 4320 }, // 3 días
-          explicitScopeDecision: "DEC-P01: Aprobado por Comité Directivo para Piloto Fase 1",
+          explicitScopeDecision:
+            "DEC-P01: Aprobado por Comité Directivo para Piloto Fase 1",
         };
 
-        const validated = validateUpdateSystemSetting("qr.ttl_minutes", payloadWithDecision);
+        const validated = validateUpdateSystemSetting(
+          "qr.ttl_minutes",
+          payloadWithDecision,
+        );
         expect(validated.expectedRevision).toBe(1);
         expect(validated.explicitScopeDecision).toBe(
           "DEC-P01: Aprobado por Comité Directivo para Piloto Fase 1",
@@ -1307,10 +1481,13 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       });
 
       it("valida umbral de k-anonimato entre 5 y 50", () => {
-        const valid = validateUpdateSystemSetting("metrics.k_anonymity_threshold", {
-          expectedRevision: 3,
-          value: { threshold: 15 },
-        });
+        const valid = validateUpdateSystemSetting(
+          "metrics.k_anonymity_threshold",
+          {
+            expectedRevision: 3,
+            value: { threshold: 15 },
+          },
+        );
         expect(valid.expectedRevision).toBe(3);
 
         expect(() =>
@@ -1339,11 +1516,15 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
 
     describe("13.4 No reactivación de pases viejos (RF-ADMIN-06/CA-02, Spec S8)", () => {
       it("assertSettingUpdatePreservesExistingPasses no lanza si pases afectados es 0", () => {
-        expect(() => assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 0)).not.toThrow();
+        expect(() =>
+          assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 0),
+        ).not.toThrow();
       });
 
       it("assertSettingUpdatePreservesExistingPasses lanza si la actualización intentó alterar pases existentes", () => {
-        expect(() => assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 5)).toThrow(
+        expect(() =>
+          assertSettingUpdatePreservesExistingPasses("qr.ttl_minutes", 5),
+        ).toThrow(
           /Violación de invariante: la actualización de la política de QR modificó o reactivó 5 pases existentes/i,
         );
       });
@@ -1353,18 +1534,24 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
   describe("14. Gestión de roles de usuario, evidencia clínica y exclusión de secretos (CM-ADM-009 / S9 / RF-ADMIN-01, RF-ADMIN-02, RF-ADMIN-06)", () => {
     describe("14.1 Asignación de rol y exigencia de evidencia clínica (HU-ADMIN-01/CA-01, S9)", () => {
       it("permite asignar rol STUDENT o ADMIN sin exigir evidencia clínica", () => {
-        const studentPayload = validateAssignRolePayload({ role: UserRole.STUDENT });
+        const studentPayload = validateAssignRolePayload({
+          role: UserRole.STUDENT,
+        });
         expect(studentPayload.role).toBe(UserRole.STUDENT);
 
-        const adminPayload = validateAssignRolePayload({ role: UserRole.ADMIN });
+        const adminPayload = validateAssignRolePayload({
+          role: UserRole.ADMIN,
+        });
         expect(adminPayload.role).toBe(UserRole.ADMIN);
       });
 
       it("exige evidencia clínica válida al asignar rol PSYCHOLOGIST (HU-ADMIN-01/CA-01)", () => {
-        expect(() => validateAssignRolePayload({ role: UserRole.PSYCHOLOGIST })).toThrow(
-          MissingClinicalAuthorizationEvidenceError,
-        );
-        expect(() => validateAssignRolePayload({ role: UserRole.PSYCHOLOGIST })).toThrow(
+        expect(() =>
+          validateAssignRolePayload({ role: UserRole.PSYCHOLOGIST }),
+        ).toThrow(MissingClinicalAuthorizationEvidenceError);
+        expect(() =>
+          validateAssignRolePayload({ role: UserRole.PSYCHOLOGIST }),
+        ).toThrow(
           /requiere evidencia de colegiatura o autorización clínica formal/i,
         );
 
@@ -1383,7 +1570,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         });
 
         expect(payload.role).toBe(UserRole.PSYCHOLOGIST);
-        expect(payload.clinicalAuthorizationEvidence).toBe("Colegiatura C.Ps.P. N° 45821");
+        expect(payload.clinicalAuthorizationEvidence).toBe(
+          "Colegiatura C.Ps.P. N° 45821",
+        );
       });
 
       it("acepta asignación de rol PSYCHOLOGIST con licenseNumber", () => {
@@ -1397,9 +1586,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       });
 
       it("rechaza roles inexistentes o no autorizados", () => {
-        expect(() => validateAssignRolePayload({ role: "SUPER_HACKER_ROLE" })).toThrow(
-          /Rol de usuario no válido/,
-        );
+        expect(() =>
+          validateAssignRolePayload({ role: "SUPER_HACKER_ROLE" }),
+        ).toThrow(/Rol de usuario no válido/);
       });
     });
 
@@ -1415,7 +1604,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           updatedAt: new Date().toISOString(),
         };
 
-        expect(() => assertAdminUserExcludesSecretsAndClinicalData(cleanUser)).not.toThrow();
+        expect(() =>
+          assertAdminUserExcludesSecretsAndClinicalData(cleanUser),
+        ).not.toThrow();
       });
 
       it("rechaza terminantemente la presencia de passwordHash, salt o secretos técnicos (S9: secreto nunca devuelto)", () => {
@@ -1424,7 +1615,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           email: "admin@unsch.edu.pe",
           passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$leak",
         };
-        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithPassword)).toThrow(
+        expect(() =>
+          assertAdminUserExcludesSecretsAndClinicalData(userWithPassword),
+        ).toThrow(
           /Secreto técnico detectado en datos de usuario para administración: "passwordhash"/i,
         );
 
@@ -1432,9 +1625,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           id: "user-uuid-3",
           token: "jwt-secret-leak",
         };
-        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithToken)).toThrow(
-          /Secreto técnico detectado/i,
-        );
+        expect(() =>
+          assertAdminUserExcludesSecretsAndClinicalData(userWithToken),
+        ).toThrow(/Secreto técnico detectado/i);
       });
 
       it("rechaza terminantemente datos clínicos o respuestas individuales en vistas administrativas (RF-ADMIN-01/CA-01, HU-ADMIN-01/CA-02)", () => {
@@ -1443,7 +1636,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           fullName: "Estudiante con fuga clínica",
           phq9: { score: 14 },
         };
-        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithClinicalData)).toThrow(
+        expect(() =>
+          assertAdminUserExcludesSecretsAndClinicalData(userWithClinicalData),
+        ).toThrow(
           /Dato clínico individual detectado en datos de usuario para administración: "phq9"/i,
         );
 
@@ -1451,7 +1646,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           id: "user-uuid-5",
           answers: [3, 2, 3],
         };
-        expect(() => assertAdminUserExcludesSecretsAndClinicalData(userWithAnswers)).toThrow(
+        expect(() =>
+          assertAdminUserExcludesSecretsAndClinicalData(userWithAnswers),
+        ).toThrow(
           /Dato clínico individual detectado en datos de usuario para administración: "answers"/i,
         );
       });
@@ -1471,8 +1668,18 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
   describe("15. Gestión de Incidentes Técnicos y Alertas de Observabilidad (CM-ADM-010 / S10 / RF-ADMIN-07, RNF-OBS-03, HU-ADMIN-05)", () => {
     describe("15.1 Ciclo de estados y validación de transiciones (RF-ADMIN-07/CA-01, S10)", () => {
       it("permite transiciones válidas: OPEN -> IN_REVIEW -> MITIGATED -> CLOSED", () => {
-        expect(() => validateIncidentTransition(IncidentStatus.OPEN, IncidentStatus.IN_REVIEW)).not.toThrow();
-        expect(() => validateIncidentTransition(IncidentStatus.IN_REVIEW, IncidentStatus.MITIGATED)).not.toThrow();
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.OPEN,
+            IncidentStatus.IN_REVIEW,
+          ),
+        ).not.toThrow();
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.IN_REVIEW,
+            IncidentStatus.MITIGATED,
+          ),
+        ).not.toThrow();
         expect(() =>
           validateIncidentTransition(
             IncidentStatus.MITIGATED,
@@ -1483,37 +1690,64 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       });
 
       it("permite transición idempotente (mismo estado)", () => {
-        expect(() => validateIncidentTransition(IncidentStatus.OPEN, IncidentStatus.OPEN)).not.toThrow();
+        expect(() =>
+          validateIncidentTransition(IncidentStatus.OPEN, IncidentStatus.OPEN),
+        ).not.toThrow();
       });
 
       it("rechaza transiciones inválidas desde CLOSED excepto reapertura explícita a OPEN", () => {
-        expect(() => validateIncidentTransition(IncidentStatus.CLOSED, IncidentStatus.IN_REVIEW)).toThrow(
-          InvalidIncidentTransitionError,
-        );
-        expect(() => validateIncidentTransition(IncidentStatus.CLOSED, IncidentStatus.MITIGATED)).toThrow(
-          InvalidIncidentTransitionError,
-        );
-        expect(() => validateIncidentTransition(IncidentStatus.CLOSED, IncidentStatus.OPEN)).not.toThrow();
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.CLOSED,
+            IncidentStatus.IN_REVIEW,
+          ),
+        ).toThrow(InvalidIncidentTransitionError);
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.CLOSED,
+            IncidentStatus.MITIGATED,
+          ),
+        ).toThrow(InvalidIncidentTransitionError);
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.CLOSED,
+            IncidentStatus.OPEN,
+          ),
+        ).not.toThrow();
       });
 
       it("rechaza transiciones con estados no enumerados", () => {
-        expect(() => validateIncidentTransition(IncidentStatus.OPEN, "RESOLVED" as unknown as IncidentStatus)).toThrow(
-          InvalidIncidentTransitionError,
-        );
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.OPEN,
+            "RESOLVED" as unknown as IncidentStatus,
+          ),
+        ).toThrow(InvalidIncidentTransitionError);
       });
     });
 
     describe("15.2 Exigencia estricta de resumen de resolución al cerrar incidente (HU-ADMIN-05/CA-02, S10)", () => {
       it("rechaza cerrar incidente si falta el resumen de resolución", () => {
-        expect(() => validateIncidentTransition(IncidentStatus.MITIGATED, IncidentStatus.CLOSED)).toThrow(
-          MissingIncidentResolutionSummaryError,
-        );
-        expect(() => validateIncidentTransition(IncidentStatus.MITIGATED, IncidentStatus.CLOSED, "")).toThrow(
-          MissingIncidentResolutionSummaryError,
-        );
-        expect(() => validateIncidentTransition(IncidentStatus.MITIGATED, IncidentStatus.CLOSED, "   ok ")).toThrow(
-          MissingIncidentResolutionSummaryError,
-        );
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.MITIGATED,
+            IncidentStatus.CLOSED,
+          ),
+        ).toThrow(MissingIncidentResolutionSummaryError);
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.MITIGATED,
+            IncidentStatus.CLOSED,
+            "",
+          ),
+        ).toThrow(MissingIncidentResolutionSummaryError);
+        expect(() =>
+          validateIncidentTransition(
+            IncidentStatus.MITIGATED,
+            IncidentStatus.CLOSED,
+            "   ok ",
+          ),
+        ).toThrow(MissingIncidentResolutionSummaryError);
       });
 
       it("acepta cerrar incidente con un resumen técnico válido de al menos 5 caracteres", () => {
@@ -1531,11 +1765,12 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       it("rechaza alertas o incidentes que contengan términos de salud mental, síntomas o puntajes PHQ/GAD", () => {
         const incidentWithHealth = {
           title: "Error en endpoint",
-          description: "Estudiante reportó depresión severa en su evaluación phq9",
+          description:
+            "Estudiante reportó depresión severa en su evaluación phq9",
         };
-        expect(() => assertIncidentExcludesHealthAndSecrets(incidentWithHealth)).toThrow(
-          IncidentHealthDataExposureError,
-        );
+        expect(() =>
+          assertIncidentExcludesHealthAndSecrets(incidentWithHealth),
+        ).toThrow(IncidentHealthDataExposureError);
       });
 
       it("rechaza alertas con términos diagnósticos o ideación suicida", () => {
@@ -1543,9 +1778,9 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           title: "Falla de red durante crisis",
           description: "Se detectó ideacion suicida en payload",
         };
-        expect(() => assertIncidentExcludesHealthAndSecrets(incidentWithCrisis)).toThrow(
-          IncidentHealthDataExposureError,
-        );
+        expect(() =>
+          assertIncidentExcludesHealthAndSecrets(incidentWithCrisis),
+        ).toThrow(IncidentHealthDataExposureError);
       });
 
       it("rechaza alertas con secretos técnicos como tokens o passwordHash", () => {
@@ -1553,19 +1788,22 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
           title: "Falla en autenticación",
           description: "Error al validar passwordHash con hash $2b$10$...",
         };
-        expect(() => assertIncidentExcludesHealthAndSecrets(incidentWithSecret)).toThrow(
-          /Secreto técnico detectado en incidente\/alerta/i,
-        );
+        expect(() =>
+          assertIncidentExcludesHealthAndSecrets(incidentWithSecret),
+        ).toThrow(/Secreto técnico detectado en incidente\/alerta/i);
       });
 
       it("permite incidentes técnicos legítimos con vocabulario de observabilidad", () => {
         const legitimateTechnicalIncident = {
           title: "Timeout en llamada a proveedor Gemini 2.0 Flash",
-          description: "Latencia excedió 5000ms en 15 peticiones consecutivas del módulo orientador",
+          description:
+            "Latencia excedió 5000ms en 15 peticiones consecutivas del módulo orientador",
           category: IncidentCategory.LLM,
           severity: IncidentSeverity.HIGH,
         };
-        expect(() => assertIncidentExcludesHealthAndSecrets(legitimateTechnicalIncident)).not.toThrow();
+        expect(() =>
+          assertIncidentExcludesHealthAndSecrets(legitimateTechnicalIncident),
+        ).not.toThrow();
       });
     });
 
@@ -1573,7 +1811,8 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       it("valida payload de creación técnico legítimo", () => {
         const validPayload = {
           title: "Tasa elevada de respuestas bloqueadas por seguridad RAG",
-          description: "Monitoreo detectó 12 bloqueos de prompt injection en 10 minutos",
+          description:
+            "Monitoreo detectó 12 bloqueos de prompt injection en 10 minutos",
           category: IncidentCategory.SECURITY,
           severity: IncidentSeverity.HIGH,
           assignedToUserId: "admin-uuid-1",
@@ -1601,29 +1840,38 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       it("valida actualización y cambio de estado con resolución", () => {
         const updatePayload = {
           status: IncidentStatus.CLOSED,
-          resolutionSummary: "Se ajustó el filtro de seguridad y se mitigó la tasa de falsos positivos",
+          resolutionSummary:
+            "Se ajustó el filtro de seguridad y se mitigó la tasa de falsos positivos",
         };
-        const validated = validateUpdateIncidentPayload(updatePayload, IncidentStatus.MITIGATED);
+        const validated = validateUpdateIncidentPayload(
+          updatePayload,
+          IncidentStatus.MITIGATED,
+        );
         expect(validated.status).toBe(IncidentStatus.CLOSED);
-        expect(validated.resolutionSummary).toBe(updatePayload.resolutionSummary);
+        expect(validated.resolutionSummary).toBe(
+          updatePayload.resolutionSummary,
+        );
       });
 
       it("rechaza actualización si intenta cerrar sin resumen", () => {
         const invalidUpdate = {
           status: IncidentStatus.CLOSED,
         };
-        expect(() => validateUpdateIncidentPayload(invalidUpdate, IncidentStatus.IN_REVIEW)).toThrow(
-          MissingIncidentResolutionSummaryError,
-        );
+        expect(() =>
+          validateUpdateIncidentPayload(
+            invalidUpdate,
+            IncidentStatus.IN_REVIEW,
+          ),
+        ).toThrow(MissingIncidentResolutionSummaryError);
       });
 
       it("rechaza actualización si contiene términos clínicos prohibidos", () => {
         const leakUpdate = {
           description: "Se evaluó puntaje de ansiedad del paciente",
         };
-        expect(() => validateUpdateIncidentPayload(leakUpdate, IncidentStatus.OPEN)).toThrow(
-          IncidentHealthDataExposureError,
-        );
+        expect(() =>
+          validateUpdateIncidentPayload(leakUpdate, IncidentStatus.OPEN),
+        ).toThrow(IncidentHealthDataExposureError);
       });
     });
   });
@@ -1634,20 +1882,24 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
         const surveyWithClinicalQuestions = {
           taskCode: UsabilityTaskCode.PREVENTIVE_SCREENING,
           clarityRating: 4,
-          feedbackText: "El usuario reportó tener depresión y pidió puntaje phq9",
+          feedbackText:
+            "El usuario reportó tener depresión y pidió puntaje phq9",
         };
-        expect(() => assertUsabilityExcludesClinicalQuestions(surveyWithClinicalQuestions)).toThrow(
-          ProhibitedClinicalQuestionInUsabilityError,
-        );
+        expect(() =>
+          assertUsabilityExcludesClinicalQuestions(surveyWithClinicalQuestions),
+        ).toThrow(ProhibitedClinicalQuestionInUsabilityError);
       });
 
       it("acepta respuestas de usabilidad legítimas centradas en facilidad, claridad y tiempos de tarea", () => {
         const legitimateUsabilitySurvey = {
           taskCode: UsabilityTaskCode.EXPLORE_RESOURCE,
           clarityRating: 5,
-          feedbackText: "La búsqueda de recursos por categoría fue clara e intuitiva",
+          feedbackText:
+            "La búsqueda de recursos por categoría fue clara e intuitiva",
         };
-        expect(() => assertUsabilityExcludesClinicalQuestions(legitimateUsabilitySurvey)).not.toThrow();
+        expect(() =>
+          assertUsabilityExcludesClinicalQuestions(legitimateUsabilitySurvey),
+        ).not.toThrow();
       });
     });
 
@@ -1706,7 +1958,10 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       ];
 
       it("consolida métricas de usabilidad correctamente (tiempos, errores, completitud, claridad)", () => {
-        const report = buildUsabilityEvaluationReport(mockSyntheticSessions, false);
+        const report = buildUsabilityEvaluationReport(
+          mockSyntheticSessions,
+          false,
+        );
 
         expect(report.totalSessions).toBe(5);
         expect(report.completedSessions).toBe(5);
@@ -1720,24 +1975,35 @@ describe("CM-ADM-001 — Catálogo de eventos, medidas de uso y salvaguardas de 
       });
 
       it("marca participantsGateStatus en PENDING cuando no hay participantes humanos reales de campo (Spec S11: nunca inventar)", () => {
-        const report = buildUsabilityEvaluationReport(mockSyntheticSessions, false);
-        expect(report.participantsGateStatus).toBe(ParticipantsGateStatus.PENDING);
+        const report = buildUsabilityEvaluationReport(
+          mockSyntheticSessions,
+          false,
+        );
+        expect(report.participantsGateStatus).toBe(
+          ParticipantsGateStatus.PENDING,
+        );
         expect(report.participantsGateNote).toContain("PENDING");
       });
 
       it("marca participantsGateStatus en COMPLETED únicamente si se certifican participantes reales de prueba", () => {
-        const report = buildUsabilityEvaluationReport(mockSyntheticSessions, true);
-        expect(report.participantsGateStatus).toBe(ParticipantsGateStatus.COMPLETED);
+        const report = buildUsabilityEvaluationReport(
+          mockSyntheticSessions,
+          true,
+        );
+        expect(report.participantsGateStatus).toBe(
+          ParticipantsGateStatus.COMPLETED,
+        );
         expect(report.participantsGateNote).toContain("completada");
       });
 
       it("maneja correctamente una lista vacía de sesiones dejando el reporte en PENDING sin inventar datos", () => {
         const emptyReport = buildUsabilityEvaluationReport([], false);
         expect(emptyReport.totalSessions).toBe(0);
-        expect(emptyReport.participantsGateStatus).toBe(ParticipantsGateStatus.PENDING);
+        expect(emptyReport.participantsGateStatus).toBe(
+          ParticipantsGateStatus.PENDING,
+        );
         expect(emptyReport.taskCompletionRate).toBe(0);
       });
     });
   });
 });
-

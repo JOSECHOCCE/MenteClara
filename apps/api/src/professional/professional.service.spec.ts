@@ -89,9 +89,7 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
         fullName: "Lic. Psicólogo UNSCH",
         status: AccountStatus.ACTIVE,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        userRoles: [
-          { role: { code: UserRole.PSYCHOLOGIST } },
-        ],
+        userRoles: [{ role: { code: UserRole.PSYCHOLOGIST } }],
       });
 
       const profile = await service.getProfile(activePsychologist);
@@ -158,9 +156,7 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
         fullName: "Psicólogo Suspendido Recientemente",
         status: AccountStatus.SUSPENDED,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        userRoles: [
-          { role: { code: UserRole.PSYCHOLOGIST } },
-        ],
+        userRoles: [{ role: { code: UserRole.PSYCHOLOGIST } }],
       });
 
       await expect(service.getProfile(activePsychologist)).rejects.toThrow(
@@ -273,12 +269,18 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
       expect(response.status).toBe(QrPassStatus.CONSULTED);
       expect(response.consultedAt).toEqual(consultNow);
       expect(response.projection).toEqual(sampleProjection);
-      expect(response.sharedFields).toEqual(activePassRecord.preview.selectedFields);
-      expect(response.warningNotice).toBe(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE);
+      expect(response.sharedFields).toEqual(
+        activePassRecord.preview.selectedFields,
+      );
+      expect(response.warningNotice).toBe(
+        PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
+      );
 
       // S2: Cero secretos criptográficos ni datos crudos en la respuesta
       expect(() =>
-        assertConsultResponseHasNoSecrets(response as unknown as Record<string, unknown>),
+        assertConsultResponseHasNoSecrets(
+          response as unknown as Record<string, unknown>,
+        ),
       ).not.toThrow();
 
       // Auditoría
@@ -419,7 +421,9 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
         (call: any[]) => call[0].action === AuditAction.QR_PASS_CONSULT_FAILED,
       );
       expect(auditCall[0].entityId).toBeFalsy(); // Sin FK inventada (null o undefined)
-      expect(JSON.stringify(auditCall[0])).not.toContain("invalid-token-12345678");
+      expect(JSON.stringify(auditCall[0])).not.toContain(
+        "invalid-token-12345678",
+      );
     });
 
     it("intento con pase revocado registra auditoría con category REVOKED y outcome DENIED (S3)", async () => {
@@ -561,9 +565,9 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
     });
 
     it("deniega acceso con 403 Forbidden a un psicólogo que no tiene rol ADMIN (RF-PSY-05/CA-02)", async () => {
-      await expect(service.getQrPassAuditLogs(activePsychologist)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        service.getQrPassAuditLogs(activePsychologist),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it("deniega acceso con 403 Forbidden a un estudiante (RF-PSY-05/CA-02)", async () => {
@@ -634,7 +638,9 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
       expect(response.status).toBe(QrPassStatus.CONSULTED); // S4: conserva CONSULTED
       expect(response.consultedAt).toEqual(consultedAt);
       expect(response.attendedAt).toEqual(attendNow);
-      expect(response.warningNotice).toBe(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE);
+      expect(response.warningNotice).toBe(
+        PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
+      );
 
       expect(mockAudit.record).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -750,4 +756,3 @@ describe("ProfessionalService (CM-PSY-001 / S1)", () => {
     });
   });
 });
-

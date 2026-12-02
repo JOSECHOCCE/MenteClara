@@ -11,7 +11,10 @@ export const createQrPassPreviewDtoSchema = z
   .object({
     selectedFields: z
       .array(z.nativeEnum(QrShareableField))
-      .min(1, "Debe seleccionar al menos un campo para compartir en el pase QR"),
+      .min(
+        1,
+        "Debe seleccionar al menos un campo para compartir en el pase QR",
+      ),
     preparationSheetId: z.string().uuid().optional(),
     assessmentId: z.string().uuid().optional(),
     consentVersion: z.string().min(1).default("1.0"),

@@ -57,7 +57,9 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
 
   describe("assertProfessionalAuthorized (RF-PSY-01 / RF-PSY-07 / S1)", () => {
     it("permite el acceso a un usuario con rol PSYCHOLOGIST activo (HU-PSY-01/CA-01)", () => {
-      expect(() => assertProfessionalAuthorized(activePsychologist)).not.toThrow();
+      expect(() =>
+        assertProfessionalAuthorized(activePsychologist),
+      ).not.toThrow();
     });
 
     it("deniega acceso con UNAUTHORIZED_ROLE a un usuario con rol STUDENT (RF-PSY-01/CA-01, HU-PSY-01/CA-02)", () => {
@@ -121,13 +123,15 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
 
   describe("assertProfessionalNotSuspended (RF-PSY-01/CA-02)", () => {
     it("permite estado ACTIVE", () => {
-      expect(() => assertProfessionalNotSuspended(AccountStatus.ACTIVE)).not.toThrow();
+      expect(() =>
+        assertProfessionalNotSuspended(AccountStatus.ACTIVE),
+      ).not.toThrow();
     });
 
     it("rechaza estado SUSPENDED", () => {
-      expect(() => assertProfessionalNotSuspended(AccountStatus.SUSPENDED)).toThrow(
-        /ACCOUNT_SUSPENDED/,
-      );
+      expect(() =>
+        assertProfessionalNotSuspended(AccountStatus.SUSPENDED),
+      ).toThrow(/ACCOUNT_SUSPENDED/);
     });
   });
 
@@ -212,12 +216,17 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
           selectedTopics: ["ansiedad-academica"],
           concerns: "Dificultad en exámenes",
         },
-        sharedFields: [QrShareableField.ORIENTATION_LEVEL, QrShareableField.CONCERNS],
+        sharedFields: [
+          QrShareableField.ORIENTATION_LEVEL,
+          QrShareableField.CONCERNS,
+        ],
         warningNotice: PROFESSIONAL_QR_CONSULT_WARNING_NOTICE,
       };
 
       expect(() =>
-        assertConsultResponseHasNoSecrets(validResponse as unknown as Record<string, unknown>),
+        assertConsultResponseHasNoSecrets(
+          validResponse as unknown as Record<string, unknown>,
+        ),
       ).not.toThrow();
     });
 
@@ -243,14 +252,16 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
         },
       };
 
-      expect(() => assertConsultResponseHasNoSecrets(contaminatedProjection)).toThrow(
-        /RAW_CLINICAL_SCORES_FORBIDDEN/,
-      );
+      expect(() =>
+        assertConsultResponseHasNoSecrets(contaminatedProjection),
+      ).toThrow(/RAW_CLINICAL_SCORES_FORBIDDEN/);
     });
 
     it("PROFESSIONAL_QR_CONSULT_WARNING_NOTICE contiene la advertencia legal de la Ley N° 30947", () => {
       expect(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE).toContain("Ley N° 30947");
-      expect(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE).toContain("No constituye diagnóstico");
+      expect(PROFESSIONAL_QR_CONSULT_WARNING_NOTICE).toContain(
+        "No constituye diagnóstico",
+      );
     });
   });
 
@@ -365,9 +376,9 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
         metadata: { ciphertext: "encrypted-stuff" },
       };
 
-      expect(() => assertAuditLogHasNoSensitiveData(contaminatedCrypto)).toThrow(
-        /AUDIT_SENSITIVE_DATA_LEAK/,
-      );
+      expect(() =>
+        assertAuditLogHasNoSensitiveData(contaminatedCrypto),
+      ).toThrow(/AUDIT_SENSITIVE_DATA_LEAK/);
     });
 
     it("rechaza si el log contiene proyecciones o datos clínicos (answers, questions, concerns, projection)", () => {
@@ -377,9 +388,9 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
         metadata: { answers: [1, 2, 3] },
       };
 
-      expect(() => assertAuditLogHasNoSensitiveData(contaminatedClinical)).toThrow(
-        /AUDIT_SENSITIVE_DATA_LEAK/,
-      );
+      expect(() =>
+        assertAuditLogHasNoSensitiveData(contaminatedClinical),
+      ).toThrow(/AUDIT_SENSITIVE_DATA_LEAK/);
 
       const contaminatedProjection = {
         id: "evt-clinical-2",
@@ -412,7 +423,11 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
 
     it("permite marcar atención si el pase fue consultado y está vinculado al mismo psicólogo (S4)", () => {
       expect(() =>
-        assertCanMarkPassAttended(validConsultedPass, psychologistA, attendTime),
+        assertCanMarkPassAttended(
+          validConsultedPass,
+          psychologistA,
+          attendTime,
+        ),
       ).not.toThrow();
     });
 
@@ -424,7 +439,11 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
 
     it("otro profesional no marca: deniega con NOT_BOUND_PROFESSIONAL si intenta marcar otro psicólogo (S4 / RF-PSY-06)", () => {
       expect(() =>
-        assertCanMarkPassAttended(validConsultedPass, psychologistB, attendTime),
+        assertCanMarkPassAttended(
+          validConsultedPass,
+          psychologistB,
+          attendTime,
+        ),
       ).toThrow(/NOT_BOUND_PROFESSIONAL/);
     });
 
@@ -446,7 +465,11 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
       };
 
       expect(() =>
-        assertCanMarkPassAttended(activeUnconsultedPass, psychologistA, attendTime),
+        assertCanMarkPassAttended(
+          activeUnconsultedPass,
+          psychologistA,
+          attendTime,
+        ),
       ).toThrow(/PASS_NOT_CONSULTED/);
     });
 
@@ -466,7 +489,11 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
       const expiredNow = new Date("2026-11-08T10:00:00.000Z");
 
       expect(() =>
-        assertCanMarkPassAttended(validConsultedPass, psychologistA, expiredNow),
+        assertCanMarkPassAttended(
+          validConsultedPass,
+          psychologistA,
+          expiredNow,
+        ),
       ).toThrow(/QR_PASS_EXPIRED/);
     });
   });
@@ -491,7 +518,9 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
 
     it("rechaza si el payload contiene el campo 'diagnosis' o 'diagnostico' (RF-PSY-06/CA-02)", () => {
       expect(() =>
-        assertNoClinicalNotesOrDiagnosis({ diagnosis: "F41.1 Ansiedad generalizada" }),
+        assertNoClinicalNotesOrDiagnosis({
+          diagnosis: "F41.1 Ansiedad generalizada",
+        }),
       ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
 
       expect(() =>
@@ -505,7 +534,9 @@ describe("Professional Authorization & Domain Contracts (CM-PSY-001 / S1)", () =
       ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
 
       expect(() =>
-        assertNoClinicalNotesOrDiagnosis({ evaluation: "Evaluación psicométrica" }),
+        assertNoClinicalNotesOrDiagnosis({
+          evaluation: "Evaluación psicométrica",
+        }),
       ).toThrow(/CLINICAL_DATA_FORBIDDEN/);
     });
   });

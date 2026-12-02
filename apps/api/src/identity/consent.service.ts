@@ -45,7 +45,10 @@ export class ConsentService {
     });
 
     // 2. Si hay usuario, consultar sus aceptaciones para las versiones encontradas
-    const userConsentsMap = new Map<string, { status: string; acceptedAt: Date }>();
+    const userConsentsMap = new Map<
+      string,
+      { status: string; acceptedAt: Date }
+    >();
     if (userId) {
       const versionIds = activeVersions.map((v) => v.id);
       const userConsents = await this.prisma.userConsent.findMany({
@@ -120,7 +123,10 @@ export class ConsentService {
       },
     });
 
-    if (!versionRecord || versionRecord.status !== ConsentVersionStatus.PUBLISHED) {
+    if (
+      !versionRecord ||
+      versionRecord.status !== ConsentVersionStatus.PUBLISHED
+    ) {
       throw new NotFoundException(
         `Versión de consentimiento no encontrada o no vigente: ${input.consentCode} v${input.version}`,
       );
@@ -303,4 +309,3 @@ export class ConsentService {
     };
   }
 }
-

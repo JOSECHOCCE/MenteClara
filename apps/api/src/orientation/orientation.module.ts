@@ -18,8 +18,10 @@ import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation
       useClass: MockGeminiOrientationAdapter,
     },
   ],
-  exports: [OrientationService, OrientationAuditService, ORIENTATION_ASSISTANT_PORT],
+  exports: [
+    OrientationService,
+    OrientationAuditService,
+    ORIENTATION_ASSISTANT_PORT,
+  ],
 })
 export class OrientationModule {}
-
-

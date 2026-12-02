@@ -80,31 +80,43 @@ describe("Dominio RAG / Contratos y Configuración de Embeddings (CM-RAG-001 / S
 
     it("debe prohibir terminantemente textos que contengan puntajes clínicos (PHQ-9, GAD-7)", () => {
       expect(() => {
-        assertEmbeddingsPayloadAllowed("El estudiante obtuvo puntaje PHQ-9: 18 en su evaluación.");
+        assertEmbeddingsPayloadAllowed(
+          "El estudiante obtuvo puntaje PHQ-9: 18 en su evaluación.",
+        );
       }).toThrow(EmbeddingPayloadProhibitedError);
 
       expect(() => {
-        assertEmbeddingsPayloadAllowed("Resultado de GAD-7: 15, severidad alta.");
+        assertEmbeddingsPayloadAllowed(
+          "Resultado de GAD-7: 15, severidad alta.",
+        );
       }).toThrow(EmbeddingPayloadProhibitedError);
     });
 
     it("debe prohibir textos que contengan diagnósticos o notas de consulta privada", () => {
       expect(() => {
-        assertEmbeddingsPayloadAllowed("Diagnóstico presuntivo: trastorno depresivo mayor.");
+        assertEmbeddingsPayloadAllowed(
+          "Diagnóstico presuntivo: trastorno depresivo mayor.",
+        );
       }).toThrow(EmbeddingPayloadProhibitedError);
 
       expect(() => {
-        assertEmbeddingsPayloadAllowed("Notas clínicas de sesión: estudiante refiere ideación pasiva.");
+        assertEmbeddingsPayloadAllowed(
+          "Notas clínicas de sesión: estudiante refiere ideación pasiva.",
+        );
       }).toThrow(EmbeddingPayloadProhibitedError);
     });
 
     it("debe prohibir textos que contengan tokens o secretos criptográficos", () => {
       expect(() => {
-        assertEmbeddingsPayloadAllowed("token_hash: 5f4dcc3b5aa765d61d8327deb882cf99");
+        assertEmbeddingsPayloadAllowed(
+          "token_hash: 5f4dcc3b5aa765d61d8327deb882cf99",
+        );
       }).toThrow(EmbeddingPayloadProhibitedError);
 
       expect(() => {
-        assertEmbeddingsPayloadAllowed("qr_crypto_nonce: 994824810283401928340192");
+        assertEmbeddingsPayloadAllowed(
+          "qr_crypto_nonce: 994824810283401928340192",
+        );
       }).toThrow(EmbeddingPayloadProhibitedError);
     });
 
@@ -125,7 +137,9 @@ describe("Dominio RAG / Contratos y Configuración de Embeddings (CM-RAG-001 / S
 
   describe("Generador de embeddings sintéticos deterministas (computeSyntheticEmbedding)", () => {
     it("debe generar un vector de exactamente 768 números normalizados en L2", () => {
-      const vector = computeSyntheticEmbedding("Respiración diafragmática profunda");
+      const vector = computeSyntheticEmbedding(
+        "Respiración diafragmática profunda",
+      );
       expect(vector).toHaveLength(768);
 
       const norm = Math.sqrt(vector.reduce((sum, val) => sum + val * val, 0));
@@ -140,7 +154,9 @@ describe("Dominio RAG / Contratos y Configuración de Embeddings (CM-RAG-001 / S
 
     it("debe distinguir textos diferentes produciendo vectores con similitud menor a 1.0", () => {
       const v1 = computeSyntheticEmbedding("Respiración para la ansiedad");
-      const v2 = computeSyntheticEmbedding("Trámites de matrícula universitaria");
+      const v2 = computeSyntheticEmbedding(
+        "Trámites de matrícula universitaria",
+      );
       const sim = cosineSimilarity(v1, v2);
       expect(sim).toBeLessThan(0.95);
     });
@@ -148,8 +164,12 @@ describe("Dominio RAG / Contratos y Configuración de Embeddings (CM-RAG-001 / S
     it("debe validar la discriminación semántica en el corpus sintético reproducible", () => {
       for (const entry of SYNTHETIC_EMBEDDING_CORPUS) {
         const docVector = computeSyntheticEmbedding(entry.text);
-        const relatedVector = computeSyntheticEmbedding(entry.expectedRelatedQueries[0]);
-        const unrelatedVector = computeSyntheticEmbedding(entry.unrelatedQueries[0]);
+        const relatedVector = computeSyntheticEmbedding(
+          entry.expectedRelatedQueries[0],
+        );
+        const unrelatedVector = computeSyntheticEmbedding(
+          entry.unrelatedQueries[0],
+        );
 
         const simRelated = cosineSimilarity(docVector, relatedVector);
         const simUnrelated = cosineSimilarity(docVector, unrelatedVector);
@@ -237,15 +257,30 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
 
     it("assertNoMixedEmbeddings prohíbe terminantemente mezclar modelos o dimensiones en búsqueda", () => {
       expect(() => {
-        assertNoMixedEmbeddings("text-embedding-004", "text-embedding-004", 768, 768);
+        assertNoMixedEmbeddings(
+          "text-embedding-004",
+          "text-embedding-004",
+          768,
+          768,
+        );
       }).not.toThrow();
 
       expect(() => {
-        assertNoMixedEmbeddings("text-embedding-004", "synthetic-hash-768", 768, 768);
+        assertNoMixedEmbeddings(
+          "text-embedding-004",
+          "synthetic-hash-768",
+          768,
+          768,
+        );
       }).toThrow(EmbeddingDimensionMismatchError);
 
       expect(() => {
-        assertNoMixedEmbeddings("text-embedding-004", "text-embedding-004", 768, 1536);
+        assertNoMixedEmbeddings(
+          "text-embedding-004",
+          "text-embedding-004",
+          768,
+          1536,
+        );
       }).toThrow(EmbeddingDimensionMismatchError);
     });
 
@@ -337,7 +372,8 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
         version: {
           title: "Guía de Regulación Emocional",
           versionNumber: 2,
-          sourceReference: "Dirección de Bienestar UNSCH (2026), Manual de Primeros Auxilios Psicológicos",
+          sourceReference:
+            "Dirección de Bienestar UNSCH (2026), Manual de Primeros Auxilios Psicológicos",
           resource: {
             category: "ANXIETY",
           },
@@ -356,10 +392,13 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
 
   describe("Retrieval Semántico Calibrado y Fallback (CM-RAG-004 / S4)", () => {
     it("rankChunksBySimilarity devuelve fragmentos ordenados cuando superan el umbral (0.65)", () => {
-      const text = "ejercicios de respiración profunda y relajación diafragmática";
+      const text =
+        "ejercicios de respiración profunda y relajación diafragmática";
       const queryVec = computeSyntheticEmbedding(text);
       const doc1Vec = computeSyntheticEmbedding(text); // Similitud 1.0 (relevante)
-      const doc2Vec = computeSyntheticEmbedding("procedimiento para trámite de duplicado de carné universitario"); // Irrelevante
+      const doc2Vec = computeSyntheticEmbedding(
+        "procedimiento para trámite de duplicado de carné universitario",
+      ); // Irrelevante
 
       const candidates = [
         {
@@ -392,7 +431,10 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
         },
       ];
 
-      const result = rankChunksBySimilarity(queryVec, candidates, { threshold: DEFAULT_SIMILARITY_THRESHOLD, topK: 2 });
+      const result = rankChunksBySimilarity(queryVec, candidates, {
+        threshold: DEFAULT_SIMILARITY_THRESHOLD,
+        topK: 2,
+      });
       expect(result.hasSufficientContext).toBe(true);
       expect(result.chunks.length).toBe(1); // Solo c-1 supera 0.65
       expect(result.fallbackNotice).toBeNull();
@@ -422,10 +464,14 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
         },
       ];
 
-      const result = rankChunksBySimilarity(queryVec, candidates, { threshold: 0.999 });
+      const result = rankChunksBySimilarity(queryVec, candidates, {
+        threshold: 0.999,
+      });
       expect(result.hasSufficientContext).toBe(false);
       expect(result.chunks).toHaveLength(0);
-      expect(result.fallbackNotice).toContain("No encontramos información institucional suficiente");
+      expect(result.fallbackNotice).toContain(
+        "No encontramos información institucional suficiente",
+      );
       expect(result.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
     });
 
@@ -435,7 +481,9 @@ El uso de una agenda semanal y la priorización de entregas evita la procrastina
 
       expect(result.hasSufficientContext).toBe(false);
       expect(result.chunks).toHaveLength(0);
-      expect(result.fallbackNotice).toBe(RAG_INSUFFICIENT_CONTEXT_FALLBACK.fallbackNotice);
+      expect(result.fallbackNotice).toBe(
+        RAG_INSUFFICIENT_CONTEXT_FALLBACK.fallbackNotice,
+      );
     });
   });
 });

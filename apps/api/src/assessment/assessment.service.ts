@@ -189,7 +189,10 @@ export class AssessmentService {
   /**
    * Consulta el borrador por ID con validación Anti-IDOR
    */
-  async getDraftById(userId: string, draftId: string): Promise<AssessmentDraftDto> {
+  async getDraftById(
+    userId: string,
+    draftId: string,
+  ): Promise<AssessmentDraftDto> {
     const assessment = await this.prisma.assessment.findUnique({
       where: { id: draftId },
       include: {
@@ -199,12 +202,16 @@ export class AssessmentService {
     });
 
     if (!assessment) {
-      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+      throw new NotFoundException(
+        `Borrador de evaluación ${draftId} no encontrado.`,
+      );
     }
 
     // Anti-IDOR (RNF-SEC-04)
     if (assessment.userId !== userId) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.",
+      );
     }
 
     const answersRecord: Record<string, any> = {};
@@ -218,14 +225,16 @@ export class AssessmentService {
       };
     }
 
-    const fixedBindings: FixedInstrumentBinding[] = assessment.instruments.map((i) => ({
-      instrumentId: i.instrumentId,
-      instrumentCode: i.instrumentCode,
-      instrumentVersionId: i.instrumentVersionId,
-      instrumentVersionNumber: i.instrumentVersionNumber,
-      ruleConfigurationId: i.ruleConfigurationId ?? undefined,
-      ruleVersionNumber: i.ruleVersionNumber ?? undefined,
-    }));
+    const fixedBindings: FixedInstrumentBinding[] = assessment.instruments.map(
+      (i) => ({
+        instrumentId: i.instrumentId,
+        instrumentCode: i.instrumentCode,
+        instrumentVersionId: i.instrumentVersionId,
+        instrumentVersionNumber: i.instrumentVersionNumber,
+        ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+        ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+      }),
+    );
 
     return {
       id: assessment.id,
@@ -260,12 +269,16 @@ export class AssessmentService {
     });
 
     if (!assessment) {
-      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+      throw new NotFoundException(
+        `Borrador de evaluación ${draftId} no encontrado.`,
+      );
     }
 
     // Anti-IDOR (RNF-SEC-04)
     if (assessment.userId !== userId) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.",
+      );
     }
 
     // Estado válido
@@ -277,7 +290,10 @@ export class AssessmentService {
     }
 
     // Control de concurrencia optimista (RF-EVAL-05/CA-02, S2)
-    const optCheck = validateOptimisticRevision(assessment.revision, dto.expectedRevision);
+    const optCheck = validateOptimisticRevision(
+      assessment.revision,
+      dto.expectedRevision,
+    );
     if (!optCheck.match) {
       throw new ConflictException({
         code: "OPTIMISTIC_CONCURRENCY_CONFLICT",
@@ -299,14 +315,16 @@ export class AssessmentService {
           assessmentId: draftId,
           instrumentCode: ans.instrumentCode,
           itemCode: ans.itemCode,
-          numericValue: ans.numericValue !== undefined ? ans.numericValue : null,
+          numericValue:
+            ans.numericValue !== undefined ? ans.numericValue : null,
           textValue: ans.textValue !== undefined ? ans.textValue : null,
           isPreferNotToAnswer: Boolean(ans.isPreferNotToAnswer),
           answeredAt: new Date(),
         },
         update: {
           instrumentCode: ans.instrumentCode,
-          numericValue: ans.numericValue !== undefined ? ans.numericValue : null,
+          numericValue:
+            ans.numericValue !== undefined ? ans.numericValue : null,
           textValue: ans.textValue !== undefined ? ans.textValue : null,
           isPreferNotToAnswer: Boolean(ans.isPreferNotToAnswer),
           answeredAt: new Date(),
@@ -328,7 +346,10 @@ export class AssessmentService {
 
     // Mapear respuestas consolidadas
     const answersRecord: Record<string, any> = {};
-    const answersForCriticalCheck: Array<{ itemCode: string; numericValue: number }> = [];
+    const answersForCriticalCheck: Array<{
+      itemCode: string;
+      numericValue: number;
+    }> = [];
 
     for (const a of updated.answers) {
       answersRecord[a.itemCode] = {
@@ -348,7 +369,10 @@ export class AssessmentService {
     }
 
     // Detección determinista estructurada de señal crítica en borrador parcial (DEC-P02, RF-CRISIS-01/CA-01)
-    const criticalSignal = detectStructuredCriticalSignal(answersForCriticalCheck, true);
+    const criticalSignal = detectStructuredCriticalSignal(
+      answersForCriticalCheck,
+      true,
+    );
 
     try {
       await this.auditService.record({
@@ -382,14 +406,16 @@ export class AssessmentService {
       // Auditoría no bloqueante
     }
 
-    const fixedBindings: FixedInstrumentBinding[] = updated.instruments.map((i) => ({
-      instrumentId: i.instrumentId,
-      instrumentCode: i.instrumentCode,
-      instrumentVersionId: i.instrumentVersionId,
-      instrumentVersionNumber: i.instrumentVersionNumber,
-      ruleConfigurationId: i.ruleConfigurationId ?? undefined,
-      ruleVersionNumber: i.ruleVersionNumber ?? undefined,
-    }));
+    const fixedBindings: FixedInstrumentBinding[] = updated.instruments.map(
+      (i) => ({
+        instrumentId: i.instrumentId,
+        instrumentCode: i.instrumentCode,
+        instrumentVersionId: i.instrumentVersionId,
+        instrumentVersionNumber: i.instrumentVersionNumber,
+        ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+        ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+      }),
+    );
 
     return {
       id: updated.id,
@@ -411,18 +437,25 @@ export class AssessmentService {
    * Descarta un borrador de evaluación en progreso (CM-EVA-003)
    * Fuentes: RF-EVAL-08, HU-EVAL-04, S3
    */
-  async discardDraft(userId: string, draftId: string): Promise<DiscardAssessmentResponseDto> {
+  async discardDraft(
+    userId: string,
+    draftId: string,
+  ): Promise<DiscardAssessmentResponseDto> {
     const assessment = await this.prisma.assessment.findUnique({
       where: { id: draftId },
     });
 
     if (!assessment) {
-      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+      throw new NotFoundException(
+        `Borrador de evaluación ${draftId} no encontrado.`,
+      );
     }
 
     // Anti-IDOR (RNF-SEC-04, HU-EVAL-04)
     if (assessment.userId !== userId) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene autorización para descartar esta evaluación.");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tiene autorización para descartar esta evaluación.",
+      );
     }
 
     // Validación de estado de ciclo de vida (RF-EVAL-08, S3)
@@ -464,7 +497,8 @@ export class AssessmentService {
       id: updated.id,
       status: AssessmentStatus.DISCARDED,
       discardedAt: updated.discardedAt || now,
-      message: "Borrador de evaluación descartado exitosamente (RF-EVAL-08, HU-EVAL-04).",
+      message:
+        "Borrador de evaluación descartado exitosamente (RF-EVAL-08, HU-EVAL-04).",
     };
   }
 
@@ -485,12 +519,16 @@ export class AssessmentService {
     });
 
     if (!assessment) {
-      throw new NotFoundException(`Borrador de evaluación ${draftId} no encontrado.`);
+      throw new NotFoundException(
+        `Borrador de evaluación ${draftId} no encontrado.`,
+      );
     }
 
     // Anti-IDOR (RNF-SEC-04)
     if (assessment.userId !== userId) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.",
+      );
     }
 
     const answersRecord: Record<string, Partial<AssessmentAnswerItem>> = {};
@@ -507,7 +545,9 @@ export class AssessmentService {
       if (i.instrumentCode === "PHQ9") {
         return {
           instrumentCode: "PHQ9",
-          requiredItemCodes: CANONICAL_PHQ9_INSTRUMENT.items.map((it) => it.itemCode),
+          requiredItemCodes: CANONICAL_PHQ9_INSTRUMENT.items.map(
+            (it) => it.itemCode,
+          ),
           isComplementary: false,
           minRange: 0,
           maxRange: 3,
@@ -516,7 +556,9 @@ export class AssessmentService {
       if (i.instrumentCode === "GAD7") {
         return {
           instrumentCode: "GAD7",
-          requiredItemCodes: CANONICAL_GAD7_INSTRUMENT.items.map((it) => it.itemCode),
+          requiredItemCodes: CANONICAL_GAD7_INSTRUMENT.items.map(
+            (it) => it.itemCode,
+          ),
           isComplementary: false,
           minRange: 0,
           maxRange: 3,
@@ -524,21 +566,30 @@ export class AssessmentService {
       }
       return {
         instrumentCode: i.instrumentCode,
-        requiredItemCodes: CANONICAL_COMPLEMENTARY_INSTRUMENT.items.map((it) => it.itemCode),
+        requiredItemCodes: CANONICAL_COMPLEMENTARY_INSTRUMENT.items.map(
+          (it) => it.itemCode,
+        ),
         isComplementary: true,
         minRange: 0,
         maxRange: 3,
       };
     });
 
-    return validateAssessmentDraftIntegrity(draftId, instrumentsConfig, answersRecord);
+    return validateAssessmentDraftIntegrity(
+      draftId,
+      instrumentsConfig,
+      answersRecord,
+    );
   }
 
   /**
    * Procesa el envío completo de una evaluación con prioridad ética de crisis (CM-EVA-006)
    * Fuentes: RF-EVAL-07, RF-RULE-04, RF-CRISIS-05, HU-EVAL-05, HU-CRISIS-01, S5, DEC-P02
    */
-  async submitDraft(userId: string, draftId: string): Promise<AssessmentSubmissionResponseDto> {
+  async submitDraft(
+    userId: string,
+    draftId: string,
+  ): Promise<AssessmentSubmissionResponseDto> {
     const assessment = await this.prisma.assessment.findUnique({
       where: { id: draftId },
       include: {
@@ -554,36 +605,42 @@ export class AssessmentService {
 
     // Anti-IDOR (RNF-SEC-04)
     if (assessment.userId !== userId) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación.",
+      );
     }
 
     // Si ya está descartada
     if (assessment.status === AssessmentStatus.DISCARDED) {
       throw new ConflictException({
         code: "INVALID_ASSESSMENT_STATUS",
-        message: "No se puede enviar una evaluación que ha sido descartada (RF-EVAL-08).",
+        message:
+          "No se puede enviar una evaluación que ha sido descartada (RF-EVAL-08).",
       });
     }
 
     // Control de Reintentos Idempotentes: Si ya fue procesada, retornar sin duplicar ni alterar versiones (S5)
     if (assessment.status === AssessmentStatus.PROCESSED) {
-      const fixedBindings: FixedInstrumentBinding[] = assessment.instruments.map((i) => ({
-        instrumentId: i.instrumentId,
-        instrumentCode: i.instrumentCode,
-        instrumentVersionId: i.instrumentVersionId,
-        instrumentVersionNumber: i.instrumentVersionNumber,
-        ruleConfigurationId: i.ruleConfigurationId ?? undefined,
-        ruleVersionNumber: i.ruleVersionNumber ?? undefined,
-      }));
+      const fixedBindings: FixedInstrumentBinding[] =
+        assessment.instruments.map((i) => ({
+          instrumentId: i.instrumentId,
+          instrumentCode: i.instrumentCode,
+          instrumentVersionId: i.instrumentVersionId,
+          instrumentVersionNumber: i.instrumentVersionNumber,
+          ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+          ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+        }));
 
-      const existingResults: AssessmentResultItemDto[] = assessment.results.map((r) => ({
-        instrumentCode: r.instrumentCode,
-        score: r.score ?? undefined,
-        orientationLevel: r.orientationLevel as OrientationLevel,
-        ruleVersionApplied: r.ruleVersionApplied,
-        explanationSnapshot: r.explanationSnapshot as any,
-        calculatedAt: r.calculatedAt,
-      }));
+      const existingResults: AssessmentResultItemDto[] = assessment.results.map(
+        (r) => ({
+          instrumentCode: r.instrumentCode,
+          score: r.score ?? undefined,
+          orientationLevel: r.orientationLevel as OrientationLevel,
+          ruleVersionApplied: r.ruleVersionApplied,
+          explanationSnapshot: r.explanationSnapshot as any,
+          calculatedAt: r.calculatedAt,
+        }),
+      );
 
       return {
         id: assessment.id,
@@ -624,14 +681,23 @@ export class AssessmentService {
     const now = new Date();
 
     // 2. Comprobar señal crítica estructurada (phq9_9 > 0) (DEC-P02, RF-CRISIS-01/CA-01, RF-CRISIS-05, S5)
-    const answersForCriticalCheck: Array<{ itemCode: string; numericValue: number }> = [];
+    const answersForCriticalCheck: Array<{
+      itemCode: string;
+      numericValue: number;
+    }> = [];
     for (const a of assessment.answers) {
       if (typeof a.numericValue === "number") {
-        answersForCriticalCheck.push({ itemCode: a.itemCode, numericValue: a.numericValue });
+        answersForCriticalCheck.push({
+          itemCode: a.itemCode,
+          numericValue: a.numericValue,
+        });
       }
     }
 
-    const criticalSignal = detectStructuredCriticalSignal(answersForCriticalCheck, false);
+    const criticalSignal = detectStructuredCriticalSignal(
+      answersForCriticalCheck,
+      false,
+    );
 
     if (criticalSignal.detected) {
       // Prioridad ética de crisis: transicionar a CRISIS_ROUTED, NO generar orientación diagnóstica ordinaria (S5)
@@ -828,14 +894,16 @@ export class AssessmentService {
       // Auditoría no bloqueante
     }
 
-    const fixedBindings: FixedInstrumentBinding[] = updated.instruments.map((i) => ({
-      instrumentId: i.instrumentId,
-      instrumentCode: i.instrumentCode,
-      instrumentVersionId: i.instrumentVersionId,
-      instrumentVersionNumber: i.instrumentVersionNumber,
-      ruleConfigurationId: i.ruleConfigurationId ?? undefined,
-      ruleVersionNumber: i.ruleVersionNumber ?? undefined,
-    }));
+    const fixedBindings: FixedInstrumentBinding[] = updated.instruments.map(
+      (i) => ({
+        instrumentId: i.instrumentId,
+        instrumentCode: i.instrumentCode,
+        instrumentVersionId: i.instrumentVersionId,
+        instrumentVersionNumber: i.instrumentVersionNumber,
+        ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+        ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+      }),
+    );
 
     return {
       id: updated.id,
@@ -932,21 +1000,27 @@ export class AssessmentService {
 
     // 2. Salvaguarda Anti-IDOR RNF-SEC-04 / S6: "StudentB/admin no ve detalle"
     if (assessment.userId !== user.id) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación (RNF-SEC-04, S6).");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No tiene acceso a esta evaluación (RNF-SEC-04, S6).",
+      );
     }
 
-    const fixedBindings: FixedInstrumentBinding[] = assessment.instruments.map((i: any) => ({
-      instrumentId: i.instrumentId,
-      instrumentCode: i.instrumentCode,
-      instrumentVersionId: i.instrumentVersionId,
-      instrumentVersionNumber: i.instrumentVersionNumber,
-      ruleConfigurationId: i.ruleConfigurationId ?? undefined,
-      ruleVersionNumber: i.ruleVersionNumber ?? undefined,
-    }));
+    const fixedBindings: FixedInstrumentBinding[] = assessment.instruments.map(
+      (i: any) => ({
+        instrumentId: i.instrumentId,
+        instrumentCode: i.instrumentCode,
+        instrumentVersionId: i.instrumentVersionId,
+        instrumentVersionNumber: i.instrumentVersionNumber,
+        ruleConfigurationId: i.ruleConfigurationId ?? undefined,
+        ruleVersionNumber: i.ruleVersionNumber ?? undefined,
+      }),
+    );
 
     // Inmutabilidad histórica S6: "cambio de reglas no altera resultado anterior"
     // Se leen directamente los resultados y explicaciones almacenados en la base de datos sin recalcular con reglas nuevas
-    const storedResults: AssessmentResultItemDto[] = (assessment.results || []).map((r: any) => ({
+    const storedResults: AssessmentResultItemDto[] = (
+      assessment.results || []
+    ).map((r: any) => ({
       instrumentCode: r.instrumentCode,
       score: r.score ?? undefined,
       orientationLevel: r.orientationLevel as OrientationLevel,

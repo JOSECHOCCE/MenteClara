@@ -73,21 +73,27 @@ describe("OrientationController (CM-LLM-001)", () => {
       expect(response.taskCode).toBe("UNDERSTAND_ORIENTATION");
       expect(response.promptVersion).toMatch(/^\d+\.\d+\.\d+$/);
       expect(response.disclaimer).toBeTruthy();
-      expect((response as Record<string, unknown>)._internalSystemPrompt).toBeUndefined();
+      expect(
+        (response as Record<string, unknown>)._internalSystemPrompt,
+      ).toBeUndefined();
     });
 
     it("debe rechazar con 400 BadRequestException si se usa el alias prohibido ASK_ABOUT_PROCESS", async () => {
       await expect(
         controller.handleTask("ASK_ABOUT_PROCESS", {
           userQuery: "Quiero saber cómo es el proceso",
-        })
+        }),
       ).rejects.toThrow(BadRequestException);
 
       try {
         await controller.handleTask("ASK_ABOUT_PROCESS", {});
       } catch (err) {
-        expect((err as BadRequestException).message).toContain("ASK_ABOUT_PROCESS");
-        expect((err as BadRequestException).message).toContain("KNOW_VISIT_PROCESS");
+        expect((err as BadRequestException).message).toContain(
+          "ASK_ABOUT_PROCESS",
+        );
+        expect((err as BadRequestException).message).toContain(
+          "KNOW_VISIT_PROCESS",
+        );
       }
     });
 
@@ -95,7 +101,7 @@ describe("OrientationController (CM-LLM-001)", () => {
       await expect(
         controller.handleTask("FREE_CHAT", {
           userQuery: "Hola quiero conversar libremente",
-        })
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -103,7 +109,7 @@ describe("OrientationController (CM-LLM-001)", () => {
       await expect(
         controller.handleTask("KNOW_VISIT_PROCESS", {
           userQuery: "a".repeat(501),
-        })
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -111,9 +117,8 @@ describe("OrientationController (CM-LLM-001)", () => {
       await expect(
         controller.handleTask("PREPARE_VISIT", {
           userQuery: "Tengo un puntaje PHQ-9 de 20 y quiero una receta",
-        })
+        }),
       ).rejects.toThrow(BadRequestException);
     });
   });
 });
-

@@ -79,7 +79,9 @@ export class CapturedEmailAdapter implements EmailPort {
   /**
    * Envía (captura) un correo de restablecimiento de contraseña usando la plantilla oficial
    */
-  async sendPasswordReset(payload: PasswordResetEmailPayload): Promise<EmailSendResult> {
+  async sendPasswordReset(
+    payload: PasswordResetEmailPayload,
+  ): Promise<EmailSendResult> {
     const rendered = renderPasswordResetEmailTemplate(payload);
     const messageId = `msg_${randomUUID()}`;
     const timestamp = new Date();

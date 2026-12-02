@@ -69,7 +69,9 @@ export class QrPassService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(QrCryptoService) private readonly qrCryptoService: QrCryptoService,
-    @Optional() @Inject(AuditService) private readonly auditService?: AuditService,
+    @Optional()
+    @Inject(AuditService)
+    private readonly auditService?: AuditService,
   ) {}
 
   /**
@@ -262,7 +264,8 @@ export class QrPassService {
       if (preparationSheetRecord.userId !== userId) {
         throw new ForbiddenException({
           code: "OWNERSHIP_VIOLATION_IDOR",
-          message: "No tiene autorización para utilizar una ficha de preparación ajena.",
+          message:
+            "No tiene autorización para utilizar una ficha de preparación ajena.",
         });
       }
     }
@@ -413,7 +416,10 @@ export class QrPassService {
   /**
    * Consulta una previsualización propia con verificación de integridad y Anti-IDOR (S2).
    */
-  async getPreview(userId: string, previewId: string): Promise<QrPassPreviewDto> {
+  async getPreview(
+    userId: string,
+    previewId: string,
+  ): Promise<QrPassPreviewDto> {
     const preview = await this.prisma.qrPassPreview.findUnique({
       where: { id: previewId },
     });
@@ -466,7 +472,8 @@ export class QrPassService {
       if (preview.userId !== userId) {
         throw new ForbiddenException({
           code: "OWNERSHIP_VIOLATION_IDOR",
-          message: "No tiene autorización para emitir un pase desde esta previsualización.",
+          message:
+            "No tiene autorización para emitir un pase desde esta previsualización.",
         });
       }
 
@@ -474,7 +481,8 @@ export class QrPassService {
       if (preview.consumedAt !== null) {
         throw new ConflictException({
           code: "PREVIEW_ALREADY_CONSUMED",
-          message: "Esta previsualización ya fue consumida y no puede generar otro pase.",
+          message:
+            "Esta previsualización ya fue consumida y no puede generar otro pase.",
         });
       }
 
@@ -482,7 +490,8 @@ export class QrPassService {
       if (isQrPreviewExpired(preview.expiresAt, now)) {
         throw new ConflictException({
           code: "PREVIEW_EXPIRED",
-          message: "La previsualización ha caducado (límite 10 minutos). Genere una nueva.",
+          message:
+            "La previsualización ha caducado (límite 10 minutos). Genere una nueva.",
         });
       }
 

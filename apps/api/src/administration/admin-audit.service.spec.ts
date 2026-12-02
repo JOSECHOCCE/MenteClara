@@ -40,16 +40,22 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
             filtered = filtered.filter((e) => e.action === where.action);
           }
           if (where?.entityType) {
-            filtered = filtered.filter((e) => e.entityType === where.entityType);
+            filtered = filtered.filter(
+              (e) => e.entityType === where.entityType,
+            );
           }
           if (where?.actorId) {
             filtered = filtered.filter((e) => e.actorId === where.actorId);
           }
           if (where?.createdAt?.gte) {
-            filtered = filtered.filter((e) => e.createdAt >= where.createdAt.gte);
+            filtered = filtered.filter(
+              (e) => e.createdAt >= where.createdAt.gte,
+            );
           }
           if (where?.createdAt?.lte) {
-            filtered = filtered.filter((e) => e.createdAt <= where.createdAt.lte);
+            filtered = filtered.filter(
+              (e) => e.createdAt <= where.createdAt.lte,
+            );
           }
           return filtered.slice(skip, skip + take);
         }),
@@ -59,16 +65,22 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
             filtered = filtered.filter((e) => e.action === where.action);
           }
           if (where?.entityType) {
-            filtered = filtered.filter((e) => e.entityType === where.entityType);
+            filtered = filtered.filter(
+              (e) => e.entityType === where.entityType,
+            );
           }
           if (where?.actorId) {
             filtered = filtered.filter((e) => e.actorId === where.actorId);
           }
           if (where?.createdAt?.gte) {
-            filtered = filtered.filter((e) => e.createdAt >= where.createdAt.gte);
+            filtered = filtered.filter(
+              (e) => e.createdAt >= where.createdAt.gte,
+            );
           }
           if (where?.createdAt?.lte) {
-            filtered = filtered.filter((e) => e.createdAt <= where.createdAt.lte);
+            filtered = filtered.filter(
+              (e) => e.createdAt <= where.createdAt.lte,
+            );
           }
           return filtered.length;
         }),
@@ -90,7 +102,9 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
           actorRole: "STUDENT",
           outcome: "SUCCESS",
           metadata: { resourceSlug: `recurso-${i}` },
-          createdAt: new Date(`2026-11-02T10:${String(i).padStart(2, "0")}:00.000Z`),
+          createdAt: new Date(
+            `2026-11-02T10:${String(i).padStart(2, "0")}:00.000Z`,
+          ),
         });
       }
 
@@ -109,10 +123,7 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
 
     it("debe rechazar consultas con filtros no autorizados o fuera de catálogo (S7)", async () => {
       await expect(
-        service.getAuditEvents(
-          { forbiddenParam: "hack" },
-          { user: adminUser },
-        ),
+        service.getAuditEvents({ forbiddenParam: "hack" }, { user: adminUser }),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -157,7 +168,9 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
       expect(item.metadata?.answers).toBeUndefined();
       expect(item.metadata?.phq9).toBeUndefined();
 
-      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(item)).not.toThrow();
+      expect(() =>
+        assertAdminAuditEventExcludesSecretsAndClinicalBody(item),
+      ).not.toThrow();
     });
   });
 
@@ -196,7 +209,9 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
       expect(item.metadata?.jwt).toBeUndefined();
       expect(item.metadata?.salt).toBeUndefined();
 
-      expect(() => assertAdminAuditEventExcludesSecretsAndClinicalBody(item)).not.toThrow();
+      expect(() =>
+        assertAdminAuditEventExcludesSecretsAndClinicalBody(item),
+      ).not.toThrow();
     });
   });
 
@@ -234,7 +249,10 @@ describe("AdminAuditService — Auditoría con minimización y salida sin secret
         },
       );
 
-      const result = await service.getAuditEvents({}, { user: psychologistUser });
+      const result = await service.getAuditEvents(
+        {},
+        { user: psychologistUser },
+      );
 
       // Solo recibe sus propios registros ("psy-1")
       expect(result.items).toHaveLength(1);

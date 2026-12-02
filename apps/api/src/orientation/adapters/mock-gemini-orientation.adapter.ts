@@ -23,7 +23,7 @@ export class MockGeminiOrientationAdapter implements OrientationAssistantPort {
   }
 
   async generateOrientation(
-    payload: AllowedGeminiPayload
+    payload: AllowedGeminiPayload,
   ): Promise<OrientationProviderResult> {
     // 1. Verificación estricta de whitelist y ausencia de PII/salud
     assertSafeGeminiPayload(payload);
@@ -42,7 +42,10 @@ export class MockGeminiOrientationAdapter implements OrientationAssistantPort {
       taskCode: payload.taskCode,
       text,
       sources,
-      actions: [{ code: "OPEN_CAMPUS_RESOURCES" }, { code: "CONSULT_PROFESSIONAL" }],
+      actions: [
+        { code: "OPEN_CAMPUS_RESOURCES" },
+        { code: "CONSULT_PROFESSIONAL" },
+      ],
       mode: "MOCK",
       model: this.model,
     };
@@ -65,4 +68,3 @@ export class MockGeminiOrientationAdapter implements OrientationAssistantPort {
     }
   }
 }
-

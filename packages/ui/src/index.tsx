@@ -406,7 +406,9 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
         "Respuesta predeterminada sintética generada exclusivamente para verificación y pruebas.";
       break;
     case "GEMINI":
-      badgeLabel = modelName ? `Asistido por IA (${modelName})` : "Asistido por IA (Google Gemini)";
+      badgeLabel = modelName
+        ? `Asistido por IA (${modelName})`
+        : "Asistido por IA (Google Gemini)";
       badgeColor = "bg-teal-50 text-teal-900 border-teal-300";
       badgeDescription =
         "Orientación psicoeducativa generada por inteligencia artificial. No sustituye la atención especializada de un profesional.";
@@ -486,13 +488,12 @@ export const MaintenanceNotice: React.FC<MaintenanceNoticeProps> = ({
         </h2>
       </div>
 
-      <p className="text-sm text-slate-600 mb-4 leading-relaxed">
-        {message}
-      </p>
+      <p className="text-sm text-slate-600 mb-4 leading-relaxed">{message}</p>
 
       {estimatedRestoration && (
         <div className="mb-4 text-xs font-medium text-slate-500 bg-slate-100 p-2.5 rounded-lg border border-slate-200">
-          <strong>Tiempo estimado de restablecimiento:</strong> {estimatedRestoration}
+          <strong>Tiempo estimado de restablecimiento:</strong>{" "}
+          {estimatedRestoration}
         </div>
       )}
 
@@ -524,7 +525,8 @@ export const MaintenanceNotice: React.FC<MaintenanceNoticeProps> = ({
                 href={`tel:${contact.phone}`}
                 className="font-bold text-teal-700 hover:underline px-2 py-0.5 bg-teal-50 rounded border border-teal-200"
               >
-                {contact.phone} {contact.secondaryPhone ? `(${contact.secondaryPhone})` : ""}
+                {contact.phone}{" "}
+                {contact.secondaryPhone ? `(${contact.secondaryPhone})` : ""}
               </a>
             </li>
           ))}
@@ -533,6 +535,3 @@ export const MaintenanceNotice: React.FC<MaintenanceNoticeProps> = ({
     </section>
   );
 };
-
-
-

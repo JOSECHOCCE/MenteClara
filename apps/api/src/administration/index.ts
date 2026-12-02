@@ -7,4 +7,3 @@ export * from "./admin-settings.service.js";
 export * from "./admin-settings.controller.js";
 export * from "./admin-incidents.service.js";
 export * from "./admin-incidents.controller.js";
-

@@ -29,4 +29,3 @@ export const markPassAttendedDtoSchema = z
   .strict();
 
 export type MarkPassAttendedDto = z.infer<typeof markPassAttendedDtoSchema>;
-

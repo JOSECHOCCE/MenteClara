@@ -6,7 +6,12 @@ import LoginPage from "./login/page";
 import ConsentPage from "./consent/page";
 import PrivacyManagementPage from "./privacidad/page";
 import * as authContext from "@/lib/auth-context";
-import { UserRole, AccountStatus, type AuthenticatedUser, ConsentCode } from "@campusmente/contracts";
+import {
+  UserRole,
+  AccountStatus,
+  type AuthenticatedUser,
+  ConsentCode,
+} from "@campusmente/contracts";
 
 const testUser: AuthenticatedUser = {
   id: "u-responsive-01",
@@ -49,7 +54,11 @@ vi.mock("@/lib/api-client", async () => {
     authApi: {
       ...actual.authApi,
       googleCapability: vi.fn().mockResolvedValue({ available: false }),
-      googleLinkStatus: vi.fn().mockResolvedValue({ available: false, ready: false, needsLogin: false }),
+      googleLinkStatus: vi.fn().mockResolvedValue({
+        available: false,
+        ready: false,
+        needsLogin: false,
+      }),
       login: vi.fn(),
     },
   };
@@ -80,7 +89,9 @@ describe("Verificación de Móvil, Resoluciones y Navegadores Soportados (CM-QAL
       expect(mainElement?.className).toContain("px-6");
 
       // La sección de pilares usa grid responsivo: 1 columna en móvil, 3 en escritorio
-      const featuresSection = container.querySelector('section[aria-labelledby="features-title"]');
+      const featuresSection = container.querySelector(
+        'section[aria-labelledby="features-title"]',
+      );
       expect(featuresSection?.className).toContain("grid-cols-1");
       expect(featuresSection?.className).toContain("md:grid-cols-3");
 
@@ -97,12 +108,16 @@ describe("Verificación de Móvil, Resoluciones y Navegadores Soportados (CM-QAL
       });
 
       // AuthPanel ocupa ancho completo en móvil (w-full) y sólo adquiere ancho acotado en lg:
-      const authPanel = container!.querySelector('section[aria-label="Acceso al portal"]');
+      const authPanel = container!.querySelector(
+        'section[aria-label="Acceso al portal"]',
+      );
       expect(authPanel?.className).toContain("w-full");
       expect(authPanel?.className).toContain("lg:w-[32%]");
 
       // AuthHero está oculto en móvil (hidden) y sólo se muestra en desktop (lg:block)
-      const authHero = container!.querySelector('section[aria-label="Vida universitaria conectada"]');
+      const authHero = container!.querySelector(
+        'section[aria-label="Vida universitaria conectada"]',
+      );
       expect(authHero?.className).toContain("hidden");
       expect(authHero?.className).toContain("lg:block");
     });
@@ -112,7 +127,9 @@ describe("Verificación de Móvil, Resoluciones y Navegadores Soportados (CM-QAL
 
       await screen.findByText("Privacidad y tratamiento de información");
 
-      const layoutContainer = container.querySelector(".flex.min-h-screen.w-full");
+      const layoutContainer = container.querySelector(
+        ".flex.min-h-screen.w-full",
+      );
       expect(layoutContainer?.className).toContain("flex-col");
       expect(layoutContainer?.className).toContain("lg:flex-row");
     });
@@ -126,7 +143,9 @@ describe("Verificación de Móvil, Resoluciones y Navegadores Soportados (CM-QAL
 
       await screen.findByText("Centro de Privacidad y Gestión de Cuenta");
 
-      const cardsGrid = container!.querySelector(".grid.grid-cols-1.lg\\:grid-cols-3");
+      const cardsGrid = container!.querySelector(
+        ".grid.grid-cols-1.lg\\:grid-cols-3",
+      );
       expect(cardsGrid).toBeDefined();
       expect(cardsGrid?.className).toContain("grid-cols-1");
       expect(cardsGrid?.className).toContain("lg:grid-cols-3");
@@ -138,7 +157,9 @@ describe("Verificación de Móvil, Resoluciones y Navegadores Soportados (CM-QAL
       const { container } = render(<HomePage />);
 
       // Ningún elemento interactivo o contenedor en Home debe tener clases rígidas como w-[500px] o min-w-[500px]
-      const rigidElements = container.querySelectorAll('[class*="min-w-[5"], [class*="min-w-[6"], [class*="min-w-[7"], [class*="min-w-[8"], [class*="w-[5"], [class*="w-[6"]');
+      const rigidElements = container.querySelectorAll(
+        '[class*="min-w-[5"], [class*="min-w-[6"], [class*="min-w-[7"], [class*="min-w-[8"], [class*="w-[5"], [class*="w-[6"]',
+      );
       expect(rigidElements.length).toBe(0);
     });
 
@@ -165,18 +186,72 @@ describe("Verificación de Móvil, Resoluciones y Navegadores Soportados (CM-QAL
     it("debe reportar formalmente los flujos evaluados con éxito y las limitaciones de flujos no construidos en UI", () => {
       const compatibilityMatrix = {
         evaluatedFlows: [
-          { route: "/", name: "Inicio y Presentación Institucional", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
-          { route: "/login", name: "Acceso y Autenticación", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
-          { route: "/register", name: "Registro Institucional", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
-          { route: "/forgot-password", name: "Recuperación de Contraseña", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
-          { route: "/consent", name: "Consentimiento Informado", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
-          { route: "/dashboard/*", name: "Dashboards por Rol", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
-          { route: "/privacidad", name: "Centro de Privacidad y Revocación", mobile360: "PASS", tablet768: "PASS", desktop1280: "PASS" },
+          {
+            route: "/",
+            name: "Inicio y Presentación Institucional",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
+          {
+            route: "/login",
+            name: "Acceso y Autenticación",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
+          {
+            route: "/register",
+            name: "Registro Institucional",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
+          {
+            route: "/forgot-password",
+            name: "Recuperación de Contraseña",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
+          {
+            route: "/consent",
+            name: "Consentimiento Informado",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
+          {
+            route: "/dashboard/*",
+            name: "Dashboards por Rol",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
+          {
+            route: "/privacidad",
+            name: "Centro de Privacidad y Revocación",
+            mobile360: "PASS",
+            tablet768: "PASS",
+            desktop1280: "PASS",
+          },
         ],
         unbuiltUiFlowsLimitations: [
-          { flow: "EVALUATION_QUESTIONNAIRE", reason: "Interfaz interactiva paso a paso de evaluación aún no construida en apps/web; contratos y lógica backend al 100%." },
-          { flow: "SIMULATOR_CONVERSATION", reason: "Interfaz de chat conversacional del simulador aún no construida en apps/web; contratos y lógica backend al 100%." },
-          { flow: "QR_CAMERA_SCANNER", reason: "Interfaz física de escáner de cámara aún no construida en apps/web; validación criptográfica y lógica backend al 100%." },
+          {
+            flow: "EVALUATION_QUESTIONNAIRE",
+            reason:
+              "Interfaz interactiva paso a paso de evaluación aún no construida en apps/web; contratos y lógica backend al 100%.",
+          },
+          {
+            flow: "SIMULATOR_CONVERSATION",
+            reason:
+              "Interfaz de chat conversacional del simulador aún no construida en apps/web; contratos y lógica backend al 100%.",
+          },
+          {
+            flow: "QR_CAMERA_SCANNER",
+            reason:
+              "Interfaz física de escáner de cámara aún no construida en apps/web; validación criptográfica y lógica backend al 100%.",
+          },
         ],
       };
 

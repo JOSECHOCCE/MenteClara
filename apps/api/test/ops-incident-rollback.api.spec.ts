@@ -35,12 +35,17 @@ const MONOREPO_ROOT = path.resolve(__dirname, "../../..");
 describe("CM-OPS-007: Ensayar rollback y respuesta a incidentes (Spec S6)", () => {
   describe("Invariantes Operacionales y Principios de Recuperación (RNF-DISP-06, DOC-16 §12)", () => {
     it("S6/CA-01: No asume rollback automático de migraciones (migraciones Prisma unidireccionales y restauración deliberada)", () => {
-      const runbookPath = path.resolve(MONOREPO_ROOT, "docs/operacion/runbooks-incidentes-y-rollback.md");
+      const runbookPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/operacion/runbooks-incidentes-y-rollback.md",
+      );
       expect(fs.existsSync(runbookPath)).toBe(true);
       const content = fs.readFileSync(runbookPath, "utf-8");
 
       // Invariante explícito de Spec S6
-      expect(content).toMatch(/no asumir rollback autom[aá]tico de migraciones/i);
+      expect(content).toMatch(
+        /no asumir rollback autom[aá]tico de migraciones/i,
+      );
       expect(content).toContain("prisma migrate deploy");
       expect(content).toContain("scripts/db-backup-restore.mjs");
     });
@@ -49,17 +54,22 @@ describe("CM-OPS-007: Ensayar rollback y respuesta a incidentes (Spec S6)", () =
       // Intento de registrar incidente que filtra un hash de password
       const taintedIncident = {
         title: "Fuga de passwordHash en log",
-        description: "El usuario student@example.test filtró passwordHash: $2b$10$abcdef",
+        description:
+          "El usuario student@example.test filtró passwordHash: $2b$10$abcdef",
         category: "SECURITY",
         severity: "CRITICAL",
       };
 
-      expect(() => assertIncidentClean(taintedIncident)).toThrow(/VIOLACION_SEGURIDAD/);
+      expect(() => assertIncidentClean(taintedIncident)).toThrow(
+        /VIOLACION_SEGURIDAD/,
+      );
 
       // Incidente sanitizado legítimo
       const cleanIncident = {
-        title: "Rotación forzada de claves de sesión por sospecha de exposición",
-        description: "Se detectó actividad inusual en el token de sesión. Clave rotada y sesiones revocadas.",
+        title:
+          "Rotación forzada de claves de sesión por sospecha de exposición",
+        description:
+          "Se detectó actividad inusual en el token de sesión. Clave rotada y sesiones revocadas.",
         category: "SECURITY",
         severity: "CRITICAL",
       };
@@ -70,7 +80,9 @@ describe("CM-OPS-007: Ensayar rollback y respuesta a incidentes (Spec S6)", () =
       const drillResult = await runQrDrill({ logger: () => {} });
       expect(drillResult.passed).toBe(true);
       expect(drillResult.failedSecurely).toBe(true);
-      expect(drillResult.errorReturned).toContain("no tiene disponible la clave requerida");
+      expect(drillResult.errorReturned).toContain(
+        "no tiene disponible la clave requerida",
+      );
     });
 
     it("S6/CA-04: Runbook Degradación LLM garantiza scoring psicométrico local y fallback no diagnóstico", async () => {
@@ -100,12 +112,15 @@ describe("CM-OPS-007: Ensayar rollback y respuesta a incidentes (Spec S6)", () =
     it("S6/CA-07: Bitácora de incidentes técnicos prohíbe terminología diagnóstica y datos clínicos de salud", () => {
       const taintedHealthIncident = {
         title: "Fallo al procesar evaluación de depresión severa",
-        description: "El estudiante reportó ideación suicida y diagnóstico clínico en el formulario.",
+        description:
+          "El estudiante reportó ideación suicida y diagnóstico clínico en el formulario.",
         category: "DATA",
         severity: "HIGH",
       };
 
-      expect(() => assertIncidentClean(taintedHealthIncident)).toThrow(/VIOLACION_PRIVACIDAD/);
+      expect(() => assertIncidentClean(taintedHealthIncident)).toThrow(
+        /VIOLACION_PRIVACIDAD/,
+      );
     });
 
     it("S6/CA-08: Confirmaciones y guardas de seguridad bloquean comandos destructivos fuera de entorno demo", async () => {
@@ -114,9 +129,9 @@ describe("CM-OPS-007: Ensayar rollback y respuesta a incidentes (Spec S6)", () =
       process.env.NODE_ENV = "production";
 
       try {
-        await expect(runDbRestoreDrill({ forceDemo: false, logger: () => {} })).rejects.toThrow(
-          /ACCESO_DENEGADO/
-        );
+        await expect(
+          runDbRestoreDrill({ forceDemo: false, logger: () => {} }),
+        ).rejects.toThrow(/ACCESO_DENEGADO/);
       } finally {
         process.env.NODE_ENV = originalEnv;
       }
@@ -138,19 +153,25 @@ describe("CM-OPS-007: Ensayar rollback y respuesta a incidentes (Spec S6)", () =
     });
 
     it("S6/CA-10: Manual formal documentado RUNBOOK-OPS-007-INC describe procedimientos y comandos exactos", () => {
-      const docPath = path.resolve(MONOREPO_ROOT, "docs/operacion/runbooks-incidentes-y-rollback.md");
+      const docPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/operacion/runbooks-incidentes-y-rollback.md",
+      );
       expect(fs.existsSync(docPath)).toBe(true);
       const content = fs.readFileSync(docPath, "utf-8");
 
       expect(content).toContain("RUNBOOK-OPS-007-INC");
       expect(content).toContain("Runbook A: Secreto Expuesto");
       expect(content).toContain("Runbook B: Claves QR Comprometidas");
-      expect(content).toContain("Runbook C: Caída o Degradación del Proveedor LLM");
-      expect(content).toContain("Runbook D: Activación del Protocolo de Crisis");
+      expect(content).toContain(
+        "Runbook C: Caída o Degradación del Proveedor LLM",
+      );
+      expect(content).toContain(
+        "Runbook D: Activación del Protocolo de Crisis",
+      );
       expect(content).toContain("Línea 113 Salud Mental Minsa");
       expect(content).toContain("MaintenanceGuard");
       expect(content).toContain("incident-drill.mjs");
     });
   });
 });
-

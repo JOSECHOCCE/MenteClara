@@ -207,7 +207,8 @@ describe("Rule Configurations API Integration (CM-RUL-002 / RF-RULE-06, RNF-MOD-
           let count = 0;
           for (const item of inMemoryConfigs.values()) {
             if (
-              (!where.instrumentId || item.instrumentId === where.instrumentId) &&
+              (!where.instrumentId ||
+                item.instrumentId === where.instrumentId) &&
               (!where.status || item.status === where.status)
             ) {
               Object.assign(item, data);
@@ -295,7 +296,9 @@ describe("Rule Configurations API Integration (CM-RUL-002 / RF-RULE-06, RNF-MOD-
         });
 
       expect(res.status).toBe(400);
-      expect(res.body.message || res.body.error?.message).toContain("solapamiento");
+      expect(res.body.message || res.body.error?.message).toContain(
+        "solapamiento",
+      );
     });
   });
 
@@ -362,7 +365,8 @@ describe("Rule Configurations API Integration (CM-RUL-002 / RF-RULE-06, RNF-MOD-
           `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
         ])
         .send({
-          reviewReference: "REV-CLIN-2026-001 (Validación de Comité de Ética UNSCH)",
+          reviewReference:
+            "REV-CLIN-2026-001 (Validación de Comité de Ética UNSCH)",
         });
 
       expect(res.status).toBe(200);

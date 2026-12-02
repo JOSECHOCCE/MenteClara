@@ -35,7 +35,8 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
     });
 
     expect(global.fetch).toHaveBeenCalledTimes(1);
-    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0];
     expect(url).toContain("/auth/login");
     expect(options.credentials).toBe("include");
     expect(options.method).toBe("POST");
@@ -47,7 +48,10 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
       ok: false,
       status: 401,
       headers: new Headers({ "content-type": "application/json" }),
-      json: async () => ({ message: "Correo electrónico o contraseña incorrectos", code: "INVALID_CREDENTIALS" }),
+      json: async () => ({
+        message: "Correo electrónico o contraseña incorrectos",
+        code: "INVALID_CREDENTIALS",
+      }),
     } as unknown as Response);
 
     await expect(
@@ -80,7 +84,8 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
 
     await expect(authApi.logout()).resolves.toBeUndefined();
     expect(global.fetch).toHaveBeenCalledTimes(1);
-    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0];
     expect(url).toContain("/auth/logout");
     expect(options.credentials).toBe("include");
   });
@@ -96,14 +101,19 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
       }),
     } as unknown as Response);
 
-    const res = await authApi.forgotPassword({ email: "estudiante@unsch.edu.pe" });
+    const res = await authApi.forgotPassword({
+      email: "estudiante@unsch.edu.pe",
+    });
     expect(res.success).toBe(true);
     expect(res.message).toContain("Si la cuenta existe");
 
-    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0];
     expect(url).toContain("/auth/forgot-password");
     expect(options.method).toBe("POST");
-    expect(JSON.parse(options.body)).toEqual({ email: "estudiante@unsch.edu.pe" });
+    expect(JSON.parse(options.body)).toEqual({
+      email: "estudiante@unsch.edu.pe",
+    });
   });
 
   it("authApi.resetPassword envía token y nueva contraseña (CM-IDN-008 / RF-AUTH-04/CA-03)", async () => {
@@ -124,7 +134,8 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
     expect(res.success).toBe(true);
     expect(res.message).toContain("restablecida");
 
-    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0];
     expect(url).toContain("/auth/reset-password");
     expect(options.method).toBe("POST");
     expect(JSON.parse(options.body)).toEqual({
@@ -178,7 +189,8 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
     const result = await consentsApi.getCurrent();
     expect(result).toEqual(mockData);
 
-    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0];
     expect(url).toContain("/consents/current");
     expect(options.method).toBe("GET");
   });
@@ -223,7 +235,8 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
     });
     expect(result).toEqual(mockResponse);
 
-    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, options] = (global.fetch as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0];
     expect(url).toContain("/consents/accept");
     expect(options.method).toBe("POST");
     expect(JSON.parse(options.body)).toEqual({
@@ -232,4 +245,3 @@ describe("Web ApiClient (CM-IDN-004 / RNF-SEC-05)", () => {
     });
   });
 });
-

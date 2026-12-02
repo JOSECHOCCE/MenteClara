@@ -41,7 +41,8 @@ export class AdminAuditService {
     const validation = validateAdminAuditQuery(query);
     if (!validation.success || !validation.data) {
       throw new BadRequestException(
-        validation.error || "Parámetros de consulta de auditoría inválidos (S7).",
+        validation.error ||
+          "Parámetros de consulta de auditoría inválidos (S7).",
       );
     }
 

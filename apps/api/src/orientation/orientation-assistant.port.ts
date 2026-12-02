@@ -15,7 +15,9 @@ export interface OrientationAssistantPort {
    * Genera una respuesta de orientación a partir de un payload previamente validado por whitelist.
    * RF-LLM-07, DEC-P04.
    */
-  generateOrientation(payload: AllowedGeminiPayload): Promise<OrientationProviderResult>;
+  generateOrientation(
+    payload: AllowedGeminiPayload,
+  ): Promise<OrientationProviderResult>;
 
   /**
    * Modo operativo actual del adaptador ("MOCK" o "GEMINI").
@@ -27,4 +29,3 @@ export interface OrientationAssistantPort {
    */
   getModel(): string;
 }
-

@@ -51,7 +51,11 @@ export class ClinicalEvaluationService {
       const activeConfig = await this.ruleConfigService.getActiveByInstrument(
         InstrumentCode.PHQ9,
       );
-      if (activeConfig && activeConfig.thresholds && Array.isArray(activeConfig.thresholds)) {
+      if (
+        activeConfig &&
+        activeConfig.thresholds &&
+        Array.isArray(activeConfig.thresholds)
+      ) {
         thresholds = activeConfig.thresholds as unknown as ThresholdRange[];
         ruleVersionNumber = activeConfig.versionNumber;
       }
@@ -106,7 +110,11 @@ export class ClinicalEvaluationService {
       const activeConfig = await this.ruleConfigService.getActiveByInstrument(
         InstrumentCode.GAD7,
       );
-      if (activeConfig && activeConfig.thresholds && Array.isArray(activeConfig.thresholds)) {
+      if (
+        activeConfig &&
+        activeConfig.thresholds &&
+        Array.isArray(activeConfig.thresholds)
+      ) {
         thresholds = activeConfig.thresholds as unknown as ThresholdRange[];
         ruleVersionNumber = activeConfig.versionNumber;
       }
@@ -137,5 +145,3 @@ export class ClinicalEvaluationService {
     });
   }
 }
-
-

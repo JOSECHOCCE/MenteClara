@@ -18,16 +18,19 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pruneExpiredBackups, DEFAULT_RETENTION_DAYS } from "./db-backup-restore.mjs";
+import {
+  pruneExpiredBackups,
+  DEFAULT_RETENTION_DAYS,
+} from "./db-backup-restore.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export const PURGE_POLICIES = {
-  PREVIEWS_TTL_MS: 10 * 60 * 1000,                  // 10 minutos (qr_pass_previews)
-  IDEMPOTENCY_TTL_MS: 24 * 60 * 60 * 1000,          // 24 horas (idempotency_records)
-  AUDIT_LOGS_RETENTION_MS: 30 * 24 * 60 * 60 * 1000,// 30 días (audit_events técnicos)
-  BACKUPS_RETENTION_DAYS: DEFAULT_RETENTION_DAYS,   // 7 días (backups/)
+  PREVIEWS_TTL_MS: 10 * 60 * 1000, // 10 minutos (qr_pass_previews)
+  IDEMPOTENCY_TTL_MS: 24 * 60 * 60 * 1000, // 24 horas (idempotency_records)
+  AUDIT_LOGS_RETENTION_MS: 30 * 24 * 60 * 60 * 1000, // 30 días (audit_events técnicos)
+  BACKUPS_RETENTION_DAYS: DEFAULT_RETENTION_DAYS, // 7 días (backups/)
   DELETION_DEFAULT_CYCLE_MS: 30 * 24 * 60 * 60 * 1000, // 30 días ciclo demo
 };
 
@@ -61,7 +64,11 @@ export async function purgeExpiredPreviews(prisma, options = {}) {
   const dryRun = Boolean(options.dryRun);
 
   if (!prisma?.qrPassPreview) {
-    return { purgedCount: 0, skipped: true, reason: "Model qrPassPreview not available in prisma instance" };
+    return {
+      purgedCount: 0,
+      skipped: true,
+      reason: "Model qrPassPreview not available in prisma instance",
+    };
   }
 
   // Previews cuya fecha de expiración ya transcurrió (<= now)
@@ -94,7 +101,11 @@ export async function purgeExpiredIdempotencyRecords(prisma, options = {}) {
   const dryRun = Boolean(options.dryRun);
 
   if (!prisma?.idempotencyRecord) {
-    return { purgedCount: 0, skipped: true, reason: "Model idempotencyRecord not available in prisma instance" };
+    return {
+      purgedCount: 0,
+      skipped: true,
+      reason: "Model idempotencyRecord not available in prisma instance",
+    };
   }
 
   const whereClause = {
@@ -124,11 +135,16 @@ export async function purgeExpiredIdempotencyRecords(prisma, options = {}) {
 export async function purgeExpiredAuditLogs(prisma, options = {}) {
   const now = resolveClock(options);
   const dryRun = Boolean(options.dryRun);
-  const retentionMs = options.auditRetentionMs || PURGE_POLICIES.AUDIT_LOGS_RETENTION_MS;
+  const retentionMs =
+    options.auditRetentionMs || PURGE_POLICIES.AUDIT_LOGS_RETENTION_MS;
   const threshold = new Date(now.getTime() - retentionMs);
 
   if (!prisma?.auditEvent) {
-    return { purgedCount: 0, skipped: true, reason: "Model auditEvent not available in prisma instance" };
+    return {
+      purgedCount: 0,
+      skipped: true,
+      reason: "Model auditEvent not available in prisma instance",
+    };
   }
 
   // Purgar eventos técnicos generales con fecha anterior al umbral
@@ -138,7 +154,11 @@ export async function purgeExpiredAuditLogs(prisma, options = {}) {
 
   if (dryRun) {
     const count = await prisma.auditEvent.count({ where: whereClause });
-    return { purgedCount: count, dryRun: true, threshold: threshold.toISOString() };
+    return {
+      purgedCount: count,
+      dryRun: true,
+      threshold: threshold.toISOString(),
+    };
   }
 
   const deleteResult = await prisma.auditEvent.deleteMany({
@@ -164,13 +184,19 @@ export async function processAccountDeletionRequests(prisma, options = {}) {
   const forceRequestId = options.forceRequestId;
 
   if (!prisma?.deletionRequest) {
-    return { processedCount: 0, skipped: true, reason: "Model deletionRequest not available in prisma instance" };
+    return {
+      processedCount: 0,
+      skipped: true,
+      reason: "Model deletionRequest not available in prisma instance",
+    };
   }
 
   // Buscar solicitudes PENDING o SCHEDULED que ya alcanzaron su fecha programada (scheduledFor <= now)
   let pendingRequests = [];
   if (forceRequestId) {
-    const req = await prisma.deletionRequest.findUnique({ where: { id: forceRequestId } });
+    const req = await prisma.deletionRequest.findUnique({
+      where: { id: forceRequestId },
+    });
     if (req) pendingRequests = [req];
   } else if (forceUserId) {
     pendingRequests = await prisma.deletionRequest.findMany({
@@ -225,7 +251,9 @@ export async function processAccountDeletionRequests(prisma, options = {}) {
       await prisma.passwordResetToken.deleteMany({ where: { userId } });
     }
     if (prisma.googlePendingLink) {
-      await prisma.googlePendingLink.deleteMany({ where: { ownerUserId: userId } });
+      await prisma.googlePendingLink.deleteMany({
+        where: { ownerUserId: userId },
+      });
     }
     if (prisma.externalIdentity) {
       await prisma.externalIdentity.deleteMany({ where: { userId } });
@@ -254,7 +282,9 @@ export async function processAccountDeletionRequests(prisma, options = {}) {
 
     // e. Purgar fichas de preparación privada (RF-QR-01, Anti-IDOR)
     if (prisma.preparationSheet) {
-      const res = await prisma.preparationSheet.deleteMany({ where: { userId } });
+      const res = await prisma.preparationSheet.deleteMany({
+        where: { userId },
+      });
       details.preparationSheetsPurged = res.count || 0;
     }
 
@@ -271,7 +301,9 @@ export async function processAccountDeletionRequests(prisma, options = {}) {
           where: { checklistId: { in: clIds } },
         });
       }
-      const res = await prisma.simulatorChecklist.deleteMany({ where: { userId } });
+      const res = await prisma.simulatorChecklist.deleteMany({
+        where: { userId },
+      });
       details.checklistsPurged = res.count || 0;
     }
 
@@ -363,7 +395,11 @@ export async function processAccountDeletionRequests(prisma, options = {}) {
  * Cuando el usuario revoca su consentimiento de QR_SHARING, todos los pases activos
  * son inmediatamente revocados y su texto cifrado neutralizado.
  */
-export async function revokeQrPassesOnConsentRevocation(prisma, userId, options = {}) {
+export async function revokeQrPassesOnConsentRevocation(
+  prisma,
+  userId,
+  options = {},
+) {
   const now = resolveClock(options);
   if (!prisma?.qrPass) return { affectedCount: 0 };
 
@@ -413,7 +449,10 @@ export async function runFullRetentionPurge(prisma, options = {}) {
   const dryRun = Boolean(options.dryRun);
 
   const previewsResult = await purgeExpiredPreviews(prisma, { now, dryRun });
-  const idempotencyResult = await purgeExpiredIdempotencyRecords(prisma, { now, dryRun });
+  const idempotencyResult = await purgeExpiredIdempotencyRecords(prisma, {
+    now,
+    dryRun,
+  });
   const auditLogsResult = await purgeExpiredAuditLogs(prisma, {
     now,
     dryRun,
@@ -450,13 +489,18 @@ export async function runFullRetentionPurge(prisma, options = {}) {
 // ==============================================================================
 // Interfaz de Línea de Comandos (CLI)
 // ==============================================================================
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
   const args = process.argv.slice(2);
   const options = {
     dryRun: args.includes("--dry-run"),
   };
 
-  const fakeClockArgIdx = args.findIndex((a) => a === "--fake-clock" || a === "--as-of");
+  const fakeClockArgIdx = args.findIndex(
+    (a) => a === "--fake-clock" || a === "--as-of",
+  );
   if (fakeClockArgIdx !== -1 && args[fakeClockArgIdx + 1]) {
     options.fakeClock = args[fakeClockArgIdx + 1];
   }
@@ -489,9 +533,14 @@ Políticas de retención implementadas:
     .then(async ({ PrismaClient }) => {
       const prisma = new PrismaClient();
       try {
-        console.log(`[Retention Purge] Iniciando ciclo de retención técnica...`);
-        console.log(`[Retention Purge] Hora de referencia: ${resolveClock(options).toISOString()}`);
-        if (options.dryRun) console.log(`[Retention Purge] MODO SIMULACIÓN (dry-run activo)`);
+        console.log(
+          `[Retention Purge] Iniciando ciclo de retención técnica...`,
+        );
+        console.log(
+          `[Retention Purge] Hora de referencia: ${resolveClock(options).toISOString()}`,
+        );
+        if (options.dryRun)
+          console.log(`[Retention Purge] MODO SIMULACIÓN (dry-run activo)`);
 
         const result = await runFullRetentionPurge(prisma, {
           ...options,
@@ -499,11 +548,21 @@ Políticas de retención implementadas:
         });
 
         console.log(`[Retention Purge] Purga completada con éxito:`);
-        console.log(`  - Previsualizaciones QR purgadas: ${result.previews.purgedCount || 0}`);
-        console.log(`  - Idempotencia purgada:           ${result.idempotency.purgedCount || 0}`);
-        console.log(`  - Logs de auditoría purgados:     ${result.auditLogs.purgedCount || 0}`);
-        console.log(`  - Solicitudes de borrado hechas:  ${result.deletions.processedCount || 0}`);
-        console.log(`  - Respaldos antiguos purgados:    ${result.backups.prunedFiles?.length || 0}`);
+        console.log(
+          `  - Previsualizaciones QR purgadas: ${result.previews.purgedCount || 0}`,
+        );
+        console.log(
+          `  - Idempotencia purgada:           ${result.idempotency.purgedCount || 0}`,
+        );
+        console.log(
+          `  - Logs de auditoría purgados:     ${result.auditLogs.purgedCount || 0}`,
+        );
+        console.log(
+          `  - Solicitudes de borrado hechas:  ${result.deletions.processedCount || 0}`,
+        );
+        console.log(
+          `  - Respaldos antiguos purgados:    ${result.backups.prunedFiles?.length || 0}`,
+        );
       } finally {
         await prisma.$disconnect();
       }
@@ -513,4 +572,3 @@ Políticas de retención implementadas:
       process.exit(1);
     });
 }
-

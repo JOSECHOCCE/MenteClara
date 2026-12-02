@@ -22,12 +22,21 @@ describe("SecurityHeadersMiddleware (CM-SEC-007 / RNF-SEC-12, RNF-SEC-07)", () =
 
     // 2. Content-Security-Policy con frame-ancestors 'none'
     expect(headersSet["Content-Security-Policy"]).toBeDefined();
-    expect(headersSet["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
-    expect(headersSet["Content-Security-Policy"]).toContain("default-src 'self'");
-    expect(headersSet["Content-Security-Policy"]).toContain("object-src 'none'");
+    expect(headersSet["Content-Security-Policy"]).toContain(
+      "frame-ancestors 'none'",
+    );
+    expect(headersSet["Content-Security-Policy"]).toContain(
+      "default-src 'self'",
+    );
+    expect(headersSet["Content-Security-Policy"]).toContain(
+      "object-src 'none'",
+    );
 
     // 3. MIME Sniffing y Referrer
-    expect(res.setHeader).toHaveBeenCalledWith("X-Content-Type-Options", "nosniff");
+    expect(res.setHeader).toHaveBeenCalledWith(
+      "X-Content-Type-Options",
+      "nosniff",
+    );
     expect(res.setHeader).toHaveBeenCalledWith(
       "Referrer-Policy",
       "strict-origin-when-cross-origin",

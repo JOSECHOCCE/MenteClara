@@ -33,7 +33,9 @@ export class AdminIncidentsController {
   @Get()
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.OK)
-  async listIncidents(@Query() query: IncidentFilterQuery): Promise<IncidentDto[]> {
+  async listIncidents(
+    @Query() query: IncidentFilterQuery,
+  ): Promise<IncidentDto[]> {
     return this.incidentsService.listIncidents(query);
   }
 
@@ -74,4 +76,3 @@ export class AdminIncidentsController {
     return this.incidentsService.updateIncident(id, body, { user });
   }
 }
-

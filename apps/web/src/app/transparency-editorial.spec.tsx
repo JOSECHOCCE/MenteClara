@@ -1,12 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render, screen, act } from "@testing-library/react";
-import {
-  ProvenanceBadge,
-  Alert,
-  Card,
-  SafeMarkdown,
-} from "@campusmente/ui";
+import { ProvenanceBadge, Alert, Card, SafeMarkdown } from "@campusmente/ui";
 import {
   CLINICAL_EVALUATION_DISCLAIMER,
   NON_CLINICAL_POPULATION_DISCLAIMER,
@@ -64,7 +59,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
     it("debe mostrar badge de 'Reglas Locales Deterministas' cuando el cálculo es determinista", () => {
       render(<ProvenanceBadge mode="LOCAL" />);
 
-      expect(screen.getByText("Reglas Locales Deterministas")).toBeInTheDocument();
+      expect(
+        screen.getByText("Reglas Locales Deterministas"),
+      ).toBeInTheDocument();
       expect(
         screen.getByText(/sin intervención de modelos generativos/i),
       ).toBeInTheDocument();
@@ -77,7 +74,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
         screen.getByText("Entorno de Prueba (Mock Sintético)"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/generada exclusivamente para verificación y pruebas/i),
+        screen.getByText(
+          /generada exclusivamente para verificación y pruebas/i,
+        ),
       ).toBeInTheDocument();
     });
 
@@ -88,7 +87,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
         screen.getByText("Asistido por IA (Gemini 2.0 Flash)"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/No sustituye la atención especializada de un profesional/i),
+        screen.getByText(
+          /No sustituye la atención especializada de un profesional/i,
+        ),
       ).toBeInTheDocument();
     });
 
@@ -99,7 +100,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
         screen.getByText("Respuesta Segura de Contingencia"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/Mensaje institucional predefinido ante indisponibilidad temporal/i),
+        screen.getByText(
+          /Mensaje institucional predefinido ante indisponibilidad temporal/i,
+        ),
       ).toBeInTheDocument();
     });
   });
@@ -113,7 +116,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
         "No constituye un diagnóstico médico, psiquiátrico ni psicológico definitivo",
       );
       expect(CLINICAL_EVALUATION_DISCLAIMER).toContain("Ley N° 30947");
-      expect(CLINICAL_EVALUATION_DISCLAIMER).toContain("estrictamente orientativa");
+      expect(CLINICAL_EVALUATION_DISCLAIMER).toContain(
+        "estrictamente orientativa",
+      );
     });
 
     it("el descargo de métricas poblacionales prohíbe diagnósticos epidemiológicos", () => {
@@ -130,7 +135,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
         screen.getAllByText(/no realiza diagnósticos clínicos/i).length,
       ).toBeGreaterThanOrEqual(1);
       expect(
-        screen.getByText(/no prescribe tratamientos ni reemplaza la consulta con un profesional/i),
+        screen.getByText(
+          /no prescribe tratamientos ni reemplaza la consulta con un profesional/i,
+        ),
       ).toBeInTheDocument();
     });
 
@@ -140,7 +147,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
       });
 
       expect(
-        screen.getByText(/no realiza diagnósticos clínicos definitivos ni sustituye la atención especializada/i),
+        screen.getByText(
+          /no realiza diagnósticos clínicos definitivos ni sustituye la atención especializada/i,
+        ),
       ).toBeInTheDocument();
     });
 
@@ -156,8 +165,12 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
 
       // Verificar que los disclaimers oficiales no contienen ninguna de estas frases
       for (const phrase of prohibitedPhrases) {
-        expect(CLINICAL_EVALUATION_DISCLAIMER.toLowerCase()).not.toContain(phrase);
-        expect(NON_CLINICAL_POPULATION_DISCLAIMER.toLowerCase()).not.toContain(phrase);
+        expect(CLINICAL_EVALUATION_DISCLAIMER.toLowerCase()).not.toContain(
+          phrase,
+        );
+        expect(NON_CLINICAL_POPULATION_DISCLAIMER.toLowerCase()).not.toContain(
+          phrase,
+        );
       }
     });
   });
@@ -170,8 +183,12 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
       const notice = getCopilotAiNotice();
 
       expect(notice.title).toContain("Aviso de Límites del Copiloto");
-      expect(notice.contentMarkdown).toContain("NO es un psicólogo, psiquiatra ni terapeuta humano");
-      expect(notice.contentMarkdown).toContain("no emitirá recetas, diagnósticos ni terapias clínicas");
+      expect(notice.contentMarkdown).toContain(
+        "NO es un psicólogo, psiquiatra ni terapeuta humano",
+      );
+      expect(notice.contentMarkdown).toContain(
+        "no emitirá recetas, diagnósticos ni terapias clínicas",
+      );
     });
 
     it("el aviso de límites de IA comunica las líneas de emergencia oficiales (Línea 113)", () => {
@@ -180,7 +197,9 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
       expect(notice.contentMarkdown).toContain("Línea 113 opción 5");
       expect(notice.emergencyRoutes.length).toBeGreaterThan(0);
 
-      const minsaLine = notice.emergencyRoutes.find((r) => r.phone.includes("113"));
+      const minsaLine = notice.emergencyRoutes.find((r) =>
+        r.phone.includes("113"),
+      );
       expect(minsaLine).toBeDefined();
       expect(minsaLine?.available24h).toBe(true);
     });
@@ -189,7 +208,11 @@ describe("Transparencia y Lenguaje Editorial del Producto (CM-QAL-007 / Spec S7)
       const notice = getCopilotAiNotice();
       render(<SafeMarkdown content={notice.contentMarkdown} />);
 
-      expect(screen.getByText(/Aviso de Alcance y Límites del Copiloto Inteligente/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          /Aviso de Alcance y Límites del Copiloto Inteligente/i,
+        ),
+      ).toBeInTheDocument();
       expect(screen.getByText(/Línea 113 opción 5/i)).toBeInTheDocument();
     });
   });

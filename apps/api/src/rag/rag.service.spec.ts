@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { RagService } from "./rag.service";
-import {
-  BadRequestException,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import {
   EmbeddingDimensionMismatchError,
   EmbeddingPayloadProhibitedError,
@@ -68,7 +65,8 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
             const matchResource =
               !where.contentResourceId ||
               chunk.contentResourceId === where.contentResourceId;
-            const matchModel = !where.modelId || chunk.modelId === where.modelId;
+            const matchModel =
+              !where.modelId || chunk.modelId === where.modelId;
             const matchStatus = !where.status || chunk.status === where.status;
 
             if (matchVersion && matchResource && matchModel && matchStatus) {
@@ -261,7 +259,10 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
         jobType: "INDEX",
       });
 
-      const updated = await service.handleJobFailure(job.id, new Error("Fallo de red"));
+      const updated = await service.handleJobFailure(
+        job.id,
+        new Error("Fallo de red"),
+      );
       expect(updated?.retries).toBe(1);
       expect(updated?.status).toBe("PENDING");
       expect(updated?.errorMessage).toBe("Fallo de red");
@@ -275,7 +276,10 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
 
       await service.handleJobFailure(job.id, new Error("Fallo 1"));
       await service.handleJobFailure(job.id, new Error("Fallo 2"));
-      const finalJob = await service.handleJobFailure(job.id, new Error("Fallo fatal 3"));
+      const finalJob = await service.handleJobFailure(
+        job.id,
+        new Error("Fallo fatal 3"),
+      );
 
       expect(finalJob?.retries).toBe(3);
       expect(finalJob?.status).toBe("FAILED");
@@ -375,7 +379,8 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
         contentResourceId: "res-source-01",
         versionNumber: 3,
         title: "Guía de Primeros Auxilios Psicológicos",
-        sourceReference: "UNSCH Bienestar Universitario 2026, ISBN 978-612-00-1234-5",
+        sourceReference:
+          "UNSCH Bienestar Universitario 2026, ISBN 978-612-00-1234-5",
         status: "PUBLISHED",
         publishedAt: new Date("2026-10-01Z"),
         validFrom: new Date("2026-10-01Z"),
@@ -402,7 +407,9 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
 
       const found = chunks.find((c) => c.chunkId === "chunk-source-1");
       expect(found).toBeDefined();
-      expect(found?.sourceReference).toBe("UNSCH Bienestar Universitario 2026, ISBN 978-612-00-1234-5");
+      expect(found?.sourceReference).toBe(
+        "UNSCH Bienestar Universitario 2026, ISBN 978-612-00-1234-5",
+      );
       expect(found?.versionNumber).toBe(3);
       expect(found?.title).toBe("Guía de Primeros Auxilios Psicológicos");
       expect(found?.category).toBe("CRISIS_GUIDANCE");
@@ -566,7 +573,9 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
 
       expect(result.hasSufficientContext).toBe(false);
       expect(result.chunks).toHaveLength(0);
-      expect(result.fallbackNotice).toContain("No encontramos información institucional suficiente");
+      expect(result.fallbackNotice).toContain(
+        "No encontramos información institucional suficiente",
+      );
       expect(result.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
       expect(result.suggestedActions).toContain("CONSULT_PROFESSIONAL");
     });
@@ -585,7 +594,9 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
       });
 
       // El fragmento de la guía archivada no debe aparecer en los resultados
-      const foundArchived = result.chunks.some((c) => c.contentVersionId === "ver-CORPUS-03");
+      const foundArchived = result.chunks.some(
+        (c) => c.contentVersionId === "ver-CORPUS-03",
+      );
       expect(foundArchived).toBe(false);
     });
 
@@ -598,4 +609,3 @@ describe("RagService — Modelado de Chunks e Indexación Reintentable (CM-RAG-0
     });
   });
 });
-

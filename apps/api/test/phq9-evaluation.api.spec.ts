@@ -112,7 +112,8 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
               if (inst.code === args.where.code) return inst;
             }
           }
-          if (args.where?.id) return inMemoryInstruments.get(args.where.id) || null;
+          if (args.where?.id)
+            return inMemoryInstruments.get(args.where.id) || null;
           return null;
         },
         findFirst: async (args: any) => {
@@ -128,7 +129,8 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
         findFirst: async (args: any) => {
           for (const c of inMemoryConfigs.values()) {
             if (
-              (!args.where?.instrumentId || c.instrumentId === args.where.instrumentId) &&
+              (!args.where?.instrumentId ||
+                c.instrumentId === args.where.instrumentId) &&
               (!args.where?.status || c.status === args.where.status)
             ) {
               return {
@@ -169,7 +171,10 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
   it("1. Evaluación determinista con puntaje mínimo 0 y sin señal crítica (RF-RULE-01/CA-01)", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: validMinimalResponses });
 
@@ -195,7 +200,10 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: suicidalIdeationResponses });
 
@@ -207,7 +215,9 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
     expect(res.body.criticalSignalDetected).toBe(true);
     expect(res.body.criticalItemScore).toBe(2);
 
-    const item9 = res.body.itemBreakdown.find((i: any) => i.itemCode === "phq9_9");
+    const item9 = res.body.itemBreakdown.find(
+      (i: any) => i.itemCode === "phq9_9",
+    );
     expect(item9.isCritical).toBe(true);
     expect(item9.value).toBe(2);
 
@@ -235,7 +245,10 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: highResponses });
 
@@ -262,7 +275,10 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send(responsesWithComp);
 
@@ -270,7 +286,9 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
     expect(res.body.totalScore).toBe(5);
     expect(res.body.severityLevel).toBe(OrientationLevel.MILD);
     expect(res.body.hasComplementaryAnswers).toBe(true);
-    expect(res.body.complementaryResponses).toEqual(responsesWithComp.complementaryResponses);
+    expect(res.body.complementaryResponses).toEqual(
+      responsesWithComp.complementaryResponses,
+    );
   });
 
   it("5. Rechaza con 400 Bad Request si faltan ítems del PHQ-9 (RF-RULE-01/CA-01)", async () => {
@@ -279,12 +297,17 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: incomplete });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
     expect(res.body.error?.fieldErrors).toBeDefined();
     expect(res.body.error.fieldErrors.length).toBeGreaterThan(0);
   });
@@ -297,14 +320,23 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({ responses: invalidVal });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
     expect(res.body.error?.fieldErrors).toBeDefined();
-    expect(res.body.error.fieldErrors.some((fe: any) => fe.field === "responses.phq9_4")).toBe(true);
+    expect(
+      res.body.error.fieldErrors.some(
+        (fe: any) => fe.field === "responses.phq9_4",
+      ),
+    ).toBe(true);
   });
 
   it("7. Rechaza con 401 Unauthorized para peticiones no autenticadas", async () => {
@@ -336,8 +368,18 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
       sourceReference: "MINSA Guía Técnica 2026",
       status: RuleConfigurationStatus.PUBLISHED,
       thresholds: [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 8, title: "Umbral Personalizado Leve" },
-        { level: OrientationLevel.CRITICAL, minScore: 9, maxScore: 27, title: "Umbral Personalizado Severo" },
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 8,
+          title: "Umbral Personalizado Leve",
+        },
+        {
+          level: OrientationLevel.CRITICAL,
+          minScore: 9,
+          maxScore: 27,
+          title: "Umbral Personalizado Severo",
+        },
       ],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -345,7 +387,10 @@ describe("Cálculo Determinista Local de PHQ-9 API (CM-RUL-003 / RF-RULE-01, RNF
 
     const res = await request(app.getHttpServer())
       .post("/evaluations/phq9")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         responses: {

@@ -9,7 +9,11 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { RolesGuard, Roles, CurrentUser } from "../common/index.js";
-import { UserRole, type AuthenticatedUser, type SystemSettingDto } from "@campusmente/contracts";
+import {
+  UserRole,
+  type AuthenticatedUser,
+  type SystemSettingDto,
+} from "@campusmente/contracts";
 import { AdminSettingsService } from "./admin-settings.service.js";
 
 /**

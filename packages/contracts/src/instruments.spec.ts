@@ -155,9 +155,14 @@ describe("Contratos de Catálogo y Versiones de Instrumentos Clínicos (CM-RUL-0
         gad7_6: 1,
         gad7_7: 2,
       };
-      const rangeValidation = isValidInstrumentResponse(gad7, invalidRangeAnswers);
+      const rangeValidation = isValidInstrumentResponse(
+        gad7,
+        invalidRangeAnswers,
+      );
       expect(rangeValidation.isValid).toBe(false);
-      expect(rangeValidation.errors.some((e) => e.itemCode === "gad7_1")).toBe(true);
+      expect(rangeValidation.errors.some((e) => e.itemCode === "gad7_1")).toBe(
+        true,
+      );
 
       // Ítems faltantes (HU-EVAL-02/CA-02)
       const missingAnswers = {
@@ -194,7 +199,9 @@ describe("Contratos de Catálogo y Versiones de Instrumentos Clínicos (CM-RUL-0
       comp.items.forEach((item) => {
         expect(item.allowPreferNotToAnswer).toBe(true);
         const preferNotOption = item.options.find(
-          (o) => o.value === "PREFER_NOT_TO_ANSWER" || o.label === "Prefiero no responder",
+          (o) =>
+            o.value === "PREFER_NOT_TO_ANSWER" ||
+            o.label === "Prefiero no responder",
         );
         expect(preferNotOption).toBeDefined();
       });
@@ -238,20 +245,48 @@ describe("Contratos de Catálogo y Versiones de Instrumentos Clínicos (CM-RUL-0
       const dateInCurrent = new Date("2026-10-28T00:00:00Z");
 
       expect(isInstrumentVersionEffective(pastVersion, dateInPast)).toBe(true);
-      expect(isInstrumentVersionEffective(pastVersion, dateInCurrent)).toBe(false);
-      expect(isInstrumentVersionEffective(currentVersion, dateInCurrent)).toBe(true);
+      expect(isInstrumentVersionEffective(pastVersion, dateInCurrent)).toBe(
+        false,
+      );
+      expect(isInstrumentVersionEffective(currentVersion, dateInCurrent)).toBe(
+        true,
+      );
     });
 
     it("detecta ítems con códigos duplicados o desordenados", () => {
       const duplicatedItems = [
-        { itemCode: "item_1", order: 1, questionText: "Q1", isRequired: true, options: [] },
-        { itemCode: "item_1", order: 2, questionText: "Q2", isRequired: true, options: [] },
+        {
+          itemCode: "item_1",
+          order: 1,
+          questionText: "Q1",
+          isRequired: true,
+          options: [],
+        },
+        {
+          itemCode: "item_1",
+          order: 2,
+          questionText: "Q2",
+          isRequired: true,
+          options: [],
+        },
       ];
       expect(hasUniqueItemCodes(duplicatedItems)).toBe(false);
 
       const disorderedItems = [
-        { itemCode: "item_1", order: 2, questionText: "Q1", isRequired: true, options: [] },
-        { itemCode: "item_2", order: 1, questionText: "Q2", isRequired: true, options: [] },
+        {
+          itemCode: "item_1",
+          order: 2,
+          questionText: "Q1",
+          isRequired: true,
+          options: [],
+        },
+        {
+          itemCode: "item_2",
+          order: 1,
+          questionText: "Q2",
+          isRequired: true,
+          options: [],
+        },
       ];
       expect(validateInstrumentItemsOrder(disorderedItems)).toBe(false);
     });

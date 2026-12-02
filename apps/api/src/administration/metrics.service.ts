@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Inject, Optional } from "@nestjs/common";
+import {
+  Injectable,
+  BadRequestException,
+  Inject,
+  Optional,
+} from "@nestjs/common";
 import { PrismaService } from "../infrastructure/prisma/prisma.service.js";
 import { AuditService } from "../common/audit/audit.service.js";
 import {
@@ -31,7 +36,9 @@ export interface RecordEventResult {
 export class MetricsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Optional() @Inject(AuditService) private readonly auditService?: AuditService,
+    @Optional()
+    @Inject(AuditService)
+    private readonly auditService?: AuditService,
   ) {}
 
   /**
@@ -59,7 +66,9 @@ export class MetricsService {
 
     const validation = validateRecordMetricEvent(enrichedInput);
     if (!validation.success || !validation.data) {
-      throw new BadRequestException(validation.error || "Evento de métrica inválido.");
+      throw new BadRequestException(
+        validation.error || "Evento de métrica inválido.",
+      );
     }
 
     const {
@@ -96,7 +105,11 @@ export class MetricsService {
     }
 
     // Regla S2: Validación de referencia propia para PREPARATION_SHEET_CREATED (rechazar id ajeno)
-    if (eventCode === MetricEventCode.PREPARATION_SHEET_CREATED && entityId && context?.userId) {
+    if (
+      eventCode === MetricEventCode.PREPARATION_SHEET_CREATED &&
+      entityId &&
+      context?.userId
+    ) {
       const sheet = await this.prisma.preparationSheet.findUnique({
         where: { id: entityId },
         select: { userId: true },
@@ -154,10 +167,14 @@ export class MetricsService {
    * Genera el resumen agregado de métricas para un período seleccionado (RF-ADMIN-03/CA-02, HU-ADMIN-03/CA-01).
    * Incorpora obligatoriamente la cláusula de descargo legal de la Ley N° 30947 (RF-ADMIN-03/CA-03).
    */
-  async getAggregatedSummary(query: unknown): Promise<MetricAggregatedSummaryDto> {
+  async getAggregatedSummary(
+    query: unknown,
+  ): Promise<MetricAggregatedSummaryDto> {
     const validation = validateMetricSummaryQuery(query);
     if (!validation.success || !validation.data) {
-      throw new BadRequestException(validation.error || "Consulta de período de métricas inválida.");
+      throw new BadRequestException(
+        validation.error || "Consulta de período de métricas inválida.",
+      );
     }
 
     const { startDate, endDate, module, facultyCode, campus } = validation.data;
@@ -207,8 +224,14 @@ export class MetricsService {
     const moduleLatencies: Record<string, number[]> = {};
 
     // Mapas para acumular agrupaciones demográficas antes de aplicar supresión k-anónima
-    const facultyMap = new Map<string, { totalEvents: number; userHashes: Set<string> }>();
-    const campusMap = new Map<string, { totalEvents: number; userHashes: Set<string> }>();
+    const facultyMap = new Map<
+      string,
+      { totalEvents: number; userHashes: Set<string> }
+    >();
+    const campusMap = new Map<
+      string,
+      { totalEvents: number; userHashes: Set<string> }
+    >();
 
     for (const evt of events) {
       const code = evt.eventCode as MetricEventCode;
@@ -230,7 +253,10 @@ export class MetricsService {
       // Agrupación por facultad
       if (evt.facultyCode) {
         if (!facultyMap.has(evt.facultyCode)) {
-          facultyMap.set(evt.facultyCode, { totalEvents: 0, userHashes: new Set() });
+          facultyMap.set(evt.facultyCode, {
+            totalEvents: 0,
+            userHashes: new Set(),
+          });
         }
         const fEntry = facultyMap.get(evt.facultyCode)!;
         fEntry.totalEvents += 1;
@@ -276,23 +302,38 @@ export class MetricsService {
     }
 
     const totalUniqueUsers = uniqueActorHashes.size;
-    const populationSafety = computeSafePopulationDisplay(totalUniqueUsers, K_ANONYMITY_THRESHOLD);
+    const populationSafety = computeSafePopulationDisplay(
+      totalUniqueUsers,
+      K_ANONYMITY_THRESHOLD,
+    );
 
     // Preparar desgloses con algoritmo canónico de supresión primaria y residual (S3, DOC-22 §8)
-    const rawFacultyGroups = Array.from(facultyMap.entries()).map(([key, data]) => ({
-      key,
-      totalEvents: data.totalEvents,
-      uniqueUsersCount: data.userHashes.size,
-    }));
+    const rawFacultyGroups = Array.from(facultyMap.entries()).map(
+      ([key, data]) => ({
+        key,
+        totalEvents: data.totalEvents,
+        uniqueUsersCount: data.userHashes.size,
+      }),
+    );
 
-    const rawCampusGroups = Array.from(campusMap.entries()).map(([key, data]) => ({
-      key,
-      totalEvents: data.totalEvents,
-      uniqueUsersCount: data.userHashes.size,
-    }));
+    const rawCampusGroups = Array.from(campusMap.entries()).map(
+      ([key, data]) => ({
+        key,
+        totalEvents: data.totalEvents,
+        uniqueUsersCount: data.userHashes.size,
+      }),
+    );
 
-    const byFaculty = applyKAnonymitySuppression(rawFacultyGroups, totalUniqueUsers, K_ANONYMITY_THRESHOLD);
-    const byCampus = applyKAnonymitySuppression(rawCampusGroups, totalUniqueUsers, K_ANONYMITY_THRESHOLD);
+    const byFaculty = applyKAnonymitySuppression(
+      rawFacultyGroups,
+      totalUniqueUsers,
+      K_ANONYMITY_THRESHOLD,
+    );
+    const byCampus = applyKAnonymitySuppression(
+      rawCampusGroups,
+      totalUniqueUsers,
+      K_ANONYMITY_THRESHOLD,
+    );
 
     return {
       period: {
@@ -315,7 +356,9 @@ export class MetricsService {
    * Genera el modelo de vista seguro para el panel de métricas administrativas (CM-ADM-004 / S4 / HU-ADMIN-03).
    * Regla S4: "UI reproduce payload agregado; grupos ocultos no se vuelven cero; admin no obtiene detalle individual".
    */
-  async getDashboardViewModel(query: unknown): Promise<DashboardMetricsViewModel> {
+  async getDashboardViewModel(
+    query: unknown,
+  ): Promise<DashboardMetricsViewModel> {
     const summary = await this.getAggregatedSummary(query);
     return buildDashboardMetricsViewModel(summary);
   }
@@ -331,7 +374,11 @@ export class MetricsService {
       ipHash?: string;
       requestId?: string;
     },
-  ): Promise<{ csv: string; filename: string; summary: MetricAggregatedSummaryDto }> {
+  ): Promise<{
+    csv: string;
+    filename: string;
+    summary: MetricAggregatedSummaryDto;
+  }> {
     const summary = await this.getAggregatedSummary(query);
     const csv = formatAggregatedMetricsToCsv(summary);
 

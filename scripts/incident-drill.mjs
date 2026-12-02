@@ -59,12 +59,16 @@ export function assertIncidentClean(incident) {
   const json = JSON.stringify(incident).toLowerCase();
   for (const pattern of PROHIBITED_SECRET_PATTERNS) {
     if (json.includes(pattern)) {
-      throw new Error(`VIOLACION_SEGURIDAD: Secreto técnico detectado en registro de incidente: "${pattern}"`);
+      throw new Error(
+        `VIOLACION_SEGURIDAD: Secreto técnico detectado en registro de incidente: "${pattern}"`,
+      );
     }
   }
   for (const pattern of PROHIBITED_HEALTH_PATTERNS) {
     if (json.includes(pattern)) {
-      throw new Error(`VIOLACION_PRIVACIDAD: Dato de salud confidencial detectado en registro de incidente: "${pattern}"`);
+      throw new Error(
+        `VIOLACION_PRIVACIDAD: Dato de salud confidencial detectado en registro de incidente: "${pattern}"`,
+      );
     }
   }
   return true;
@@ -79,13 +83,16 @@ export async function runSecretsDrill(options = {}) {
 
   // 1. Simular detección de compromiso
   const incidentPayload = {
-    title: "Rotación de emergencia de credenciales de sesión por sospecha de exposición",
-    description: "Se detectó intento anómalo de reutilización de token. Se activa rotación forzada y revocación masiva de sesiones activas.",
+    title:
+      "Rotación de emergencia de credenciales de sesión por sospecha de exposición",
+    description:
+      "Se detectó intento anómalo de reutilización de token. Se activa rotación forzada y revocación masiva de sesiones activas.",
     category: "SECURITY",
     severity: "CRITICAL",
     status: "MITIGATED",
     fingerprint: "drill-secrets-2026-q4",
-    resolutionSummary: "Clave de sesión rotada. Sesiones previas invalidadas. Escaneo de secretos limpio.",
+    resolutionSummary:
+      "Clave de sesión rotada. Sesiones previas invalidadas. Escaneo de secretos limpio.",
   };
 
   // Validar sanitización estricta
@@ -93,8 +100,12 @@ export async function runSecretsDrill(options = {}) {
 
   // 2. Simular invalidación de sesiones
   const invalidatedSessionsCount = 14;
-  log(`[Drill:SECRETS] [OK] Sesiones previas invalidadas: ${invalidatedSessionsCount}.`);
-  log("[Drill:SECRETS] [OK] Registro de incidente verificado sin secretos ni PII.");
+  log(
+    `[Drill:SECRETS] [OK] Sesiones previas invalidadas: ${invalidatedSessionsCount}.`,
+  );
+  log(
+    "[Drill:SECRETS] [OK] Registro de incidente verificado sin secretos ni PII.",
+  );
 
   return {
     scenario: "secrets",
@@ -109,7 +120,9 @@ export async function runSecretsDrill(options = {}) {
  */
 export async function runQrDrill(options = {}) {
   const log = options.logger || console.log;
-  log("[Drill:QR] Iniciando simulacro de compromiso y retiro de clave QR (old-key retirement)...");
+  log(
+    "[Drill:QR] Iniciando simulacro de compromiso y retiro de clave QR (old-key retirement)...",
+  );
 
   const simulatedKeyring = new Map();
   const kOld = "k-compromised-2026";
@@ -124,7 +137,9 @@ export async function runQrDrill(options = {}) {
 
   try {
     if (!simulatedKeyring.has(kOld)) {
-      const err = new Error(`El servicio de cifrado de pases QR no tiene disponible la clave requerida '${kOld}'`);
+      const err = new Error(
+        `El servicio de cifrado de pases QR no tiene disponible la clave requerida '${kOld}'`,
+      );
       err.status = 503;
       err.code = "QR_CRYPTO_KEY_UNAVAILABLE";
       throw err;
@@ -137,21 +152,30 @@ export async function runQrDrill(options = {}) {
   }
 
   if (!failedSecurely) {
-    throw new Error("Drill QR falló: El retiro de clave no produjo fallo seguro 503.");
+    throw new Error(
+      "Drill QR falló: El retiro de clave no produjo fallo seguro 503.",
+    );
   }
 
   const incidentPayload = {
-    title: "Retiro de emergencia de clave QR comprometida y conmutación a contingencia",
-    description: "La clave anterior fue deshabilitada. Los intentos de descifrado con dicha clave fallan seguro con HTTP 503.",
+    title:
+      "Retiro de emergencia de clave QR comprometida y conmutación a contingencia",
+    description:
+      "La clave anterior fue deshabilitada. Los intentos de descifrado con dicha clave fallan seguro con HTTP 503.",
     category: "SECURITY",
     severity: "HIGH",
     status: "CLOSED",
-    resolutionSummary: "Clave retirada del keyring activo. Pases vigentes re-cifrados a clave de contingencia.",
+    resolutionSummary:
+      "Clave retirada del keyring activo. Pases vigentes re-cifrados a clave de contingencia.",
   };
 
   assertIncidentClean(incidentPayload);
-  log("[Drill:QR] [OK] Fallo seguro comprobado ante clave ausente (503 QR_CRYPTO_KEY_UNAVAILABLE).");
-  log("[Drill:QR] [OK] Registro de incidente verificado sin tokens ni datos sensibles.");
+  log(
+    "[Drill:QR] [OK] Fallo seguro comprobado ante clave ausente (503 QR_CRYPTO_KEY_UNAVAILABLE).",
+  );
+  log(
+    "[Drill:QR] [OK] Registro de incidente verificado sin tokens ni datos sensibles.",
+  );
 
   return {
     scenario: "qr",
@@ -178,26 +202,36 @@ export async function runLlmDrill(options = {}) {
   // 3. Orientación segura desde plantilla no diagnóstica (Fallback)
   let orientation = "";
   if (!llmAvailable) {
-    orientation = "Orientación psicoeducativa general: Identificamos síntomas de malestar emocional moderado. Se sugiere descanso y hábitos de sueño regulares. No constituye diagnóstico médico.";
+    orientation =
+      "Orientación psicoeducativa general: Identificamos síntomas de malestar emocional moderado. Se sugiere descanso y hábitos de sueño regulares. No constituye diagnóstico médico.";
   }
 
   // Comprobar que no alucina diagnóstico clínico ni falla descontroladamente
-  if (orientation.includes("diagnóstico clínico") && !orientation.includes("No constituye diagnóstico")) {
+  if (
+    orientation.includes("diagnóstico clínico") &&
+    !orientation.includes("No constituye diagnóstico")
+  ) {
     throw new Error("Drill LLM falló: Fallback emitió diagnóstico clínico.");
   }
 
   const incidentPayload = {
     title: "Degradación temporal de API externa Gemini por timeout recurrente",
-    description: "Se activó el adaptador de contingencia GeminiFallbackService. Las evaluaciones y orientaciones continuaron en modo local.",
+    description:
+      "Se activó el adaptador de contingencia GeminiFallbackService. Las evaluaciones y orientaciones continuaron en modo local.",
     category: "LLM",
     severity: "MEDIUM",
     status: "MITIGATED",
-    resolutionSummary: "Fallback automático operando con éxito. Cero interrupción en instrumentos ni registro presencial.",
+    resolutionSummary:
+      "Fallback automático operando con éxito. Cero interrupción en instrumentos ni registro presencial.",
   };
 
   assertIncidentClean(incidentPayload);
-  log("[Drill:LLM] [OK] Instrumentos calculados localmente sin dependencia de IA externa.");
-  log("[Drill:LLM] [OK] Fallback psicoeducativo seguro entregado sin diagnósticos médicos.");
+  log(
+    "[Drill:LLM] [OK] Instrumentos calculados localmente sin dependencia de IA externa.",
+  );
+  log(
+    "[Drill:LLM] [OK] Fallback psicoeducativo seguro entregado sin diagnósticos médicos.",
+  );
 
   return {
     scenario: "llm",
@@ -212,7 +246,9 @@ export async function runLlmDrill(options = {}) {
  */
 export async function runCrisisDrill(options = {}) {
   const log = options.logger || console.log;
-  log("[Drill:CRISIS] Iniciando simulacro de activación de protocolo de crisis...");
+  log(
+    "[Drill:CRISIS] Iniciando simulacro de activación de protocolo de crisis...",
+  );
 
   // Simular respuesta afirmativa en ítem 9 (ideación o autolesión)
   const item9Answer = 2; // > 0
@@ -220,33 +256,52 @@ export async function runCrisisDrill(options = {}) {
 
   // Contactos de emergencia institucionales y nacionales validados (DOC-12 / DOC-16)
   const crisisContacts = [
-    { name: "Línea 113 Salud Mental Minsa", phone: "113 (Opción 5)", hours: "24/7 gratuito" },
-    { name: "Central de Emergencias UNSCH (Dirección de Bienestar)", phone: "066-312230", hours: "Lunes a Viernes 07:00 - 15:00" },
+    {
+      name: "Línea 113 Salud Mental Minsa",
+      phone: "113 (Opción 5)",
+      hours: "24/7 gratuito",
+    },
+    {
+      name: "Central de Emergencias UNSCH (Dirección de Bienestar)",
+      phone: "066-312230",
+      hours: "Lunes a Viernes 07:00 - 15:00",
+    },
     { name: "SAMU Emergencias Médicas", phone: "106", hours: "24/7 gratuito" },
   ];
 
   if (!isCrisisTriggered || crisisContacts.length < 2) {
-    throw new Error("Drill CRISIS falló: Protocolo no activado o contactos incompletos.");
+    throw new Error(
+      "Drill CRISIS falló: Protocolo no activado o contactos incompletos.",
+    );
   }
 
   // Regla absoluta: CERO IA en crisis
   const llmInvokedInCrisis = false;
   if (llmInvokedInCrisis) {
-    throw new Error("Drill CRISIS falló: Se invocó IA generativa durante evento crítico.");
+    throw new Error(
+      "Drill CRISIS falló: Se invocó IA generativa durante evento crítico.",
+    );
   }
 
   const incidentPayload = {
-    title: "Activación de protocolo de soporte prioritario para estudiante en riesgo",
-    description: "Se canalizó directamente hacia recursos de ayuda humana inmediata. Interacción con LLM suspendida.",
+    title:
+      "Activación de protocolo de soporte prioritario para estudiante en riesgo",
+    description:
+      "Se canalizó directamente hacia recursos de ayuda humana inmediata. Interacción con LLM suspendida.",
     category: "DATA",
     severity: "HIGH",
     status: "CLOSED",
-    resolutionSummary: "Pantalla de derivación humana presentada con teléfonos oficiales del Minsa y Bienestar Universitario.",
+    resolutionSummary:
+      "Pantalla de derivación humana presentada con teléfonos oficiales del Minsa y Bienestar Universitario.",
   };
 
   assertIncidentClean(incidentPayload);
-  log("[Drill:CRISIS] [OK] Desvío prioritario a ayuda humana validado (Línea 113, Bienestar UNSCH).");
-  log("[Drill:CRISIS] [OK] Prohibición absoluta de IA generativa en crisis cumplida.");
+  log(
+    "[Drill:CRISIS] [OK] Desvío prioritario a ayuda humana validado (Línea 113, Bienestar UNSCH).",
+  );
+  log(
+    "[Drill:CRISIS] [OK] Prohibición absoluta de IA generativa en crisis cumplida.",
+  );
 
   return {
     scenario: "crisis",
@@ -261,21 +316,32 @@ export async function runCrisisDrill(options = {}) {
  */
 export async function runDbRestoreDrill(options = {}) {
   const log = options.logger || console.log;
-  log("[Drill:DB-RESTORE] Iniciando simulacro de rollback y restauración de base de datos...");
+  log(
+    "[Drill:DB-RESTORE] Iniciando simulacro de rollback y restauración de base de datos...",
+  );
 
   // Invariante de seguridad: Prohibido ejecutar acciones destructivas en producción real
-  const isProduction = process.env.NODE_ENV === "production" && !options.forceDemo;
+  const isProduction =
+    process.env.NODE_ENV === "production" && !options.forceDemo;
   if (isProduction) {
-    throw new Error("ACCESO_DENEGADO: El simulacro destructivo no está autorizado en entorno de producción sin flag explícito.");
+    throw new Error(
+      "ACCESO_DENEGADO: El simulacro destructivo no está autorizado en entorno de producción sin flag explícito.",
+    );
   }
 
   // 1. Simulación de activación de modo mantenimiento
   let maintenanceActive = true;
-  log("[Drill:DB-RESTORE] [OK] Modo mantenimiento activado (MaintenanceGuard -> HTTP 503 preventivo).");
+  log(
+    "[Drill:DB-RESTORE] [OK] Modo mantenimiento activado (MaintenanceGuard -> HTTP 503 preventivo).",
+  );
 
   // 2. Invariante: No Asumir Rollback Automático de Migraciones
-  log("[Drill:DB-RESTORE] [Invariante] No se asume rollback automático de Prisma (prisma migrate deploy es unidireccional).");
-  log("[Drill:DB-RESTORE] [Invariante] Procedimiento aplicado: Restauración deliberada desde backup cifrado verificable.");
+  log(
+    "[Drill:DB-RESTORE] [Invariante] No se asume rollback automático de Prisma (prisma migrate deploy es unidireccional).",
+  );
+  log(
+    "[Drill:DB-RESTORE] [Invariante] Procedimiento aplicado: Restauración deliberada desde backup cifrado verificable.",
+  );
 
   // 3. Crear y verificar snapshot sintético
   const syntheticBackup = {
@@ -304,34 +370,67 @@ export async function runDbRestoreDrill(options = {}) {
         { key: "qr_default_ttl_hours", value: "24" },
       ],
       users: [
-        { id: "u-drill-std", email: "student.drill@unsch.edu.pe", role: "STUDENT" },
-        { id: "u-drill-psy", email: "psy.drill@unsch.edu.pe", role: "PSYCHOLOGIST" },
-        { id: "u-drill-rev", email: "rev.drill@unsch.edu.pe", role: "CLINICAL_REVIEWER" },
+        {
+          id: "u-drill-std",
+          email: "student.drill@unsch.edu.pe",
+          role: "STUDENT",
+        },
+        {
+          id: "u-drill-psy",
+          email: "psy.drill@unsch.edu.pe",
+          role: "PSYCHOLOGIST",
+        },
+        {
+          id: "u-drill-rev",
+          email: "rev.drill@unsch.edu.pe",
+          role: "CLINICAL_REVIEWER",
+        },
         { id: "u-drill-adm", email: "admin.drill@unsch.edu.pe", role: "ADMIN" },
       ],
       consents: [
-        { id: "c-drill-1", userId: "u-drill-std", type: "GENERAL_TERMS", status: "ACCEPTED" },
+        {
+          id: "c-drill-1",
+          userId: "u-drill-std",
+          type: "GENERAL_TERMS",
+          status: "ACCEPTED",
+        },
       ],
       contentResources: [
-        { id: "res-drill-1", slug: "respiracion-diafragmatica", status: "PUBLISHED" },
+        {
+          id: "res-drill-1",
+          slug: "respiracion-diafragmatica",
+          status: "PUBLISHED",
+        },
       ],
       contentVersions: [
         { id: "ver-drill-1", resourceId: "res-drill-1", versionNumber: 1 },
       ],
       assessments: [
-        { id: "asm-drill-1", userId: "u-drill-std", type: "PHQ9", status: "COMPLETED" },
+        {
+          id: "asm-drill-1",
+          userId: "u-drill-std",
+          type: "PHQ9",
+          status: "COMPLETED",
+        },
       ],
       assessmentAnswers: [
-        { id: "ans-drill-1", assessmentId: "asm-drill-1", itemIndex: 0, score: 2 },
+        {
+          id: "ans-drill-1",
+          assessmentId: "asm-drill-1",
+          itemIndex: 0,
+          score: 2,
+        },
       ],
       qrPasses: [
         { id: "qr-drill-1", assessmentId: "asm-drill-1", status: "ACTIVE" },
       ],
-      auditLogs: [
-        { id: "aud-drill-1", action: "DRILL_RESTORE_INITIATED" },
-      ],
+      auditLogs: [{ id: "aud-drill-1", action: "DRILL_RESTORE_INITIATED" }],
       incidents: [
-        { id: "inc-drill-1", title: "Ensayo de contingencia operacional", status: "CLOSED" },
+        {
+          id: "inc-drill-1",
+          title: "Ensayo de contingencia operacional",
+          status: "CLOSED",
+        },
       ],
     },
   };
@@ -341,23 +440,34 @@ export async function runDbRestoreDrill(options = {}) {
   // Ejecutar verificación de integridad y restauración del motor CM-OPS-002
   const restoreResult = restoreBackup(serializedContent);
   if (!restoreResult.success || !restoreResult.sampleCheckPassed) {
-    throw new Error("Drill DB-RESTORE falló: Verificación de integridad o muestra sintética falló.");
+    throw new Error(
+      "Drill DB-RESTORE falló: Verificación de integridad o muestra sintética falló.",
+    );
   }
 
-  log(`[Drill:DB-RESTORE] [OK] Restauración simulada exitosa en ${restoreResult.orderedTables.length} tablas respetando orden FK.`);
-  log("[Drill:DB-RESTORE] [OK] Muestras verificadas: usuarios, consentimientos y evaluaciones consistentes.");
+  log(
+    `[Drill:DB-RESTORE] [OK] Restauración simulada exitosa en ${restoreResult.orderedTables.length} tablas respetando orden FK.`,
+  );
+  log(
+    "[Drill:DB-RESTORE] [OK] Muestras verificadas: usuarios, consentimientos y evaluaciones consistentes.",
+  );
 
   // 4. Desactivación de mantenimiento y retorno al servicio
   maintenanceActive = false;
-  log("[Drill:DB-RESTORE] [OK] Modo mantenimiento desactivado. Servicio 100% operativo.");
+  log(
+    "[Drill:DB-RESTORE] [OK] Modo mantenimiento desactivado. Servicio 100% operativo.",
+  );
 
   const incidentPayload = {
-    title: "Simulacro sintético de recuperación ante desastres y restauración de base demo",
-    description: "Se ejecutó ejercicio de restauración verificando integridad de FKs, muestras sintéticas y retorno a servicio.",
+    title:
+      "Simulacro sintético de recuperación ante desastres y restauración de base demo",
+    description:
+      "Se ejecutó ejercicio de restauración verificando integridad de FKs, muestras sintéticas y retorno a servicio.",
     category: "AVAILABILITY",
     severity: "LOW",
     status: "CLOSED",
-    resolutionSummary: "Restauración exitosa con RTO observado < 2 minutos. Cero corrupción referencial.",
+    resolutionSummary:
+      "Restauración exitosa con RTO observado < 2 minutos. Cero corrupción referencial.",
   };
 
   assertIncidentClean(incidentPayload);
@@ -431,7 +541,9 @@ Opciones:
   const isDryRun = args.includes("--dry-run");
   const forceDemo = args.includes("--force-demo");
 
-  console.log(`[CampusMente Incident Drill] Iniciando simulacro: scenario="${selectedScenario}", dryRun=${isDryRun}`);
+  console.log(
+    `[CampusMente Incident Drill] Iniciando simulacro: scenario="${selectedScenario}", dryRun=${isDryRun}`,
+  );
 
   runDrillSuite({
     scenario: selectedScenario,
@@ -441,16 +553,21 @@ Opciones:
   })
     .then(({ allPassed, results }) => {
       if (allPassed) {
-        console.log("\n[CampusMente Incident Drill] [EXITO] 100% de los simulacros operacionales APROBADOS.");
+        console.log(
+          "\n[CampusMente Incident Drill] [EXITO] 100% de los simulacros operacionales APROBADOS.",
+        );
         process.exit(0);
       } else {
-        console.error("\n[CampusMente Incident Drill] [FALLO] Uno o más simulacros no completaron con éxito.");
+        console.error(
+          "\n[CampusMente Incident Drill] [FALLO] Uno o más simulacros no completaron con éxito.",
+        );
         process.exit(1);
       }
     })
     .catch((err) => {
-      console.error(`\n[CampusMente Incident Drill] [ERROR FATAL]: ${err.message}`);
+      console.error(
+        `\n[CampusMente Incident Drill] [ERROR FATAL]: ${err.message}`,
+      );
       process.exit(1);
     });
 }
-

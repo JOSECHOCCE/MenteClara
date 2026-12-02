@@ -90,4 +90,3 @@ export const SYNTHETIC_EMBEDDING_CORPUS: readonly SyntheticCorpusEntry[] = [
     ],
   },
 ] as const;
-

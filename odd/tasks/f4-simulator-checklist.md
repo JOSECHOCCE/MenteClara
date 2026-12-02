@@ -1,4 +1,5 @@
 # Bloque F4 — Simulador de Primera Visita y Checklist Clínico
+
 Feature: Simulador de primera visita presencial, recorrido por etapas y escenarios versionados, eventos de avance minimizados y checklist personal privado con Anti-IDOR (Backend).
 Branch: `feature/f4-simulator-checklist`
 

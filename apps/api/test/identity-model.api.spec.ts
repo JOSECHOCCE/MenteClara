@@ -159,7 +159,9 @@ describe("Modelo y Contratos de Identidad en API HTTP (CM-IDN-001 / RF-AUTH-01, 
 
     const conflictRes = res1.status === 409 ? res1 : res2;
     expect(conflictRes.body.error.code).toBe(ApiErrorCode.USER_ALREADY_EXISTS);
-    expect(conflictRes.body.error.message).toContain("iniciar sesión o solicitar la recuperación");
+    expect(conflictRes.body.error.message).toContain(
+      "iniciar sesión o solicitar la recuperación",
+    );
   });
 
   it("3. Intento de inyectar rol ADMIN en el payload no concede privilegios: se asigna estrictamente STUDENT (RF-AUTH-01/CA-03)", async () => {
@@ -186,6 +188,8 @@ describe("Modelo y Contratos de Identidad en API HTTP (CM-IDN-001 / RF-AUTH-01, 
       .expect(400);
 
     expect(response.body.error.code).toBe(ApiErrorCode.VALIDATION_ERROR);
-    expect(response.body.error.message).toContain("Formato de correo electrónico inválido");
+    expect(response.body.error.message).toContain(
+      "Formato de correo electrónico inválido",
+    );
   });
 });

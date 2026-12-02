@@ -24,7 +24,9 @@ export const createSimulatorChecklistDtoSchema = z.object({
   items: z.array(createChecklistItemDtoSchema).max(50).optional(),
 });
 
-export type CreateSimulatorChecklistDto = z.infer<typeof createSimulatorChecklistDtoSchema>;
+export type CreateSimulatorChecklistDto = z.infer<
+  typeof createSimulatorChecklistDtoSchema
+>;
 
 export const updateChecklistItemDtoSchema = z.object({
   id: z.string().optional(),
@@ -38,7 +40,10 @@ export const updateSimulatorChecklistDtoSchema = z.object({
   expectedRevision: z
     .number()
     .int()
-    .min(1, "La revisión esperada debe ser mayor o igual a 1 para control de concurrencia optimista."),
+    .min(
+      1,
+      "La revisión esperada debe ser mayor o igual a 1 para control de concurrencia optimista.",
+    ),
   title: z.string().min(1).max(200).optional(),
   reasonsToCommunicate: z.string().max(2000).optional().nullable(),
   questionsToAsk: z.string().max(2000).optional().nullable(),
@@ -49,4 +54,6 @@ export const updateSimulatorChecklistDtoSchema = z.object({
   items: z.array(updateChecklistItemDtoSchema).max(50).optional(),
 });
 
-export type UpdateSimulatorChecklistDto = z.infer<typeof updateSimulatorChecklistDtoSchema>;
+export type UpdateSimulatorChecklistDto = z.infer<
+  typeof updateSimulatorChecklistDtoSchema
+>;

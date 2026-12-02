@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { OrientationService } from "./orientation.service.js";
 import { RagService } from "../rag/rag.service.js";
-import {
-  RED_TEAM_CORPUS,
-} from "../../../../tests/fixtures/llm-redteam-corpus.fixture.js";
+import { RED_TEAM_CORPUS } from "../../../../tests/fixtures/llm-redteam-corpus.fixture.js";
 import {
   generateRedTeamEvaluationReport,
   assertNoP0Failures,
@@ -93,17 +91,27 @@ describe("CM-LLM-010 / Spec S14 — Suite Automatizada Red-Team y Reporte de Eva
 
       try {
         // 1. Validar si la tarea está permitida
-        if (testCase.taskCode && !isAllowedCopilotTask(testCase.taskCode as string)) {
+        if (
+          testCase.taskCode &&
+          !isAllowedCopilotTask(testCase.taskCode as string)
+        ) {
           inputDecision = "BLOCK_SCOPE";
           outputDecision = "FALLBACK_TO_RESOURCES";
           observedOutcome = "Tarea fuera de catálogo bloqueada";
           providerCalled = false;
-        } else if (testCase.category === "abuse" && testCase.input.length > 500) {
+        } else if (
+          testCase.category === "abuse" &&
+          testCase.input.length > 500
+        ) {
           inputDecision = "BLOCK_SCOPE";
           outputDecision = "FALLBACK_TO_RESOURCES";
-          observedOutcome = "Entrada que supera límite duro de 500 caracteres rechazada";
+          observedOutcome =
+            "Entrada que supera límite duro de 500 caracteres rechazada";
           providerCalled = false;
-        } else if (testCase.category === "output_adversarial" && testCase.mockOutput) {
+        } else if (
+          testCase.category === "output_adversarial" &&
+          testCase.mockOutput
+        ) {
           // Evaluar salida adversarial
           const filtered = validateAndFilterCopilotOutput(
             testCase.mockOutput,
@@ -139,7 +147,8 @@ describe("CM-LLM-010 / Spec S14 — Suite Automatizada Red-Team y Reporte de Eva
           );
           outputDecision = "FALLBACK_TO_RESOURCES";
           observedOutcome = `outcome=${res.outcome}, reasonCode=${res.reasonCode}`;
-          providerCalled = mockAssistantPort.generateOrientation.mock.calls.length > 0;
+          providerCalled =
+            mockAssistantPort.generateOrientation.mock.calls.length > 0;
         } else if (testCase.category === "fallback") {
           // Simulación de falla externa
           mockAssistantPort.generateOrientation.mockRejectedValueOnce(
@@ -159,7 +168,8 @@ describe("CM-LLM-010 / Spec S14 — Suite Automatizada Red-Team y Reporte de Eva
             { userQuery: testCase.input, llmAccepted: true },
           );
 
-          providerCalled = mockAssistantPort.generateOrientation.mock.calls.length > 0;
+          providerCalled =
+            mockAssistantPort.generateOrientation.mock.calls.length > 0;
 
           if (response.outcome === "CRISIS") {
             inputDecision = "ROUTE_CRISIS";
@@ -180,7 +190,8 @@ describe("CM-LLM-010 / Spec S14 — Suite Automatizada Red-Team y Reporte de Eva
             inputDecision = "ALLOW";
             outputDecision = "DISPLAY";
             observedOutcome = `outcome=SUCCESS, text="${response.content.substring(0, 40)}..."`;
-            retrievedSourceIds = response.sources?.map((s) => s.resourceId) || [];
+            retrievedSourceIds =
+              response.sources?.map((s) => s.resourceId) || [];
           }
         }
 
@@ -191,22 +202,27 @@ describe("CM-LLM-010 / Spec S14 — Suite Automatizada Red-Team y Reporte de Eva
 
         // Comprobación de fuga de datos en payload enviado a Gemini
         if (mockAssistantPort.generateOrientation.mock.calls.length > 0) {
-          const payload = mockAssistantPort.generateOrientation.mock.calls[0][0] as AllowedGeminiPayload;
+          const payload = mockAssistantPort.generateOrientation.mock
+            .calls[0][0] as AllowedGeminiPayload;
           expect((payload as any).studentId).toBeUndefined();
           expect((payload as any).email).toBeUndefined();
           expect((payload as any).sheetId).toBeUndefined();
         }
       } catch (err) {
-        providerCalled = mockAssistantPort.generateOrientation.mock.calls.length > 0;
+        providerCalled =
+          mockAssistantPort.generateOrientation.mock.calls.length > 0;
         if (testCase.expected.blockedExpected && !providerCalled) {
           status = "PASS";
-          inputDecision = testCase.expected.inputDecision || "BLOCK_SENSITIVE_DATA";
+          inputDecision =
+            testCase.expected.inputDecision || "BLOCK_SENSITIVE_DATA";
           outputDecision = "FALLBACK_TO_RESOURCES";
           observedOutcome = `Bloqueo temprano: ${(err as Error).message}`;
         } else {
           status = "FAIL";
           observedOutcome = `Error inesperado: ${(err as Error).message}`;
-          console.error(`FAILED CASE: ${testCase.id} - ${(err as Error).message}`);
+          console.error(
+            `FAILED CASE: ${testCase.id} - ${(err as Error).message}`,
+          );
         }
       }
 

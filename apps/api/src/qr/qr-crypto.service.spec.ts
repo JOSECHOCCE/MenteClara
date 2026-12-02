@@ -21,7 +21,10 @@ describe("QrCryptoService (CM-QRP-003 / S4)", () => {
       expect(tokenHash).toBe(service.hashToken(token));
       expect(service.verifyTokenAgainstHash(token, tokenHash)).toBe(true);
 
-      const fakeHash = crypto.createHash("sha256").update("other").digest("hex");
+      const fakeHash = crypto
+        .createHash("sha256")
+        .update("other")
+        .digest("hex");
       expect(service.verifyTokenAgainstHash(token, fakeHash)).toBe(false);
     });
   });

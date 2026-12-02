@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { validateApiEnv, isPlaceholderKey, KNOWN_SECRET_PLACEHOLDERS } from "@campusmente/config";
+import {
+  validateApiEnv,
+  isPlaceholderKey,
+  KNOWN_SECRET_PLACEHOLDERS,
+} from "@campusmente/config";
 import {
   checkEnvTemplates,
   checkDockerfiles,
@@ -25,8 +29,12 @@ describe("Despliegue Reproducible, Contenedorización y Smoke Test (CM-OPS-005 /
       expect(isPlaceholderKey("tu_clave_aqui")).toBe(true);
 
       // Claves reales o sintéticas válidas no deben ser consideradas placeholders
-      expect(isPlaceholderKey("AIzaSyD-valid-synthetic-39characters-key")).toBe(false);
-      expect(isPlaceholderKey("campusmente-demo-secret-key-32chars-min!!")).toBe(false);
+      expect(isPlaceholderKey("AIzaSyD-valid-synthetic-39characters-key")).toBe(
+        false,
+      );
+      expect(
+        isPlaceholderKey("campusmente-demo-secret-key-32chars-min!!"),
+      ).toBe(false);
       expect(isPlaceholderKey("")).toBe(false);
     });
 
@@ -70,7 +78,10 @@ describe("Despliegue Reproducible, Contenedorización y Smoke Test (CM-OPS-005 /
     });
 
     it("S5/CA-05: apps/api/docker-entrypoint.sh garantiza 'migrations-before-serving' antes de levantar el servidor", () => {
-      const entrypointPath = path.resolve(MONOREPO_ROOT, "apps/api/docker-entrypoint.sh");
+      const entrypointPath = path.resolve(
+        MONOREPO_ROOT,
+        "apps/api/docker-entrypoint.sh",
+      );
       expect(fs.existsSync(entrypointPath)).toBe(true);
       const content = fs.readFileSync(entrypointPath, "utf-8");
 
@@ -90,7 +101,9 @@ describe("Despliegue Reproducible, Contenedorización y Smoke Test (CM-OPS-005 /
     it("S5/CA-06: docker-compose.yml incluye postgres con pgvector, maildev, api con healthcheck y web", () => {
       const result = checkDockerCompose();
       expect(result.pass).toBe(true);
-      expect(result.services).toEqual(expect.arrayContaining(["postgres", "maildev", "api", "web"]));
+      expect(result.services).toEqual(
+        expect.arrayContaining(["postgres", "maildev", "api", "web"]),
+      );
 
       const composePath = path.resolve(MONOREPO_ROOT, "docker-compose.yml");
       const content = fs.readFileSync(composePath, "utf-8");
@@ -109,8 +122,14 @@ describe("Despliegue Reproducible, Contenedorización y Smoke Test (CM-OPS-005 /
       expect(parsed.TZ).toBe("America/Lima");
 
       // Comprobar presencia en Dockerfiles
-      const apiDocker = fs.readFileSync(path.resolve(MONOREPO_ROOT, "apps/api/Dockerfile"), "utf-8");
-      const webDocker = fs.readFileSync(path.resolve(MONOREPO_ROOT, "apps/web/Dockerfile"), "utf-8");
+      const apiDocker = fs.readFileSync(
+        path.resolve(MONOREPO_ROOT, "apps/api/Dockerfile"),
+        "utf-8",
+      );
+      const webDocker = fs.readFileSync(
+        path.resolve(MONOREPO_ROOT, "apps/web/Dockerfile"),
+        "utf-8",
+      );
       expect(apiDocker).toContain("ENV TZ=America/Lima");
       expect(webDocker).toContain("ENV TZ=America/Lima");
     });
@@ -127,7 +146,9 @@ describe("Despliegue Reproducible, Contenedorización y Smoke Test (CM-OPS-005 /
       expect(validResult.pass).toBe(true);
       expect(validResult.missingRoles).toEqual([]);
 
-      const incompleteSample = [{ email: "student@unsch.edu.pe", role: "STUDENT" }];
+      const incompleteSample = [
+        { email: "student@unsch.edu.pe", role: "STUDENT" },
+      ];
       const invalidResult = checkMinimumUserRolesSeed(incompleteSample);
       expect(invalidResult.pass).toBe(false);
       expect(invalidResult.missingRoles).toContain("PSYCHOLOGIST");
@@ -144,7 +165,10 @@ describe("Despliegue Reproducible, Contenedorización y Smoke Test (CM-OPS-005 /
     });
 
     it("S5/CA-10: Guía operacional documentada existe en docs/operacion/guia-despliegue-reproducible.md", () => {
-      const docPath = path.resolve(MONOREPO_ROOT, "docs/operacion/guia-despliegue-reproducible.md");
+      const docPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/operacion/guia-despliegue-reproducible.md",
+      );
       expect(fs.existsSync(docPath)).toBe(true);
       const content = fs.readFileSync(docPath, "utf-8");
       expect(content).toContain("GUIA-OPS-005-DEP");

@@ -8,10 +8,7 @@ import {
   HttpCode,
   Inject,
 } from "@nestjs/common";
-import {
-  CurrentUser,
-  ZodValidationPipe,
-} from "../common/index.js";
+import { CurrentUser, ZodValidationPipe } from "../common/index.js";
 import { type AuthenticatedUser } from "@campusmente/contracts";
 import { CrisisEventService } from "./crisis-event.service.js";
 import {
@@ -58,7 +55,11 @@ export class CrisisEventController {
     @Body(new ZodValidationPipe(acknowledgeCrisisEventDtoSchema))
     dto: AcknowledgeCrisisEventDto,
   ) {
-    return this.crisisEventService.acknowledgeCrisisEvent(user.id, eventId, dto);
+    return this.crisisEventService.acknowledgeCrisisEvent(
+      user.id,
+      eventId,
+      dto,
+    );
   }
 
   /**

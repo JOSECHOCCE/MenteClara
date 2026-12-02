@@ -42,7 +42,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
       expect(CANONICAL_PHQ9_THRESHOLDS).toHaveLength(5);
       expect(CANONICAL_PHQ9_THRESHOLDS[0]?.minScore).toBe(0);
       expect(CANONICAL_PHQ9_THRESHOLDS[0]?.maxScore).toBe(4);
-      expect(CANONICAL_PHQ9_THRESHOLDS[0]?.level).toBe(OrientationLevel.MINIMAL);
+      expect(CANONICAL_PHQ9_THRESHOLDS[0]?.level).toBe(
+        OrientationLevel.MINIMAL,
+      );
 
       expect(CANONICAL_PHQ9_THRESHOLDS[1]?.minScore).toBe(5);
       expect(CANONICAL_PHQ9_THRESHOLDS[1]?.maxScore).toBe(9);
@@ -50,7 +52,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
       expect(CANONICAL_PHQ9_THRESHOLDS[2]?.minScore).toBe(10);
       expect(CANONICAL_PHQ9_THRESHOLDS[2]?.maxScore).toBe(14);
-      expect(CANONICAL_PHQ9_THRESHOLDS[2]?.level).toBe(OrientationLevel.MODERATE);
+      expect(CANONICAL_PHQ9_THRESHOLDS[2]?.level).toBe(
+        OrientationLevel.MODERATE,
+      );
 
       expect(CANONICAL_PHQ9_THRESHOLDS[3]?.minScore).toBe(15);
       expect(CANONICAL_PHQ9_THRESHOLDS[3]?.maxScore).toBe(19);
@@ -58,20 +62,42 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
       expect(CANONICAL_PHQ9_THRESHOLDS[4]?.minScore).toBe(20);
       expect(CANONICAL_PHQ9_THRESHOLDS[4]?.maxScore).toBe(27);
-      expect(CANONICAL_PHQ9_THRESHOLDS[4]?.level).toBe(OrientationLevel.CRITICAL);
+      expect(CANONICAL_PHQ9_THRESHOLDS[4]?.level).toBe(
+        OrientationLevel.CRITICAL,
+      );
     });
 
     it("clasifica deterministamente puntuaciones de PHQ-9", () => {
-      expect(evaluateScoreThreshold(0, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.MINIMAL);
-      expect(evaluateScoreThreshold(4, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.MINIMAL);
-      expect(evaluateScoreThreshold(5, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.MILD);
-      expect(evaluateScoreThreshold(9, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.MILD);
-      expect(evaluateScoreThreshold(10, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.MODERATE);
-      expect(evaluateScoreThreshold(14, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.MODERATE);
-      expect(evaluateScoreThreshold(15, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.HIGH);
-      expect(evaluateScoreThreshold(19, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.HIGH);
-      expect(evaluateScoreThreshold(20, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.CRITICAL);
-      expect(evaluateScoreThreshold(27, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(OrientationLevel.CRITICAL);
+      expect(evaluateScoreThreshold(0, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MINIMAL,
+      );
+      expect(evaluateScoreThreshold(4, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MINIMAL,
+      );
+      expect(evaluateScoreThreshold(5, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MILD,
+      );
+      expect(evaluateScoreThreshold(9, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MILD,
+      );
+      expect(evaluateScoreThreshold(10, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MODERATE,
+      );
+      expect(evaluateScoreThreshold(14, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MODERATE,
+      );
+      expect(evaluateScoreThreshold(15, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.HIGH,
+      );
+      expect(evaluateScoreThreshold(19, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.HIGH,
+      );
+      expect(evaluateScoreThreshold(20, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.CRITICAL,
+      );
+      expect(evaluateScoreThreshold(27, CANONICAL_PHQ9_THRESHOLDS)?.level).toBe(
+        OrientationLevel.CRITICAL,
+      );
     });
   });
 
@@ -84,7 +110,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
       expect(CANONICAL_GAD7_THRESHOLDS).toHaveLength(4);
       expect(CANONICAL_GAD7_THRESHOLDS[0]?.minScore).toBe(0);
       expect(CANONICAL_GAD7_THRESHOLDS[0]?.maxScore).toBe(4);
-      expect(CANONICAL_GAD7_THRESHOLDS[0]?.level).toBe(OrientationLevel.MINIMAL);
+      expect(CANONICAL_GAD7_THRESHOLDS[0]?.level).toBe(
+        OrientationLevel.MINIMAL,
+      );
 
       expect(CANONICAL_GAD7_THRESHOLDS[1]?.minScore).toBe(5);
       expect(CANONICAL_GAD7_THRESHOLDS[1]?.maxScore).toBe(9);
@@ -92,26 +120,48 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
       expect(CANONICAL_GAD7_THRESHOLDS[2]?.minScore).toBe(10);
       expect(CANONICAL_GAD7_THRESHOLDS[2]?.maxScore).toBe(14);
-      expect(CANONICAL_GAD7_THRESHOLDS[2]?.level).toBe(OrientationLevel.MODERATE);
+      expect(CANONICAL_GAD7_THRESHOLDS[2]?.level).toBe(
+        OrientationLevel.MODERATE,
+      );
 
       expect(CANONICAL_GAD7_THRESHOLDS[3]?.minScore).toBe(15);
       expect(CANONICAL_GAD7_THRESHOLDS[3]?.maxScore).toBe(21);
-      expect(CANONICAL_GAD7_THRESHOLDS[3]?.level).toBe(OrientationLevel.CRITICAL);
+      expect(CANONICAL_GAD7_THRESHOLDS[3]?.level).toBe(
+        OrientationLevel.CRITICAL,
+      );
     });
 
     it("clasifica deterministamente puntuaciones de GAD-7", () => {
-      expect(evaluateScoreThreshold(2, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(OrientationLevel.MINIMAL);
-      expect(evaluateScoreThreshold(7, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(OrientationLevel.MILD);
-      expect(evaluateScoreThreshold(12, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(OrientationLevel.MODERATE);
-      expect(evaluateScoreThreshold(18, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(OrientationLevel.CRITICAL);
+      expect(evaluateScoreThreshold(2, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MINIMAL,
+      );
+      expect(evaluateScoreThreshold(7, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MILD,
+      );
+      expect(evaluateScoreThreshold(12, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(
+        OrientationLevel.MODERATE,
+      );
+      expect(evaluateScoreThreshold(18, CANONICAL_GAD7_THRESHOLDS)?.level).toBe(
+        OrientationLevel.CRITICAL,
+      );
     });
   });
 
   describe("Validación de Reglas y Detección de Errores (RF-RULE-06/CA-02)", () => {
     it("detecta y rechaza solapamientos de umbral", () => {
       const overlapping: ThresholdRange[] = [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 5, title: "T1" },
-        { level: OrientationLevel.MILD, minScore: 5, maxScore: 10, title: "T2" }, // Solapa en 5
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 5,
+          title: "T1",
+        },
+        {
+          level: OrientationLevel.MILD,
+          minScore: 5,
+          maxScore: 10,
+          title: "T2",
+        }, // Solapa en 5
       ];
       const result = validateThresholdRanges(overlapping, 10);
       expect(result.isValid).toBe(false);
@@ -120,22 +170,48 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
     it("detecta y rechaza huecos entre rangos de umbral", () => {
       const withGap: ThresholdRange[] = [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 4, title: "T1" },
-        { level: OrientationLevel.MILD, minScore: 6, maxScore: 10, title: "T2" }, // Hueco en 5
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 4,
+          title: "T1",
+        },
+        {
+          level: OrientationLevel.MILD,
+          minScore: 6,
+          maxScore: 10,
+          title: "T2",
+        }, // Hueco en 5
       ];
       const result = validateThresholdRanges(withGap, 10);
       expect(result.isValid).toBe(false);
-      expect(result.errors.some((e) => e.includes("hueco") || e.includes("discontinuidad"))).toBe(true);
+      expect(
+        result.errors.some(
+          (e) => e.includes("hueco") || e.includes("discontinuidad"),
+        ),
+      ).toBe(true);
     });
 
     it("rechaza configuraciones que no inicien en 0 o no terminen en el puntaje máximo", () => {
       const notStartingAtZero: ThresholdRange[] = [
-        { level: OrientationLevel.MINIMAL, minScore: 1, maxScore: 10, title: "T1" },
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 1,
+          maxScore: 10,
+          title: "T1",
+        },
       ];
-      expect(validateThresholdRanges(notStartingAtZero, 10).isValid).toBe(false);
+      expect(validateThresholdRanges(notStartingAtZero, 10).isValid).toBe(
+        false,
+      );
 
       const notEndingAtMax: ThresholdRange[] = [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 8, title: "T1" },
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 8,
+          title: "T1",
+        },
       ];
       expect(validateThresholdRanges(notEndingAtMax, 10).isValid).toBe(false);
     });
@@ -285,14 +361,25 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
     it("clasifica correctamente niveles intermedios (MILD, MODERATE, HIGH)", () => {
       // Puntaje 7 -> MILD (5..9)
-      const mildResponses = { ...validMinimalResponses, phq9_1: 2, phq9_2: 2, phq9_3: 3 };
+      const mildResponses = {
+        ...validMinimalResponses,
+        phq9_1: 2,
+        phq9_2: 2,
+        phq9_3: 3,
+      };
       const mildRes = calculatePHQ9Score({ responses: mildResponses });
       expect(mildRes.totalScore).toBe(7);
       expect(mildRes.severityLevel).toBe(OrientationLevel.MILD);
       expect(mildRes.criticalSignalDetected).toBe(false);
 
       // Puntaje 12 -> MODERATE (10..14)
-      const modResponses = { ...validMinimalResponses, phq9_1: 3, phq9_2: 3, phq9_3: 3, phq9_4: 3 };
+      const modResponses = {
+        ...validMinimalResponses,
+        phq9_1: 3,
+        phq9_2: 3,
+        phq9_3: 3,
+        phq9_4: 3,
+      };
       const modRes = calculatePHQ9Score({ responses: modResponses });
       expect(modRes.totalScore).toBe(12);
       expect(modRes.severityLevel).toBe(OrientationLevel.MODERATE);
@@ -331,7 +418,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
       expect(result.severityLevel).toBe(OrientationLevel.MILD);
       expect(result.hasComplementaryAnswers).toBe(true);
       expect(result.complementaryResponses).toBeDefined();
-      expect(result.complementaryResponses?.["difficulty_academic"]).toBe("MUY_DIFICIL");
+      expect(result.complementaryResponses?.["difficulty_academic"]).toBe(
+        "MUY_DIFICIL",
+      );
     });
 
     it("rechaza si falta algún ítem de los 9 obligatorios (RF-RULE-01/CA-01)", () => {
@@ -345,14 +434,14 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
     it("rechaza si algún valor está fuera de rango (menor a 0 o mayor a 3)", () => {
       const outOfRangeNegative = { ...validMinimalResponses, phq9_2: -1 };
-      expect(() => calculatePHQ9Score({ responses: outOfRangeNegative })).toThrowError(
-        /Valores de respuesta fuera de rango permitido/,
-      );
+      expect(() =>
+        calculatePHQ9Score({ responses: outOfRangeNegative }),
+      ).toThrowError(/Valores de respuesta fuera de rango permitido/);
 
       const outOfRangeHigh = { ...validMinimalResponses, phq9_3: 4 };
-      expect(() => calculatePHQ9Score({ responses: outOfRangeHigh })).toThrowError(
-        /Valores de respuesta fuera de rango permitido/,
-      );
+      expect(() =>
+        calculatePHQ9Score({ responses: outOfRangeHigh }),
+      ).toThrowError(/Valores de respuesta fuera de rango permitido/);
 
       const nonInteger = { ...validMinimalResponses, phq9_1: 1.5 };
       expect(() => calculatePHQ9Score({ responses: nonInteger })).toThrowError(
@@ -362,12 +451,29 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
     it("aplica umbrales personalizados y número de versión de regla cuando se proporcionan", () => {
       const customThresholds: ThresholdRange[] = [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 10, title: "Custom Min" },
-        { level: OrientationLevel.HIGH, minScore: 11, maxScore: 27, title: "Custom High" },
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 10,
+          title: "Custom Min",
+        },
+        {
+          level: OrientationLevel.HIGH,
+          minScore: 11,
+          maxScore: 27,
+          title: "Custom High",
+        },
       ];
 
       const result = calculatePHQ9Score(
-        { responses: { ...validMinimalResponses, phq9_1: 3, phq9_2: 3, phq9_3: 3 } }, // 9 puntos
+        {
+          responses: {
+            ...validMinimalResponses,
+            phq9_1: 3,
+            phq9_2: 3,
+            phq9_3: 3,
+          },
+        }, // 9 puntos
         customThresholds,
         2,
       );
@@ -400,7 +506,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
     };
 
     it("calcula puntaje mínimo 0 y clasifica como MINIMAL (RF-RULE-02/CA-01)", () => {
-      const result = calculateGAD7Score({ responses: validMinimalGad7Responses });
+      const result = calculateGAD7Score({
+        responses: validMinimalGad7Responses,
+      });
 
       expect(result.instrumentCode).toBe("GAD7");
       expect(result.totalScore).toBe(0);
@@ -439,14 +547,25 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
       // 7 -> MILD (5..9)
       const mildRes = calculateGAD7Score({
-        responses: { ...validMinimalGad7Responses, gad7_1: 2, gad7_2: 2, gad7_3: 3 },
+        responses: {
+          ...validMinimalGad7Responses,
+          gad7_1: 2,
+          gad7_2: 2,
+          gad7_3: 3,
+        },
       });
       expect(mildRes.totalScore).toBe(7);
       expect(mildRes.severityLevel).toBe(OrientationLevel.MILD);
 
       // 12 -> MODERATE (10..14)
       const modRes = calculateGAD7Score({
-        responses: { ...validMinimalGad7Responses, gad7_1: 3, gad7_2: 3, gad7_3: 3, gad7_4: 3 },
+        responses: {
+          ...validMinimalGad7Responses,
+          gad7_1: 3,
+          gad7_2: 3,
+          gad7_3: 3,
+          gad7_4: 3,
+        },
       });
       expect(modRes.totalScore).toBe(12);
       expect(modRes.severityLevel).toBe(OrientationLevel.MODERATE);
@@ -512,8 +631,18 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
     it("aplica umbrales personalizados y número de versión cuando se proporcionan", () => {
       const customThresholds: ThresholdRange[] = [
-        { level: OrientationLevel.MINIMAL, minScore: 0, maxScore: 6, title: "Custom Ansiedad Leve" },
-        { level: OrientationLevel.CRITICAL, minScore: 7, maxScore: 21, title: "Custom Ansiedad Severa" },
+        {
+          level: OrientationLevel.MINIMAL,
+          minScore: 0,
+          maxScore: 6,
+          title: "Custom Ansiedad Leve",
+        },
+        {
+          level: OrientationLevel.CRITICAL,
+          minScore: 7,
+          maxScore: 21,
+          title: "Custom Ansiedad Severa",
+        },
       ];
 
       const result = calculateGAD7Score(
@@ -569,8 +698,11 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
         "trastorno depresivo mayor",
       ];
 
-      for (const [key, tpl] of Object.entries(CANONICAL_ORIENTATION_TEMPLATES)) {
-        const fullText = `${tpl.summaryTitle} ${tpl.summaryCopy} ${tpl.detailedExplanation} ${tpl.actionRecommendations.join(" ")}`.toLowerCase();
+      for (const [key, tpl] of Object.entries(
+        CANONICAL_ORIENTATION_TEMPLATES,
+      )) {
+        const fullText =
+          `${tpl.summaryTitle} ${tpl.summaryCopy} ${tpl.detailedExplanation} ${tpl.actionRecommendations.join(" ")}`.toLowerCase();
         for (const forbidden of forbiddenPhrases) {
           expect(fullText.includes(forbidden)).toBe(false);
         }
@@ -590,7 +722,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
       expect(explanation.criticalItemScore).toBe(1);
       expect(explanation.crisisGuidance).toBeDefined();
       expect(explanation.crisisGuidance).toContain("Línea 113 (opción 5)");
-      expect(explanation.crisisGuidance).toContain("Bienestar Universitario UNSCH");
+      expect(explanation.crisisGuidance).toContain(
+        "Bienestar Universitario UNSCH",
+      );
     });
 
     it("genera explicaciones orientativas para GAD-7 en niveles MODERATE y CRITICAL con recomendaciones estructuradas (RF-RULE-04)", () => {
@@ -613,7 +747,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
       expect(critExp.severityLevel).toBe(OrientationLevel.CRITICAL);
       expect(critExp.title).toBe("Nivel de ansiedad severo");
-      expect(critExp.actionRecommendations.some((r) => r.includes("Línea 113"))).toBe(true);
+      expect(
+        critExp.actionRecommendations.some((r) => r.includes("Línea 113")),
+      ).toBe(true);
     });
 
     it("permite usar una plantilla personalizada versionada respetando el contrato (RF-RULE-04)", () => {
@@ -624,7 +760,8 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
         versionNumber: 2,
         summaryTitle: "Orientación Personalizada Versión 2",
         summaryCopy: "Resumen personalizado adaptado a semestre académico.",
-        detailedExplanation: "Detalle con lenguaje empático para época de exámenes.",
+        detailedExplanation:
+          "Detalle con lenguaje empático para época de exámenes.",
         actionRecommendations: ["Pausas activas cada 45 minutos."],
         disclaimer: CLINICAL_EVALUATION_DISCLAIMER,
       };
@@ -638,7 +775,9 @@ describe("Contratos de Motor de Reglas Clínicas y Configuraciones (CM-RUL-002)"
 
       expect(result.templateVersion).toBe(2);
       expect(result.title).toBe("Orientación Personalizada Versión 2");
-      expect(result.actionRecommendations).toEqual(["Pausas activas cada 45 minutos."]);
+      expect(result.actionRecommendations).toEqual([
+        "Pausas activas cada 45 minutos.",
+      ]);
     });
   });
 });

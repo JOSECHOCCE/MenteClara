@@ -18,7 +18,10 @@ const MONOREPO_ROOT = path.resolve(__dirname, "../../..");
 /**
  * Función auxiliar para escanear recursivamente archivos de código fuente
  */
-function scanSourceFiles(dir: string, extensions = [".ts", ".tsx", ".js", ".mjs"]): string[] {
+function scanSourceFiles(
+  dir: string,
+  extensions = [".ts", ".tsx", ".js", ".mjs"],
+): string[] {
   const absoluteDir = path.resolve(MONOREPO_ROOT, dir);
   if (!fs.existsSync(absoluteDir)) return [];
 
@@ -28,10 +31,17 @@ function scanSourceFiles(dir: string, extensions = [".ts", ".tsx", ".js", ".mjs"
     for (const entry of entries) {
       const fullPath = path.join(currentDir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name !== "node_modules" && entry.name !== "dist" && entry.name !== ".next") {
+        if (
+          entry.name !== "node_modules" &&
+          entry.name !== "dist" &&
+          entry.name !== ".next"
+        ) {
           walk(fullPath);
         }
-      } else if (entry.isFile() && extensions.some((ext) => entry.name.endsWith(ext))) {
+      } else if (
+        entry.isFile() &&
+        extensions.some((ext) => entry.name.endsWith(ext))
+      ) {
         results.push(fullPath);
       }
     }
@@ -69,7 +79,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
           if (line.includes("import ") || line.includes("require(")) {
             for (const pattern of forbiddenImports) {
               if (pattern.test(line)) {
-                violations.push(`${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`);
+                violations.push(
+                  `${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`,
+                );
               }
             }
           }
@@ -83,7 +95,12 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
       const uiFiles = scanSourceFiles("packages/ui/src");
       expect(uiFiles.length).toBeGreaterThan(0);
 
-      const forbiddenImports = [/@prisma\/client/, /\bprisma\b/, /@nestjs\//, /\bexpress\b/];
+      const forbiddenImports = [
+        /@prisma\/client/,
+        /\bprisma\b/,
+        /@nestjs\//,
+        /\bexpress\b/,
+      ];
       const violations: string[] = [];
 
       for (const file of uiFiles) {
@@ -94,7 +111,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
           if (line.includes("import ") || line.includes("require(")) {
             for (const pattern of forbiddenImports) {
               if (pattern.test(line)) {
-                violations.push(`${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`);
+                violations.push(
+                  `${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`,
+                );
               }
             }
           }
@@ -119,7 +138,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
           if (line.includes("import ") || line.includes("require(")) {
             for (const pattern of forbiddenImports) {
               if (pattern.test(line)) {
-                violations.push(`${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`);
+                violations.push(
+                  `${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`,
+                );
               }
             }
           }
@@ -144,7 +165,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
           if (line.includes("import ") || line.includes("require(")) {
             for (const pattern of forbiddenImports) {
               if (pattern.test(line)) {
-                violations.push(`${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`);
+                violations.push(
+                  `${path.relative(MONOREPO_ROOT, file)}:${i + 1} -> "${line.trim()}"`,
+                );
               }
             }
           }
@@ -172,7 +195,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
         const content = fs.readFileSync(file, "utf8");
         for (const pattern of forbiddenMutations) {
           if (pattern.test(content)) {
-            violations.push(`${path.relative(MONOREPO_ROOT, file)} contiene mutación prohibida: ${pattern}`);
+            violations.push(
+              `${path.relative(MONOREPO_ROOT, file)} contiene mutación prohibida: ${pattern}`,
+            );
           }
         }
       }
@@ -202,18 +227,30 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
         { name: "Orientación Asistida LLM", path: "apps/api/src/orientation" },
         { name: "Simulador de Conversación", path: "apps/api/src/simulator" },
         { name: "Pases QR y Fichas", path: "apps/api/src/qr" },
-        { name: "Panel Profesional Clínico", path: "apps/api/src/professional" },
+        {
+          name: "Panel Profesional Clínico",
+          path: "apps/api/src/professional",
+        },
         { name: "Biblioteca de Contenido", path: "apps/api/src/content" },
-        { name: "Administración y Métricas", path: "apps/api/src/administration" },
+        {
+          name: "Administración y Métricas",
+          path: "apps/api/src/administration",
+        },
       ];
 
       for (const mod of canonicalModules) {
         const fullPath = path.resolve(MONOREPO_ROOT, mod.path);
-        expect(fs.existsSync(fullPath), `Módulo ${mod.name} en ${mod.path} debe existir`).toBe(true);
+        expect(
+          fs.existsSync(fullPath),
+          `Módulo ${mod.name} en ${mod.path} debe existir`,
+        ).toBe(true);
 
         const files = fs.readdirSync(fullPath);
         const hasController = files.some((f) => f.endsWith(".controller.ts"));
-        expect(hasController, `Módulo ${mod.name} debe contar con al menos un controlador`).toBe(true);
+        expect(
+          hasController,
+          `Módulo ${mod.name} debe contar con al menos un controlador`,
+        ).toBe(true);
       }
     });
   });
@@ -223,7 +260,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
   // ----------------------------------------------------------------------------------------
   describe("3. Cobertura de Endpoints Documentados vs Controladores Reales (Spec S6)", () => {
     it("Spec S6: Los endpoints centrales documentados en 10-api-especificacion-campusmente.md deben existir en controllers", () => {
-      const controllerFiles = scanSourceFiles("apps/api/src", [".controller.ts"]);
+      const controllerFiles = scanSourceFiles("apps/api/src", [
+        ".controller.ts",
+      ]);
       expect(controllerFiles.length).toBeGreaterThanOrEqual(15);
 
       const allControllerContent = controllerFiles
@@ -233,60 +272,196 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
       // Matriz de endpoints centrales documentados
       const documentedEndpoints = [
         // Identidad y autenticación (Docs §7)
-        { method: "Post", path: "auth/register", description: "Registro institucional" },
+        {
+          method: "Post",
+          path: "auth/register",
+          description: "Registro institucional",
+        },
         { method: "Post", path: "auth/login", description: "Inicio de sesión" },
-        { method: "Post", path: "auth/logout", description: "Cierre de sesión" },
-        { method: "Get", path: "auth/me", description: "Sesión activa y perfil" },
+        {
+          method: "Post",
+          path: "auth/logout",
+          description: "Cierre de sesión",
+        },
+        {
+          method: "Get",
+          path: "auth/me",
+          description: "Sesión activa y perfil",
+        },
         { method: "Get", path: "auth/csrf", description: "Token CSRF" },
 
         // Consentimientos (Docs §8)
-        { method: "Get", path: "consents/current", description: "Consentimientos vigentes" },
-        { method: "Post", path: "consents/accept", description: "Aceptación de consentimientos" },
-        { method: "Post", path: "consents/revoke", description: "Revocación de consentimiento" },
+        {
+          method: "Get",
+          path: "consents/current",
+          description: "Consentimientos vigentes",
+        },
+        {
+          method: "Post",
+          path: "consents/accept",
+          description: "Aceptación de consentimientos",
+        },
+        {
+          method: "Post",
+          path: "consents/revoke",
+          description: "Revocación de consentimiento",
+        },
 
         // Instrumentos y Evaluaciones (Docs §9)
-        { method: "Get", path: "instruments", description: "Catálogo de instrumentos activos" },
-        { method: "Post", path: "assessments/drafts", description: "Creación de borrador" },
-        { method: "Patch", path: "assessments/drafts/:id", description: "Guardado incremental" },
-        { method: "Post", path: "assessments/drafts/:id/submit", description: "Envío y evaluación" },
-        { method: "Get", path: "assessments/my-history", description: "Historial de evaluaciones" },
-        { method: "Get", path: "assessments/:id/results", description: "Detalle auditado de resultados" },
+        {
+          method: "Get",
+          path: "instruments",
+          description: "Catálogo de instrumentos activos",
+        },
+        {
+          method: "Post",
+          path: "assessments/drafts",
+          description: "Creación de borrador",
+        },
+        {
+          method: "Patch",
+          path: "assessments/drafts/:id",
+          description: "Guardado incremental",
+        },
+        {
+          method: "Post",
+          path: "assessments/drafts/:id/submit",
+          description: "Envío y evaluación",
+        },
+        {
+          method: "Get",
+          path: "assessments/my-history",
+          description: "Historial de evaluaciones",
+        },
+        {
+          method: "Get",
+          path: "assessments/:id/results",
+          description: "Detalle auditado de resultados",
+        },
 
         // Crisis y Orientación (Docs §10)
-        { method: "Get", path: "crisis/guidance", description: "Guía de crisis y contactos" },
-        { method: "Post", path: "crisis/acknowledgements", description: "Reconocimiento de crisis" },
+        {
+          method: "Get",
+          path: "crisis/guidance",
+          description: "Guía de crisis y contactos",
+        },
+        {
+          method: "Post",
+          path: "crisis/acknowledgements",
+          description: "Reconocimiento de crisis",
+        },
 
         // Contenido y Biblioteca (Docs §11 & §15)
-        { method: "Get", path: "content", description: "Biblioteca de recursos" },
+        {
+          method: "Get",
+          path: "content",
+          description: "Biblioteca de recursos",
+        },
 
         // Simulador y Checklists (Docs §11)
-        { method: "Get", path: "simulator/stages", description: "Etapas del simulador" },
-        { method: "Post", path: "simulator/chat", description: "Interacción de simulador" },
-        { method: "Post", path: "checklists", description: "Creación de checklist" },
+        {
+          method: "Get",
+          path: "simulator/stages",
+          description: "Etapas del simulador",
+        },
+        {
+          method: "Post",
+          path: "simulator/chat",
+          description: "Interacción de simulador",
+        },
+        {
+          method: "Post",
+          path: "checklists",
+          description: "Creación de checklist",
+        },
 
         // Fichas y Pases QR (Docs §12)
-        { method: "Post", path: "preparation-sheets", description: "Ficha de preparación" },
-        { method: "Post", path: "qr-passes/previews", description: "Previsualización voluntaria QR" },
-        { method: "Post", path: "qr-passes", description: "Confirmación y emisión de pase QR" },
-        { method: "Get", path: "qr-passes/mine", description: "Listado de pases propios" },
-        { method: "Get", path: "qr-passes/:id/image", description: "Imagen PNG con no-store" },
-        { method: "Post", path: "qr-passes/:id/revoke", description: "Revocación de pase QR" },
+        {
+          method: "Post",
+          path: "preparation-sheets",
+          description: "Ficha de preparación",
+        },
+        {
+          method: "Post",
+          path: "qr-passes/previews",
+          description: "Previsualización voluntaria QR",
+        },
+        {
+          method: "Post",
+          path: "qr-passes",
+          description: "Confirmación y emisión de pase QR",
+        },
+        {
+          method: "Get",
+          path: "qr-passes/mine",
+          description: "Listado de pases propios",
+        },
+        {
+          method: "Get",
+          path: "qr-passes/:id/image",
+          description: "Imagen PNG con no-store",
+        },
+        {
+          method: "Post",
+          path: "qr-passes/:id/revoke",
+          description: "Revocación de pase QR",
+        },
 
         // Panel Profesional Clínico (Docs §13)
-        { method: "Get", path: "professional/profile", description: "Perfil profesional" },
-        { method: "Get", path: "professional/status", description: "Estado de acceso clínico" },
-        { method: "Post", path: "professional/qr-passes/consult", description: "Consulta de pase QR" },
-        { method: "Post", path: "professional/qr-passes/:id/attend", description: "Atención de pase QR" },
+        {
+          method: "Get",
+          path: "professional/profile",
+          description: "Perfil profesional",
+        },
+        {
+          method: "Get",
+          path: "professional/status",
+          description: "Estado de acceso clínico",
+        },
+        {
+          method: "Post",
+          path: "professional/qr-passes/consult",
+          description: "Consulta de pase QR",
+        },
+        {
+          method: "Post",
+          path: "professional/qr-passes/:id/attend",
+          description: "Atención de pase QR",
+        },
 
         // Orientación Asistida (Docs §14)
-        { method: "Post", path: "orientation/tasks/:taskCode", description: "Orientación LLM explicable" },
+        {
+          method: "Post",
+          path: "orientation/tasks/:taskCode",
+          description: "Orientación LLM explicable",
+        },
 
         // Administración (Docs §16)
-        { method: "Get", path: "admin/users", description: "Gestión de usuarios" },
-        { method: "Get", path: "admin/metrics", description: "Métricas agregadas k>=5" },
-        { method: "Get", path: "admin/audit-events", description: "Eventos de auditoría" },
-        { method: "Get", path: "admin/incidents", description: "Gestión de incidentes" },
-        { method: "Get", path: "admin/settings/:key", description: "Configuración global" },
+        {
+          method: "Get",
+          path: "admin/users",
+          description: "Gestión de usuarios",
+        },
+        {
+          method: "Get",
+          path: "admin/metrics",
+          description: "Métricas agregadas k>=5",
+        },
+        {
+          method: "Get",
+          path: "admin/audit-events",
+          description: "Eventos de auditoría",
+        },
+        {
+          method: "Get",
+          path: "admin/incidents",
+          description: "Gestión de incidentes",
+        },
+        {
+          method: "Get",
+          path: "admin/settings/:key",
+          description: "Configuración global",
+        },
 
         // Salud de Infraestructura
         { method: "Get", path: "health", description: "Endpoint de salud" },
@@ -299,7 +474,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
 
         const hasRoute =
           allControllerContent.includes(ep.path) ||
-          allControllerContent.toLowerCase().includes(cleanRoute.toLowerCase()) ||
+          allControllerContent
+            .toLowerCase()
+            .includes(cleanRoute.toLowerCase()) ||
           allControllerContent.includes(`@${ep.method}(`);
 
         expect(
@@ -311,7 +488,10 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
 
     it("Spec S6: No existen endpoints documentados ausentes sin que figuren como pendiente o alcance diferido", () => {
       // Leer el documento de especificación
-      const apiSpecPath = path.resolve(MONOREPO_ROOT, "docs/10-api-especificacion-campusmente.md");
+      const apiSpecPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/10-api-especificacion-campusmente.md",
+      );
       const apiSpecContent = fs.readFileSync(apiSpecPath, "utf8");
 
       // Buscar si existen endpoints marcados como pendientes
@@ -325,7 +505,9 @@ describe("Comprobación de Arquitectura y Contratos Completos (CM-QAL-006 / Spec
   // ----------------------------------------------------------------------------------------
   describe("4. Lista Diff Contrato-Real Resuelta y Seguridad de Controladores (Spec S6)", () => {
     it("Spec S6: Todos los controladores deben declarar control de acceso explícito (@Roles, @Public o @CurrentUser)", () => {
-      const controllerFiles = scanSourceFiles("apps/api/src", [".controller.ts"]);
+      const controllerFiles = scanSourceFiles("apps/api/src", [
+        ".controller.ts",
+      ]);
       const uncoveredControllers: string[] = [];
 
       for (const file of controllerFiles) {

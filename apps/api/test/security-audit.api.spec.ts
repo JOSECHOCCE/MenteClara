@@ -53,11 +53,16 @@ function createMockExecutionContext(options: {
   headers?: Record<string, any>;
   isPublic?: boolean;
   requiredRoles?: UserRole[];
-  ownershipOptions?: { paramKey?: string; bodyKey?: string; hideExistence?: boolean };
+  ownershipOptions?: {
+    paramKey?: string;
+    bodyKey?: string;
+    hideExistence?: boolean;
+  };
   isClinical?: boolean;
 }): { context: ExecutionContext; reflector: Reflector } {
   const req: any = {
-    user: options.user === null ? undefined : (options.user as AuthenticatedUser),
+    user:
+      options.user === null ? undefined : (options.user as AuthenticatedUser),
     params: options.params || {},
     body: options.body || {},
     query: options.query || {},
@@ -124,14 +129,20 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
       const headers = buildSecurityHeaders({ isProduction: true });
       expect(headers["X-Frame-Options"]).toBe("DENY"); // RNF-SEC-12/CA-02: Prohíbe embebido en iframes
       expect(headers["X-Content-Type-Options"]).toBe("nosniff");
-      expect(headers["Strict-Transport-Security"]).toContain("max-age=31536000");
+      expect(headers["Strict-Transport-Security"]).toContain(
+        "max-age=31536000",
+      );
       expect(headers["Content-Security-Policy"]).toBeDefined();
-      expect(headers["Content-Security-Policy"]).toContain("default-src 'self'");
+      expect(headers["Content-Security-Policy"]).toContain(
+        "default-src 'self'",
+      );
     });
 
     it("RNF-SEC-07: Las cabeceras de caché sensible deben bloquear almacenamiento persistente de datos de salud", () => {
       const cacheHeaders = buildSensitiveCacheHeaders();
-      expect(cacheHeaders["Cache-Control"]).toBe("no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
+      expect(cacheHeaders["Cache-Control"]).toBe(
+        "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+      );
       expect(cacheHeaders["Cache-Control"]).toContain("no-store");
       expect(cacheHeaders["Cache-Control"]).toContain("no-cache");
       expect(cacheHeaders["Pragma"]).toBe("no-cache");
@@ -164,22 +175,27 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
       };
 
       // Intento de acceso a ruta de psicólogo
-      const { context: ctxPsy, reflector: refPsy } = createMockExecutionContext({
-        user: studentUser,
-        isPublic: false,
-        requiredRoles: [UserRole.PSYCHOLOGIST],
-      });
+      const { context: ctxPsy, reflector: refPsy } = createMockExecutionContext(
+        {
+          user: studentUser,
+          isPublic: false,
+          requiredRoles: [UserRole.PSYCHOLOGIST],
+        },
+      );
       const guardPsy = new RolesGuard(refPsy);
       expect(() => guardPsy.canActivate(ctxPsy)).toThrow(ForbiddenException);
 
       // Intento de acceso a ruta de administrador
-      const { context: ctxAdmin, reflector: refAdmin } = createMockExecutionContext({
-        user: studentUser,
-        isPublic: false,
-        requiredRoles: [UserRole.ADMIN],
-      });
+      const { context: ctxAdmin, reflector: refAdmin } =
+        createMockExecutionContext({
+          user: studentUser,
+          isPublic: false,
+          requiredRoles: [UserRole.ADMIN],
+        });
       const guardAdmin = new RolesGuard(refAdmin);
-      expect(() => guardAdmin.canActivate(ctxAdmin)).toThrow(ForbiddenException);
+      expect(() => guardAdmin.canActivate(ctxAdmin)).toThrow(
+        ForbiddenException,
+      );
     });
 
     it("RNF-SEC-03: Cuentas inactivas, suspendidas o no verificadas deben ser bloqueadas", () => {
@@ -197,7 +213,9 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
       });
       const guard = new RolesGuard(reflector);
 
-      expect(() => guard.canActivate(context)).toThrowError(/Cuenta suspendida/);
+      expect(() => guard.canActivate(context)).toThrowError(
+        /Cuenta suspendida/,
+      );
     });
 
     it("RNF-SEC-03/CA-02 & HU-QA-04/CA-02: Administrador no clínico no puede consultar respuestas individuales de cuestionarios", () => {
@@ -215,8 +233,12 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
       });
       const clinicalGuard = new ClinicalPrivacyGuard(reflector);
 
-      expect(() => clinicalGuard.canActivate(context)).toThrow(ForbiddenException);
-      expect(() => clinicalGuard.canActivate(context)).toThrowError(/Privacidad clínica protegida/);
+      expect(() => clinicalGuard.canActivate(context)).toThrow(
+        ForbiddenException,
+      );
+      expect(() => clinicalGuard.canActivate(context)).toThrowError(
+        /Privacidad clínica protegida/,
+      );
     });
 
     it("RNF-SEC-03/CA-03: Psicólogo autenticado y activo sí puede consultar recursos clínicos de pacientes", () => {
@@ -296,7 +318,9 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
       const guard = new OwnershipGuard(reflector);
 
       expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
-      expect(() => guard.canActivate(context)).toThrowError(/Violación de propiedad sobre recurso privado \(IDOR\)/);
+      expect(() => guard.canActivate(context)).toThrowError(
+        /Violación de propiedad sobre recurso privado \(IDOR\)/,
+      );
     });
   });
 
@@ -307,10 +331,15 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
     it("RNF-SEC-07/CA-04: Carga de archivos multipart/form-data debe ser bloqueada terminantemente (415)", () => {
       const guard = new BlockFileUploadsGuard();
       const { context } = createMockExecutionContext({
-        headers: { "content-type": "multipart/form-data; boundary=----WebKitFormBoundary" },
+        headers: {
+          "content-type":
+            "multipart/form-data; boundary=----WebKitFormBoundary",
+        },
       });
 
-      expect(() => guard.canActivate(context)).toThrow(UnsupportedMediaTypeException);
+      expect(() => guard.canActivate(context)).toThrow(
+        UnsupportedMediaTypeException,
+      );
       try {
         guard.canActivate(context);
       } catch (err: any) {
@@ -324,7 +353,9 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
         headers: { "content-type": "application/octet-stream" },
       });
 
-      expect(() => guard.canActivate(context)).toThrow(UnsupportedMediaTypeException);
+      expect(() => guard.canActivate(context)).toThrow(
+        UnsupportedMediaTypeException,
+      );
     });
 
     it("RNF-SEC-07: Peticiones legítimas application/json deben ser autorizadas", () => {
@@ -341,7 +372,8 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
     });
 
     it("RNF-SEC-07/CA-02: escapeHtml neutraliza vectores de inyección XSS en entradas de texto de usuarios", () => {
-      const maliciousInput = "<script>alert('XSS_ATTACK');</script><img src=x onerror=alert(1)>";
+      const maliciousInput =
+        "<script>alert('XSS_ATTACK');</script><img src=x onerror=alert(1)>";
       const escaped = escapeHtml(maliciousInput);
       expect(escaped).not.toContain("<script>");
       expect(escaped).not.toContain("</script>");
@@ -367,7 +399,9 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
 
       // Prueba negativa: Si contuviera PII simulada, assertTokenContainsNoPiiOrHealthData falla
       const badTokenWithEmail = token + "_student@unsch.edu.pe";
-      expect(() => assertTokenContainsNoPiiOrHealthData(badTokenWithEmail)).toThrow();
+      expect(() =>
+        assertTokenContainsNoPiiOrHealthData(badTokenWithEmail),
+      ).toThrow();
     });
 
     it("RNF-SEC-08/CA-02: Cifrado simétrico AES-256-GCM debe autenticar tag y rechazar manipulaciones (tampering)", () => {
@@ -464,7 +498,11 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
 
       const mockHost: any = {
         switchToHttp: () => ({
-          getRequest: () => ({ method: "GET", url: "/assessments", headers: {} }),
+          getRequest: () => ({
+            method: "GET",
+            url: "/assessments",
+            headers: {},
+          }),
           getResponse: () => ({
             setHeader: () => {},
             status: (s: number) => {
@@ -505,7 +543,11 @@ describe("Auditoría de Seguridad Integrada y Privacidad (CM-QAL-005 / Spec S5)"
 
       const mockHost: any = {
         switchToHttp: () => ({
-          getRequest: () => ({ method: "POST", url: "/simulator/chat", headers: {} }),
+          getRequest: () => ({
+            method: "POST",
+            url: "/simulator/chat",
+            headers: {},
+          }),
           getResponse: () => ({
             setHeader: () => {},
             status: (s: number) => {

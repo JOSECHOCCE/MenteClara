@@ -104,10 +104,7 @@ export class QrPassController {
     const imageBuffer = await this.qrPassService.getPassQrImage(user.id, id);
 
     res.setHeader("Content-Type", "image/png");
-    res.setHeader(
-      "Cache-Control",
-      NO_STORE_CACHE_HEADERS["Cache-Control"],
-    );
+    res.setHeader("Cache-Control", NO_STORE_CACHE_HEADERS["Cache-Control"]);
     res.setHeader("Pragma", NO_STORE_CACHE_HEADERS["Pragma"]);
     res.setHeader("Expires", NO_STORE_CACHE_HEADERS["Expires"]);
     res.setHeader("Content-Length", imageBuffer.length.toString());

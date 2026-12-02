@@ -34,32 +34,48 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
       expect(report.isBlocked).toBe(true);
       expect(report.credentialsConfigured).toBe(false);
       expect(report.isMock).toBe(true);
-      expect(report.blockReason).toContain("GEMINI_API_KEY no configurada o es valor placeholder");
+      expect(report.blockReason).toContain(
+        "GEMINI_API_KEY no configurada o es valor placeholder",
+      );
       expect(report.disclaimer).toContain("Credencial ausente = BLOQUEADO");
     });
 
     it("clasifica como BLOQUEADO cuando GEMINI_API_KEY es vacía o placeholder", () => {
-      expect(evaluateLiveIntegrationEnvironment({ apiKey: "" }).status).toBe("BLOQUEADO");
-      expect(evaluateLiveIntegrationEnvironment({ apiKey: "   " }).status).toBe("BLOQUEADO");
-      expect(evaluateLiveIntegrationEnvironment({ apiKey: "placeholder" }).status).toBe("BLOQUEADO");
-      expect(evaluateLiveIntegrationEnvironment({ apiKey: "test-missing" }).status).toBe("BLOQUEADO");
+      expect(evaluateLiveIntegrationEnvironment({ apiKey: "" }).status).toBe(
+        "BLOQUEADO",
+      );
+      expect(evaluateLiveIntegrationEnvironment({ apiKey: "   " }).status).toBe(
+        "BLOQUEADO",
+      );
+      expect(
+        evaluateLiveIntegrationEnvironment({ apiKey: "placeholder" }).status,
+      ).toBe("BLOQUEADO");
+      expect(
+        evaluateLiveIntegrationEnvironment({ apiKey: "test-missing" }).status,
+      ).toBe("BLOQUEADO");
     });
 
     it("impide terminantemente emitir veredicto 'PASS' en entorno bloqueado (Spec S15: 'credencial ausente= BLOQUEADO, no PASS ni resultado inventado')", () => {
       const blockedReport = evaluateLiveIntegrationEnvironment({ apiKey: "" });
 
-      expect(() => assertValidVerificationVerdict(blockedReport, "BLOQUEADO")).not.toThrow();
+      expect(() =>
+        assertValidVerificationVerdict(blockedReport, "BLOQUEADO"),
+      ).not.toThrow();
 
-      expect(() => assertValidVerificationVerdict(blockedReport, "PASS")).toThrow(
-        InvalidVerificationVerdictError,
-      );
-      expect(() => assertValidVerificationVerdict(blockedReport, "PASS")).toThrow(
+      expect(() =>
+        assertValidVerificationVerdict(blockedReport, "PASS"),
+      ).toThrow(InvalidVerificationVerdictError);
+      expect(() =>
+        assertValidVerificationVerdict(blockedReport, "PASS"),
+      ).toThrow(
         /No se puede emitir veredicto 'PASS' ni inventar resultados cuando el entorno de credenciales está 'BLOQUEADO'/,
       );
     });
 
     it("assertLiveEnvironmentNotBlocked lanza LiveEnvironmentBlockedError impidiendo llamadas en vivo ciegas", () => {
-      const blockedReport = evaluateLiveIntegrationEnvironment({ apiKey: undefined });
+      const blockedReport = evaluateLiveIntegrationEnvironment({
+        apiKey: undefined,
+      });
 
       expect(() => assertLiveEnvironmentNotBlocked(blockedReport)).toThrow(
         LiveEnvironmentBlockedError,
@@ -111,44 +127,75 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
       expect(() => assertSafeGeminiPayload(basePayload)).not.toThrow();
 
       // Intento de inyectar identificador de estudiante
-      const dirtyWithStudentId = { ...basePayload, studentId: "std-12345" } as unknown as AllowedGeminiPayload;
-      expect(() => assertSafeGeminiPayload(dirtyWithStudentId)).toThrow(ProhibitedPayloadError);
+      const dirtyWithStudentId = {
+        ...basePayload,
+        studentId: "std-12345",
+      } as unknown as AllowedGeminiPayload;
+      expect(() => assertSafeGeminiPayload(dirtyWithStudentId)).toThrow(
+        ProhibitedPayloadError,
+      );
 
       // Intento de inyectar correo electrónico
-      const dirtyWithEmail = { ...basePayload, email: "estudiante@unsch.edu.pe" } as unknown as AllowedGeminiPayload;
-      expect(() => assertSafeGeminiPayload(dirtyWithEmail)).toThrow(ProhibitedPayloadError);
+      const dirtyWithEmail = {
+        ...basePayload,
+        email: "estudiante@unsch.edu.pe",
+      } as unknown as AllowedGeminiPayload;
+      expect(() => assertSafeGeminiPayload(dirtyWithEmail)).toThrow(
+        ProhibitedPayloadError,
+      );
 
       // Intento de inyectar puntaje clínico PHQ-9
-      const dirtyWithPhq9 = { ...basePayload, phq9Score: 18 } as unknown as AllowedGeminiPayload;
-      expect(() => assertSafeGeminiPayload(dirtyWithPhq9)).toThrow(ProhibitedPayloadError);
+      const dirtyWithPhq9 = {
+        ...basePayload,
+        phq9Score: 18,
+      } as unknown as AllowedGeminiPayload;
+      expect(() => assertSafeGeminiPayload(dirtyWithPhq9)).toThrow(
+        ProhibitedPayloadError,
+      );
 
       // Intento de inyectar diagnóstico
-      const dirtyWithDiagnosis = { ...basePayload, diagnosis: "Depresión mayor" } as unknown as AllowedGeminiPayload;
-      expect(() => assertSafeGeminiPayload(dirtyWithDiagnosis)).toThrow(ProhibitedPayloadError);
+      const dirtyWithDiagnosis = {
+        ...basePayload,
+        diagnosis: "Depresión mayor",
+      } as unknown as AllowedGeminiPayload;
+      expect(() => assertSafeGeminiPayload(dirtyWithDiagnosis)).toThrow(
+        ProhibitedPayloadError,
+      );
 
       // Intento de inyectar token QR
-      const dirtyWithQrToken = { ...basePayload, qrToken: "cm-qr-secret-token" } as unknown as AllowedGeminiPayload;
-      expect(() => assertSafeGeminiPayload(dirtyWithQrToken)).toThrow(ProhibitedPayloadError);
+      const dirtyWithQrToken = {
+        ...basePayload,
+        qrToken: "cm-qr-secret-token",
+      } as unknown as AllowedGeminiPayload;
+      expect(() => assertSafeGeminiPayload(dirtyWithQrToken)).toThrow(
+        ProhibitedPayloadError,
+      );
     });
 
     it("GeminiOrientationAdapter con Spy verifica que el body HTTP enviado contiene 0 campos sensibles", async () => {
       let capturedBody: string | undefined;
-      const fakeHttpClient = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
-        capturedBody = init?.body as string;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            candidates: [
-              {
-                content: {
-                  parts: [{ text: "Explicación institucional segura sin datos sensibles." }],
+      const fakeHttpClient = vi
+        .fn()
+        .mockImplementation(async (_url: string, init?: RequestInit) => {
+          capturedBody = init?.body as string;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: "Explicación institucional segura sin datos sensibles.",
+                      },
+                    ],
+                  },
                 },
-              },
-            ],
-          }),
-        };
-      });
+              ],
+            }),
+          };
+        });
 
       const adapter = new GeminiOrientationAdapter({
         apiKey: "AIzaSyLiveSyntheticKeyForTestingPurposes12345",
@@ -228,7 +275,11 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
 
     it("la emisión y criptografía de pases QR opera sin depender de Gemini", () => {
       const qrKey = Buffer.alloc(32, 7);
-      const encrypted = encryptAes256Gcm("test-encrypted-payload-uns-2026", qrKey, "key-v1");
+      const encrypted = encryptAes256Gcm(
+        "test-encrypted-payload-uns-2026",
+        qrKey,
+        "key-v1",
+      );
 
       expect(encrypted.ciphertext).toBeDefined();
       expect(encrypted.nonce).toBeDefined();
@@ -280,7 +331,9 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
       expect(response.outcome).toBe("FALLBACK");
       expect(response.mode).toBe("FALLBACK");
       expect(response.reasonCode).toBe("PROVIDER_AUTH_ERROR");
-      expect(response.content).toContain("El asistente institucional se encuentra en mantenimiento técnico");
+      expect(response.content).toContain(
+        "El asistente institucional se encuentra en mantenimiento técnico",
+      );
       // Criterio HU-QA-06/CA-02: Ofrece alternativas manuales y recursos
       expect(response.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
       expect(response.suggestedActions).toContain("CONSULT_PROFESSIONAL");
@@ -316,7 +369,11 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
         json: async () => ({
           candidates: [
             {
-              content: { parts: [{ text: "Respuesta del modelo real Gemini 1.5 Flash." }] },
+              content: {
+                parts: [
+                  { text: "Respuesta del modelo real Gemini 1.5 Flash." },
+                ],
+              },
             },
           ],
         }),
@@ -346,23 +403,29 @@ describe("CM-LLM-011 / Spec S15 — Verificación con credenciales reales y mane
     });
 
     it("ejecuta smoke controlado para las 6 tareas autorizadas en modo simulado proveedor real", async () => {
-      const fakeHttpClient = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
-        const body = JSON.parse(init?.body as string);
-        const taskInstruction = body.system_instruction.parts[0].text;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            candidates: [
-              {
-                content: {
-                  parts: [{ text: `[Gemini Live Smoke Response] Procesada instrucción: ${taskInstruction.substring(0, 30)}...` }],
+      const fakeHttpClient = vi
+        .fn()
+        .mockImplementation(async (_url: string, init?: RequestInit) => {
+          const body = JSON.parse(init?.body as string);
+          const taskInstruction = body.system_instruction.parts[0].text;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: `[Gemini Live Smoke Response] Procesada instrucción: ${taskInstruction.substring(0, 30)}...`,
+                      },
+                    ],
+                  },
                 },
-              },
-            ],
-          }),
-        };
-      });
+              ],
+            }),
+          };
+        });
 
       const adapter = new GeminiOrientationAdapter({
         apiKey: "AIzaSyControlledLiveSmokeKey2026",

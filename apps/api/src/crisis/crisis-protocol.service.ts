@@ -95,7 +95,9 @@ export class CrisisProtocolService {
       isActive: c.isActive,
     }));
 
-    const hasValidatedContacts = contacts.some((c) => !c.isDemo && Boolean(c.validatedAt));
+    const hasValidatedContacts = contacts.some(
+      (c) => !c.isDemo && Boolean(c.validatedAt),
+    );
 
     return {
       protocolCode: publishedVersion.protocol.code,
@@ -104,7 +106,8 @@ export class CrisisProtocolService {
       generalGuidance: publishedVersion.generalGuidance,
       immediateSteps: publishedVersion.immediateSteps as string[],
       disclaimer: CANONICAL_CRISIS_DISCLAIMER,
-      contacts: contacts.length > 0 ? contacts : [...CANONICAL_EMERGENCY_CONTACTS],
+      contacts:
+        contacts.length > 0 ? contacts : [...CANONICAL_EMERGENCY_CONTACTS],
       safeResources: [...CANONICAL_SAFE_RETURN_RESOURCES],
       isDemo: publishedVersion.isDemo,
       contactValidation: hasValidatedContacts,
@@ -124,7 +127,9 @@ export class CrisisProtocolService {
    * - En caso de falla catastrófica de base de datos o conectividad, responde incondicionalmente
    *   con STATIC_HARD_FALLBACK_CRISIS_GUIDANCE garantizando alta disponibilidad (RNF-DISP-01/CA-01).
    */
-  async getStudentGuidance(userId: string): Promise<ActiveCrisisGuidanceResponse> {
+  async getStudentGuidance(
+    userId: string,
+  ): Promise<ActiveCrisisGuidanceResponse> {
     let guidance: ActiveCrisisGuidanceResponse;
     try {
       guidance = await this.getActiveProtocol();
@@ -196,7 +201,9 @@ export class CrisisProtocolService {
       },
     });
     if (!protocol) {
-      throw new NotFoundException(`Protocolo de crisis con ID ${id} no encontrado.`);
+      throw new NotFoundException(
+        `Protocolo de crisis con ID ${id} no encontrado.`,
+      );
     }
     return protocol;
   }
@@ -209,7 +216,9 @@ export class CrisisProtocolService {
       where: { code: dto.code },
     });
     if (existing) {
-      throw new ConflictException(`Ya existe un protocolo con el código ${dto.code}.`);
+      throw new ConflictException(
+        `Ya existe un protocolo con el código ${dto.code}.`,
+      );
     }
 
     const protocol = await this.prisma.crisisProtocol.create({
@@ -237,7 +246,9 @@ export class CrisisProtocolService {
                 address: c.address,
                 free: c.free,
                 source: c.source,
-                validatedAt: c.validatedAt ? new Date(c.validatedAt) : undefined,
+                validatedAt: c.validatedAt
+                  ? new Date(c.validatedAt)
+                  : undefined,
                 validatedByUserId: c.validatedByUserId,
                 isDemo: c.isDemo,
                 priorityOrder: c.priorityOrder,
@@ -268,7 +279,11 @@ export class CrisisProtocolService {
   /**
    * Crea una nueva versión para un protocolo existente en estado DRAFT
    */
-  async createVersion(protocolId: string, userId: string, dto: CreateCrisisProtocolVersionDto) {
+  async createVersion(
+    protocolId: string,
+    userId: string,
+    dto: CreateCrisisProtocolVersionDto,
+  ) {
     const protocol = await this.getProtocolById(protocolId);
 
     const maxVersion = protocol.versions.reduce(
@@ -317,16 +332,24 @@ export class CrisisProtocolService {
   /**
    * Edita una versión en estado DRAFT
    */
-  async updateVersion(versionId: string, _userId: string, dto: UpdateCrisisProtocolVersionDto) {
+  async updateVersion(
+    versionId: string,
+    _userId: string,
+    dto: UpdateCrisisProtocolVersionDto,
+  ) {
     const version = await this.prisma.crisisProtocolVersion.findUnique({
       where: { id: versionId },
       include: { contacts: true },
     });
     if (!version) {
-      throw new NotFoundException(`Versión de protocolo ${versionId} no encontrada.`);
+      throw new NotFoundException(
+        `Versión de protocolo ${versionId} no encontrada.`,
+      );
     }
     if (version.status !== CrisisProtocolStatus.DRAFT) {
-      throw new ConflictException("Solo se pueden modificar versiones en estado DRAFT.");
+      throw new ConflictException(
+        "Solo se pueden modificar versiones en estado DRAFT.",
+      );
     }
 
     if (dto.contacts) {
@@ -355,7 +378,9 @@ export class CrisisProtocolService {
                   address: c.address,
                   free: c.free,
                   source: c.source,
-                  validatedAt: c.validatedAt ? new Date(c.validatedAt) : undefined,
+                  validatedAt: c.validatedAt
+                    ? new Date(c.validatedAt)
+                    : undefined,
                   validatedByUserId: c.validatedByUserId,
                   isDemo: c.isDemo,
                   priorityOrder: c.priorityOrder,
@@ -381,10 +406,14 @@ export class CrisisProtocolService {
       where: { id: versionId },
     });
     if (!version) {
-      throw new NotFoundException(`Versión de protocolo ${versionId} no encontrada.`);
+      throw new NotFoundException(
+        `Versión de protocolo ${versionId} no encontrada.`,
+      );
     }
     if (version.status !== CrisisProtocolStatus.DRAFT) {
-      throw new ConflictException("Solo se pueden enviar a revisión versiones en estado DRAFT.");
+      throw new ConflictException(
+        "Solo se pueden enviar a revisión versiones en estado DRAFT.",
+      );
     }
 
     return this.prisma.crisisProtocolVersion.update({
@@ -402,10 +431,14 @@ export class CrisisProtocolService {
       where: { id: versionId },
     });
     if (!version) {
-      throw new NotFoundException(`Versión de protocolo ${versionId} no encontrada.`);
+      throw new NotFoundException(
+        `Versión de protocolo ${versionId} no encontrada.`,
+      );
     }
     if (version.status !== CrisisProtocolStatus.IN_REVIEW) {
-      throw new ConflictException("Solo se pueden aprobar versiones en revisión (IN_REVIEW).");
+      throw new ConflictException(
+        "Solo se pueden aprobar versiones en revisión (IN_REVIEW).",
+      );
     }
 
     return this.prisma.crisisProtocolVersion.update({
@@ -428,13 +461,16 @@ export class CrisisProtocolService {
       include: { contacts: true, protocol: true },
     });
     if (!version) {
-      throw new NotFoundException(`Versión de protocolo ${versionId} no encontrada.`);
+      throw new NotFoundException(
+        `Versión de protocolo ${versionId} no encontrada.`,
+      );
     }
 
     // RF-CRISIS-07 / Verificación de aceptación: Protocolo no revisado no publica
     if (version.status !== CrisisProtocolStatus.APPROVED) {
       throw new BadRequestException(
-        "Protocolo no revisado o no aprobado no puede publicarse. Estado actual: " + version.status,
+        "Protocolo no revisado o no aprobado no puede publicarse. Estado actual: " +
+          version.status,
       );
     }
 
@@ -449,7 +485,8 @@ export class CrisisProtocolService {
 
     if (!validation.valid) {
       throw new BadRequestException(
-        "Protocolo no cumple con los requisitos para publicación: " + validation.errors.join("; "),
+        "Protocolo no cumple con los requisitos para publicación: " +
+          validation.errors.join("; "),
       );
     }
 
@@ -510,7 +547,9 @@ export class CrisisProtocolService {
       where: { id: versionId },
     });
     if (!version) {
-      throw new NotFoundException(`Versión de protocolo ${versionId} no encontrada.`);
+      throw new NotFoundException(
+        `Versión de protocolo ${versionId} no encontrada.`,
+      );
     }
 
     const now = new Date();

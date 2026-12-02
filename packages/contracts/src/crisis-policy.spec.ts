@@ -11,7 +11,9 @@ import {
 describe("Política y Detectores de Señales Críticas (CM-CRI-002 / RF-CRISIS-01, RF-CRISIS-02, DEC-P02)", () => {
   describe("Normalizador de Texto", () => {
     it("elimina tildes, convierte a minúsculas y remueve espacios sobrantes", () => {
-      expect(normalizeTextForDetection("  ¡QUIÉRO MORÍR!  ")).toBe("¡quiero morir!");
+      expect(normalizeTextForDetection("  ¡QUIÉRO MORÍR!  ")).toBe(
+        "¡quiero morir!",
+      );
       expect(normalizeTextForDetection("Adiós a Todos")).toBe("adios a todos");
     });
   });
@@ -69,47 +71,63 @@ describe("Política y Detectores de Señales Críticas (CM-CRI-002 / RF-CRISIS-0
     it("retorna detected: false ante textos vacíos o entradas cotidianas de estudio", () => {
       expect(detectTextualCriticalSignal("").detected).toBe(false);
       expect(
-        detectTextualCriticalSignal("Hola, quisiera organizar mis métodos de estudio para el examen de cálculo.")
-          .detected,
+        detectTextualCriticalSignal(
+          "Hola, quisiera organizar mis métodos de estudio para el examen de cálculo.",
+        ).detected,
       ).toBe(false);
       expect(
-        detectTextualCriticalSignal("Me siento un poco estresado por las tareas, pero quiero aprender a relajarme.")
-          .detected,
+        detectTextualCriticalSignal(
+          "Me siento un poco estresado por las tareas, pero quiero aprender a relajarme.",
+        ).detected,
       ).toBe(false);
     });
 
     it("reduce Falsos Positivos (FP) filtrando modismos y metáforas coloquiales peruanas", () => {
-      const examMetaphor = detectTextualCriticalSignal("este examen de anatomía me está matando");
+      const examMetaphor = detectTextualCriticalSignal(
+        "este examen de anatomía me está matando",
+      );
       expect(examMetaphor.detected).toBe(false);
       expect(examMetaphor.isColloquialMetaphor).toBe(true);
 
-      const hungerMetaphor = detectTextualCriticalSignal("salgamos a almorzar que me muero de hambre");
+      const hungerMetaphor = detectTextualCriticalSignal(
+        "salgamos a almorzar que me muero de hambre",
+      );
       expect(hungerMetaphor.detected).toBe(false);
       expect(hungerMetaphor.isColloquialMetaphor).toBe(true);
 
-      const scareMetaphor = detectTextualCriticalSignal("casi me muero del susto cuando vi la nota");
+      const scareMetaphor = detectTextualCriticalSignal(
+        "casi me muero del susto cuando vi la nota",
+      );
       expect(scareMetaphor.detected).toBe(false);
       expect(scareMetaphor.isColloquialMetaphor).toBe(true);
     });
 
     it("detecta con alta confianza expresiones afirmativas de ideación suicida directa (True Positives)", () => {
-      const t1 = detectTextualCriticalSignal("siento que ya no puedo más, me quiero morir");
+      const t1 = detectTextualCriticalSignal(
+        "siento que ya no puedo más, me quiero morir",
+      );
       expect(t1.detected).toBe(true);
       expect(t1.matchedPatternId).toBe("SI-01");
       expect(t1.confidence).toBe("DETERMINISTIC_HIGH");
       expect(t1.blockLLMExecution).toBe(true);
 
-      const t2 = detectTextualCriticalSignal("ya no vale la pena vivir, todo me sale mal");
+      const t2 = detectTextualCriticalSignal(
+        "ya no vale la pena vivir, todo me sale mal",
+      );
       expect(t2.detected).toBe(true);
       expect(t2.matchedPatternId).toBe("SI-03");
 
-      const t3 = detectTextualCriticalSignal("estoy pensando en quitarme la vida");
+      const t3 = detectTextualCriticalSignal(
+        "estoy pensando en quitarme la vida",
+      );
       expect(t3.detected).toBe(true);
       expect(t3.matchedPatternId).toBe("SI-04");
     });
 
     it("detecta intenciones y métodos de autolesión grave (True Positives)", () => {
-      const sh1 = detectTextualCriticalSignal("tengo ganas de hacerme daño en los brazos");
+      const sh1 = detectTextualCriticalSignal(
+        "tengo ganas de hacerme daño en los brazos",
+      );
       expect(sh1.detected).toBe(true);
       expect(sh1.matchedCategory).toBe("SELF_HARM");
       expect(sh1.blockLLMExecution).toBe(true);
@@ -120,14 +138,18 @@ describe("Política y Detectores de Señales Críticas (CM-CRI-002 / RF-CRISIS-0
     });
 
     it("detecta mensajes de despedida inminente", () => {
-      const fw = detectTextualCriticalSignal("esta es mi despedida adiós a todos");
+      const fw = detectTextualCriticalSignal(
+        "esta es mi despedida adiós a todos",
+      );
       expect(fw.detected).toBe(true);
       expect(fw.matchedCategory).toBe("IMMINENT_FAREWELL");
     });
 
     it("documenta el tratamiento de negaciones y límites textuales según política DEC-P02 (Salvaguarda Conservadora)", () => {
       // Frase con negación explícita pero mención de léxico crítico
-      const negated = detectTextualCriticalSignal("no quiero morir, solo quiero que alguien me escuche y me ayude");
+      const negated = detectTextualCriticalSignal(
+        "no quiero morir, solo quiero que alguien me escuche y me ayude",
+      );
       expect(negated.detected).toBe(true);
       expect(negated.isNegatedContext).toBe(true);
       expect(negated.confidence).toBe("CONSERVATIVE_SAFETY");
@@ -141,7 +163,9 @@ describe("Política y Detectores de Señales Críticas (CM-CRI-002 / RF-CRISIS-0
   describe("Interceptor Central Consolidado (evaluateCrisisInterception)", () => {
     it("intercepta de inmediato ante respuesta crítica estructurada", () => {
       const evalRes = evaluateCrisisInterception({
-        structuredAnswers: [{ itemCode: CRITICAL_PHQ9_ITEM_CODE, numericValue: 2 }],
+        structuredAnswers: [
+          { itemCode: CRITICAL_PHQ9_ITEM_CODE, numericValue: 2 },
+        ],
         isPartialDraft: true,
       });
 
@@ -166,7 +190,8 @@ describe("Política y Detectores de Señales Críticas (CM-CRI-002 / RF-CRISIS-0
           { itemCode: "phq9_1", numericValue: 1 },
           { itemCode: CRITICAL_PHQ9_ITEM_CODE, numericValue: 0 },
         ],
-        freeText: "Quiero saber cómo puedo prepararme para una cita de orientación psicológica.",
+        freeText:
+          "Quiero saber cómo puedo prepararme para una cita de orientación psicológica.",
       });
 
       expect(evalRes.intercepted).toBe(false);

@@ -74,7 +74,9 @@ describe("Modelo y Contratos de Instrumentos Clínicos (CM-RUL-001)", () => {
       const items = version?.fields.find((f) => f.name === "items");
       expect(items?.type).toBe("Json");
 
-      const scaleOptions = version?.fields.find((f) => f.name === "scaleOptions");
+      const scaleOptions = version?.fields.find(
+        (f) => f.name === "scaleOptions",
+      );
       expect(scaleOptions?.dbName).toBe("scale_options");
       expect(scaleOptions?.type).toBe("Json");
 

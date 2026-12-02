@@ -76,7 +76,10 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
         update: async () => ({}),
       },
       auditEvent: {
-        create: async (args: any) => ({ id: "audit-" + Date.now(), ...args.data }),
+        create: async (args: any) => ({
+          id: "audit-" + Date.now(),
+          ...args.data,
+        }),
       },
       $transaction: async (cb: any) => cb(mockPrisma),
     };
@@ -101,7 +104,10 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
   it("1. Genera explicación orientativa para PHQ-9 MINIMAL sin tecnicismos ni diagnósticos (RF-RULE-03)", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "PHQ9",
@@ -126,7 +132,10 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
   it("2. Incorpora sección de crisisGuidance cuando criticalSignalDetected es true (HU-EVAL-05)", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "PHQ9",
@@ -147,7 +156,10 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
   it("3. Genera explicación orientativa para GAD-7 MODERATE con pautas de relajación (RF-RULE-04)", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "GAD7",
@@ -165,7 +177,10 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
   it("4. Genera explicación orientativa para GAD-7 CRITICAL con recomendaciones de atención especializada (RF-RULE-04)", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "GAD7",
@@ -177,13 +192,20 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
     expect(res.body.instrumentCode).toBe("GAD7");
     expect(res.body.severityLevel).toBe(OrientationLevel.CRITICAL);
     expect(res.body.title).toBe("Nivel de ansiedad severo");
-    expect(res.body.actionRecommendations.some((r: string) => r.includes("Línea 113"))).toBe(true);
+    expect(
+      res.body.actionRecommendations.some((r: string) =>
+        r.includes("Línea 113"),
+      ),
+    ).toBe(true);
   });
 
   it("5. Rechaza con 400 Bad Request si el código de instrumento es inválido", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "INVALID_INST",
@@ -192,15 +214,24 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
       });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
     expect(res.body.error?.fieldErrors).toBeDefined();
-    expect(res.body.error.fieldErrors.some((fe: any) => fe.field === "instrumentCode")).toBe(true);
+    expect(
+      res.body.error.fieldErrors.some(
+        (fe: any) => fe.field === "instrumentCode",
+      ),
+    ).toBe(true);
   });
 
   it("6. Rechaza con 400 Bad Request si falta el nivel de severidad", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "PHQ9",
@@ -208,13 +239,18 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
       });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
   });
 
   it("7. Rechaza con 400 Bad Request si el puntaje total es negativo", async () => {
     const res = await request(app.getHttpServer())
       .post("/evaluations/explain")
-      .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+      .set("Cookie", [
+        `${COOKIE_NAMES.SESSION}=${studentToken}`,
+        `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+      ])
       .set(CSRF_HEADER_NAME, validCsrfToken)
       .send({
         instrumentCode: "PHQ9",
@@ -223,8 +259,12 @@ describe("Clasificación y Explicación con Plantillas Versionadas API (CM-RUL-0
       });
 
     expect(res.status).toBe(400);
-    expect(res.body.error?.message || res.body.message).toContain("Fallo de validación");
-    expect(res.body.error.fieldErrors.some((fe: any) => fe.field === "totalScore")).toBe(true);
+    expect(res.body.error?.message || res.body.message).toContain(
+      "Fallo de validación",
+    );
+    expect(
+      res.body.error.fieldErrors.some((fe: any) => fe.field === "totalScore"),
+    ).toBe(true);
   });
 
   it("8. Rechaza con 401 Unauthorized para peticiones no autenticadas", async () => {

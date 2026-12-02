@@ -13,5 +13,3 @@ export * from "./dto/admin-user.dto.js";
 export * from "./dto/password-reset.dto.js";
 export * from "./dto/consent.dto.js";
 export * from "./email/index.js";
-
-

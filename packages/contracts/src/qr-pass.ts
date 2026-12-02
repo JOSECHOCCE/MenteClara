@@ -67,8 +67,8 @@ export const PASS_FORBIDDEN_SECRET_FIELDS = PREVIEW_FORBIDDEN_TOKEN_FIELDS;
  */
 export const NO_STORE_CACHE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, private",
-  "Pragma": "no-cache",
-  "Expires": "0",
+  Pragma: "no-cache",
+  Expires: "0",
 } as const;
 
 /**
@@ -205,7 +205,9 @@ export interface QrPreviewPolicyNotice {
 /**
  * Valida que una previsualización esté estrictamente aislada y no contenga tokens ni secretos (S2).
  */
-export function assertPreviewHasNoToken(preview: Record<string, unknown>): void {
+export function assertPreviewHasNoToken(
+  preview: Record<string, unknown>,
+): void {
   if (!preview || typeof preview !== "object") return;
 
   const checkObject = (obj: Record<string, unknown>, path = ""): void => {
@@ -220,8 +222,16 @@ export function assertPreviewHasNoToken(preview: Record<string, unknown>): void 
         );
       }
       const val = obj[key];
-      if (val && typeof val === "object" && !Array.isArray(val) && !(val instanceof Date)) {
-        checkObject(val as Record<string, unknown>, path ? `${path}.${key}` : key);
+      if (
+        val &&
+        typeof val === "object" &&
+        !Array.isArray(val) &&
+        !(val instanceof Date)
+      ) {
+        checkObject(
+          val as Record<string, unknown>,
+          path ? `${path}.${key}` : key,
+        );
       }
     }
   };
@@ -233,7 +243,9 @@ export function assertPreviewHasNoToken(preview: Record<string, unknown>): void 
  * Valida que una vista de Pase QR (detalle o listado) no exponga material criptográfico secreto (CM-QRP-008 / S8).
  * S8: StudentB no ve lista/detalle; estados calculados; respuesta no expone material secreto.
  */
-export function assertPassHasNoSecretMaterial(pass: Record<string, unknown>): void {
+export function assertPassHasNoSecretMaterial(
+  pass: Record<string, unknown>,
+): void {
   if (!pass || typeof pass !== "object") return;
 
   const checkObject = (obj: Record<string, unknown>, path = ""): void => {
@@ -248,8 +260,16 @@ export function assertPassHasNoSecretMaterial(pass: Record<string, unknown>): vo
         );
       }
       const val = obj[key];
-      if (val && typeof val === "object" && !Array.isArray(val) && !(val instanceof Date)) {
-        checkObject(val as Record<string, unknown>, path ? `${path}.${key}` : key);
+      if (
+        val &&
+        typeof val === "object" &&
+        !Array.isArray(val) &&
+        !(val instanceof Date)
+      ) {
+        checkObject(
+          val as Record<string, unknown>,
+          path ? `${path}.${key}` : key,
+        );
       }
     }
   };
@@ -382,10 +402,7 @@ export function assertValidQrPassTransition(
       QrPassStatus.REVOKED,
       QrPassStatus.EXPIRED,
     ],
-    [QrPassStatus.CONSULTED]: [
-      QrPassStatus.REVOKED,
-      QrPassStatus.EXPIRED,
-    ],
+    [QrPassStatus.CONSULTED]: [QrPassStatus.REVOKED, QrPassStatus.EXPIRED],
     // Estados terminales: REVOKED nunca vuelve ACTIVE ni deriva a EXPIRED para borrar revocación
     [QrPassStatus.REVOKED]: [],
     [QrPassStatus.EXPIRED]: [],
@@ -501,14 +518,10 @@ export function assertPassUsable(
 ): void {
   const effectiveStatus = resolveQrPassStatus(pass, now);
   if (effectiveStatus === QrPassStatus.REVOKED) {
-    throw new Error(
-      "QR_PASS_REVOKED: Este pase ya no está disponible.",
-    );
+    throw new Error("QR_PASS_REVOKED: Este pase ya no está disponible.");
   }
   if (effectiveStatus === QrPassStatus.EXPIRED) {
-    throw new Error(
-      "QR_PASS_EXPIRED: Este pase ya no está vigente.",
-    );
+    throw new Error("QR_PASS_EXPIRED: Este pase ya no está vigente.");
   }
 }
 
@@ -531,14 +544,20 @@ export function assertCanRevokeQrPass(
   }
 
   // Si ya expiró en BD o por reloj
-  if (pass.status === QrPassStatus.EXPIRED || isQrPassExpired(pass.expiresAt, now)) {
+  if (
+    pass.status === QrPassStatus.EXPIRED ||
+    isQrPassExpired(pass.expiresAt, now)
+  ) {
     throw new Error(
       "CANNOT_REVOKE_EXPIRED_PASS: No se puede revocar un pase QR que ya ha expirado.",
     );
   }
 
   // Validar si la transición desde el estado actual hacia REVOKED es legal
-  assertValidQrPassTransition(pass.status as QrPassStatus, QrPassStatus.REVOKED);
+  assertValidQrPassTransition(
+    pass.status as QrPassStatus,
+    QrPassStatus.REVOKED,
+  );
 }
 
 /**
@@ -555,7 +574,10 @@ export function buildProjectionFromSources(
   for (const field of fields) {
     switch (field) {
       case QrShareableField.ORIENTATION_LEVEL:
-        if (!input.assessmentResult || !input.assessmentResult.orientationLevel) {
+        if (
+          !input.assessmentResult ||
+          !input.assessmentResult.orientationLevel
+        ) {
           throw new Error(
             "ASSESSMENT_RESULT_UNAVAILABLE: Cannot include ORIENTATION_LEVEL without an approved assessment result (DOC-22 §121)",
           );
@@ -569,7 +591,9 @@ export function buildProjectionFromSources(
           input.preparationSheet?.selectedTopicIds &&
           input.preparationSheet.selectedTopicIds.length > 0
         ) {
-          projection.selectedTopics = [...input.preparationSheet.selectedTopicIds];
+          projection.selectedTopics = [
+            ...input.preparationSheet.selectedTopicIds,
+          ];
           contentCount++;
         }
         break;

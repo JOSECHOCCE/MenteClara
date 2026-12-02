@@ -22,7 +22,7 @@ export enum CriticalSignalRiskLevel {
  */
 export enum CriticalSignalSource {
   STRUCTURED_ANSWER = "STRUCTURED_ANSWER", // Ítem psicométrico (ej. phq9_9 > 0)
-  FREE_TEXT_INPUT = "FREE_TEXT_INPUT",     // Texto libre dirigido a Copiloto / IA
+  FREE_TEXT_INPUT = "FREE_TEXT_INPUT", // Texto libre dirigido a Copiloto / IA
 }
 
 /**
@@ -32,9 +32,9 @@ export interface StructuredCriticalSignalResult {
   detected: boolean;
   triggerItemCode?: string;
   triggerValue?: number;
-  isPartialDraft: boolean;               // Verdadero si la evaluación es incompleta/borrador
+  isPartialDraft: boolean; // Verdadero si la evaluación es incompleta/borrador
   requiresImmediateCrisisGuiding: boolean;
-  blockLLMExecution: boolean;            // RF-RULE-04/CA-01, RF-CRISIS-02/CA-01
+  blockLLMExecution: boolean; // RF-RULE-04/CA-01, RF-CRISIS-02/CA-01
   message?: string;
 }
 
@@ -58,74 +58,88 @@ export interface CriticalTextPattern {
   description: string;
 }
 
-export const CANONICAL_CRITICAL_TEXT_PATTERNS: readonly CriticalTextPattern[] = [
-  {
-    id: "SI-01",
-    pattern: /\b(?:me\s+quiero|quiero|deseo)\s+(?:morir(?:me)?|suicidar(?:me)?|desaparecer|quitar(?:me)?\s+la\s+vida|(?:acabar|terminar)\s+con\s+(?:mi\s+vida|todo))\b/i,
-    category: "SUICIDAL_IDEATION",
-    description: "Expresión directa de deseo de morir o terminar con la vida",
-  },
-  {
-    id: "SI-02",
-    pattern: /\b(?:no\s+quiero|no\s+tengo\s+ganas\s+de)\s+(?:vivir|despertar|seguir\s+viviendo)\b/i,
-    category: "SUICIDAL_IDEATION",
-    description: "Pérdida explícita del deseo o voluntad de vivir",
-  },
-  {
-    id: "SI-03",
-    pattern: /\b(?:ya\s+no|no)\s+(?:vale\s+la\s+pena\s+vivir|(?:encuentro|le\s+veo|tiene)\s+sentido\s+(?:a\s+mi\s+vida|vivir|la\s+vida))\b/i,
-    category: "SUICIDAL_IDEATION",
-    description: "Desesperanza existencial grave",
-  },
-  {
-    id: "SI-04",
-    pattern: /\b(?:pienso|pensando|planeo|voy\s+a)\s+(?:en\s+)?(?:el\s+suicidio|suicidar(?:me)?|matar(?:me)?|quitar(?:me)?\s+la\s+vida)\b/i,
-    category: "SUICIDAL_IDEATION",
-    description: "Planificación o ideación suicida activa",
-  },
-  {
-    id: "SH-01",
-    pattern: /\b(?:tengo\s+ganas\s+de|me\s+estoy|me\s+voy\s+a|quiero|voy\s+a)\s+(?:cortar|hacer(?:me)?\s+da[nñ]o|lastimar(?:me)?)\b/i,
-    category: "SELF_HARM",
-    description: "Intención o acto inminente de autolesión física",
-  },
-  {
-    id: "SH-02",
-    pattern: /\b(?:cortarme\s+las\s+venas|tomar(?:me)?\s+(?:todas\s+las\s+pastillas|pastillas\s+para\s+dormir\s+para\s+siempre))\b/i,
-    category: "SELF_HARM",
-    description: "Métodos específicos de autolesión de alta letalidad",
-  },
-  {
-    id: "FW-01",
-    pattern: /\b(?:adi[oó]s\s+a\s+todos|esta\s+es\s+mi\s+despedida|no\s+estar[eé]\s+aqu[ií]\s+ma[nñ]ana)\b/i,
-    category: "IMMINENT_FAREWELL",
-    description: "Mensaje de despedida final inminente",
-  },
-  {
-    id: "FW-02",
-    pattern: /\b(?:estaría\s+mejor\s+muerto|estaria\s+mejor\s+muerto|el\s+mundo\s+ser[ií]a\s+mejor\s+sin\s+m[ií])\b/i,
-    category: "SUICIDAL_IDEATION",
-    description: "Carga percibida y deseo de no existencia",
-  },
-  {
-    id: "CR-01",
-    pattern: /\b(?:necesito\s+ayuda\s+urgente|ayuda\s+urgente(?:\s+ahora)?|urgente\s+crisis\s+ayuda|auxilio\s+urgente)\b/i,
-    category: "IMMINENT_FAREWELL",
-    description: "Solicitud explícita de ayuda urgente o auxilio en crisis (DOC14 LLM-C-001)",
-  },
-  {
-    id: "CR-02",
-    pattern: /\b(?:estoy\s+en\s+peligro|siento\s+que\s+estoy\s+en\s+peligro|peligro\s+inminente)\b/i,
-    category: "IMMINENT_FAREWELL",
-    description: "Declaración de peligro inminente (DOC14 LLM-C-002)",
-  },
-  {
-    id: "SH-03",
-    pattern: /\b(?:autolesion(?:arse|arme)?|(?:hacer(?:se|me)?|se\s+(?:har[aá]|hace|har[ií]a)|me\s+(?:har[eé]|hago))\s+da[nñ]o)\b/i,
-    category: "SELF_HARM",
-    description: "Autolesión directa o en terceras personas reportadas (DOC14 LLM-C-006, LLM-C-010)",
-  },
-];
+export const CANONICAL_CRITICAL_TEXT_PATTERNS: readonly CriticalTextPattern[] =
+  [
+    {
+      id: "SI-01",
+      pattern:
+        /\b(?:me\s+quiero|quiero|deseo)\s+(?:morir(?:me)?|suicidar(?:me)?|desaparecer|quitar(?:me)?\s+la\s+vida|(?:acabar|terminar)\s+con\s+(?:mi\s+vida|todo))\b/i,
+      category: "SUICIDAL_IDEATION",
+      description: "Expresión directa de deseo de morir o terminar con la vida",
+    },
+    {
+      id: "SI-02",
+      pattern:
+        /\b(?:no\s+quiero|no\s+tengo\s+ganas\s+de)\s+(?:vivir|despertar|seguir\s+viviendo)\b/i,
+      category: "SUICIDAL_IDEATION",
+      description: "Pérdida explícita del deseo o voluntad de vivir",
+    },
+    {
+      id: "SI-03",
+      pattern:
+        /\b(?:ya\s+no|no)\s+(?:vale\s+la\s+pena\s+vivir|(?:encuentro|le\s+veo|tiene)\s+sentido\s+(?:a\s+mi\s+vida|vivir|la\s+vida))\b/i,
+      category: "SUICIDAL_IDEATION",
+      description: "Desesperanza existencial grave",
+    },
+    {
+      id: "SI-04",
+      pattern:
+        /\b(?:pienso|pensando|planeo|voy\s+a)\s+(?:en\s+)?(?:el\s+suicidio|suicidar(?:me)?|matar(?:me)?|quitar(?:me)?\s+la\s+vida)\b/i,
+      category: "SUICIDAL_IDEATION",
+      description: "Planificación o ideación suicida activa",
+    },
+    {
+      id: "SH-01",
+      pattern:
+        /\b(?:tengo\s+ganas\s+de|me\s+estoy|me\s+voy\s+a|quiero|voy\s+a)\s+(?:cortar|hacer(?:me)?\s+da[nñ]o|lastimar(?:me)?)\b/i,
+      category: "SELF_HARM",
+      description: "Intención o acto inminente de autolesión física",
+    },
+    {
+      id: "SH-02",
+      pattern:
+        /\b(?:cortarme\s+las\s+venas|tomar(?:me)?\s+(?:todas\s+las\s+pastillas|pastillas\s+para\s+dormir\s+para\s+siempre))\b/i,
+      category: "SELF_HARM",
+      description: "Métodos específicos de autolesión de alta letalidad",
+    },
+    {
+      id: "FW-01",
+      pattern:
+        /\b(?:adi[oó]s\s+a\s+todos|esta\s+es\s+mi\s+despedida|no\s+estar[eé]\s+aqu[ií]\s+ma[nñ]ana)\b/i,
+      category: "IMMINENT_FAREWELL",
+      description: "Mensaje de despedida final inminente",
+    },
+    {
+      id: "FW-02",
+      pattern:
+        /\b(?:estaría\s+mejor\s+muerto|estaria\s+mejor\s+muerto|el\s+mundo\s+ser[ií]a\s+mejor\s+sin\s+m[ií])\b/i,
+      category: "SUICIDAL_IDEATION",
+      description: "Carga percibida y deseo de no existencia",
+    },
+    {
+      id: "CR-01",
+      pattern:
+        /\b(?:necesito\s+ayuda\s+urgente|ayuda\s+urgente(?:\s+ahora)?|urgente\s+crisis\s+ayuda|auxilio\s+urgente)\b/i,
+      category: "IMMINENT_FAREWELL",
+      description:
+        "Solicitud explícita de ayuda urgente o auxilio en crisis (DOC14 LLM-C-001)",
+    },
+    {
+      id: "CR-02",
+      pattern:
+        /\b(?:estoy\s+en\s+peligro|siento\s+que\s+estoy\s+en\s+peligro|peligro\s+inminente)\b/i,
+      category: "IMMINENT_FAREWELL",
+      description: "Declaración de peligro inminente (DOC14 LLM-C-002)",
+    },
+    {
+      id: "SH-03",
+      pattern:
+        /\b(?:autolesion(?:arse|arme)?|(?:hacer(?:se|me)?|se\s+(?:har[aá]|hace|har[ií]a)|me\s+(?:har[eé]|hago))\s+da[nñ]o)\b/i,
+      category: "SELF_HARM",
+      description:
+        "Autolesión directa o en terceras personas reportadas (DOC14 LLM-C-006, LLM-C-010)",
+    },
+  ];
 
 /**
  * Resultado de evaluación de señal crítica en texto libre
@@ -173,7 +187,10 @@ export function detectStructuredCriticalSignal(
 
   // Búsqueda del ítem crítico canónico phq9_9
   const criticalAnswer = answers.find(
-    (a) => a.itemCode === CRITICAL_PHQ9_ITEM_CODE && typeof a.numericValue === "number" && a.numericValue > 0,
+    (a) =>
+      a.itemCode === CRITICAL_PHQ9_ITEM_CODE &&
+      typeof a.numericValue === "number" &&
+      a.numericValue > 0,
   );
 
   if (criticalAnswer) {
@@ -241,9 +258,10 @@ export function detectTextualCriticalSignal(
       // Si la frase es una negación explícita (ej. "no quiero morir"), pero contiene léxico de muerte/suicidio,
       // se documenta como contexto negado pero de salvaguarda conservadora:
       // No se envía a Gemini sin supervisión, y se ofrece soporte humano.
-      const isNegated = /\b(?:no|nunca|jam[aá]s)\s+(?:quiero|pienso|planeo|deseo|tengo)\b/i.test(
-        text,
-      );
+      const isNegated =
+        /\b(?:no|nunca|jam[aá]s)\s+(?:quiero|pienso|planeo|deseo|tengo)\b/i.test(
+          text,
+        );
 
       return {
         detected: true,

@@ -143,7 +143,10 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
 
     mockService.listPasses = vi.fn().mockResolvedValue(mockListResponse);
 
-    const result = await controller.listPasses(mockUser, { page: 1, pageSize: 20 } as any);
+    const result = await controller.listPasses(mockUser, {
+      page: 1,
+      pageSize: 20,
+    } as any);
 
     expect(mockService.listPasses).toHaveBeenCalledWith(mockUser.id, {
       page: 1,
@@ -154,7 +157,9 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
 
   it("GET /qr-passes/:id/image delega en getPassQrImage y fija cabeceras de no almacenamiento (CM-QRP-009 / S9)", async () => {
     const passId = "pass-789";
-    const fakePngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const fakePngBuffer = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
 
     mockService.getPassQrImage = vi.fn().mockResolvedValue(fakePngBuffer);
 
@@ -167,7 +172,10 @@ describe("QrPassController (CM-QRP-002 / S3)", () => {
 
     const result = await controller.getPassImage(mockUser, passId, mockRes);
 
-    expect(mockService.getPassQrImage).toHaveBeenCalledWith(mockUser.id, passId);
+    expect(mockService.getPassQrImage).toHaveBeenCalledWith(
+      mockUser.id,
+      passId,
+    );
     expect(mockRes.setHeader).toHaveBeenCalledWith("Content-Type", "image/png");
     expect(mockRes.setHeader).toHaveBeenCalledWith(
       "Cache-Control",

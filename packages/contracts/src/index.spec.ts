@@ -1464,9 +1464,13 @@ describe("@campusmente/contracts - Contratos de Dominio Puros", () => {
     it("debe generar payload de mantenimiento preservando incondicionalmente los canales oficiales de emergencia", () => {
       const payload = createMaintenanceStatusPayload();
       expect(payload.maintenance).toBe(true);
-      expect(payload.clinicalNotice).toBe(CANONICAL_MAINTENANCE_CLINICAL_NOTICE);
+      expect(payload.clinicalNotice).toBe(
+        CANONICAL_MAINTENANCE_CLINICAL_NOTICE,
+      );
       expect(payload.emergencyContacts.length).toBeGreaterThanOrEqual(4);
-      expect(payload.emergencyContacts.some((c) => c.phone.includes("113"))).toBe(true);
+      expect(
+        payload.emergencyContacts.some((c) => c.phone.includes("113")),
+      ).toBe(true);
     });
   });
 });

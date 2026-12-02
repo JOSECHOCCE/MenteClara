@@ -58,7 +58,8 @@ export class ProfessionalService {
       assertProfessionalAuthorized(user);
     } catch (error: any) {
       throw new ForbiddenException(
-        error?.message || "Acceso denegado: Se requiere rol de Psicólogo autorizado.",
+        error?.message ||
+          "Acceso denegado: Se requiere rol de Psicólogo autorizado.",
       );
     }
 
@@ -95,7 +96,8 @@ export class ProfessionalService {
       assertProfessionalAuthorized(liveUser);
     } catch (error: any) {
       throw new ForbiddenException(
-        error?.message || "Acceso denegado: Se requiere rol de Psicólogo autorizado.",
+        error?.message ||
+          "Acceso denegado: Se requiere rol de Psicólogo autorizado.",
       );
     }
 
@@ -125,12 +127,15 @@ export class ProfessionalService {
   /**
    * Verifica si el usuario cuenta con acceso profesional habilitado.
    */
-  async checkAccess(user: AuthenticatedUser): Promise<ProfessionalAccessCheckDto> {
+  async checkAccess(
+    user: AuthenticatedUser,
+  ): Promise<ProfessionalAccessCheckDto> {
     try {
       assertProfessionalAuthorized(user);
     } catch (error: any) {
       throw new ForbiddenException(
-        error?.message || "Acceso denegado: Se requiere rol de Psicólogo autorizado.",
+        error?.message ||
+          "Acceso denegado: Se requiere rol de Psicólogo autorizado.",
       );
     }
 
@@ -342,30 +347,32 @@ export class ProfessionalService {
       limit: options?.limit ?? 50,
     });
 
-    const minimizedLogs: MinimizedQrPassAuditDto[] = rawEvents.map((evt: any) => {
-      const meta = (evt.metadata as Record<string, unknown>) ?? {};
-      const category =
-        (meta.category as string) ??
-        (evt.outcome === "SUCCESS" ? "SUCCESS" : "FAILED");
+    const minimizedLogs: MinimizedQrPassAuditDto[] = rawEvents.map(
+      (evt: any) => {
+        const meta = (evt.metadata as Record<string, unknown>) ?? {};
+        const category =
+          (meta.category as string) ??
+          (evt.outcome === "SUCCESS" ? "SUCCESS" : "FAILED");
 
-      const record: MinimizedQrPassAuditDto = {
-        id: evt.id,
-        action: evt.action,
-        entityType: evt.entityType,
-        entityId: evt.entityId ?? null,
-        actorId: evt.actorId ?? null,
-        actorRole: evt.actorRole ?? null,
-        outcome: evt.outcome,
-        category,
-        createdAt: evt.createdAt,
-      };
+        const record: MinimizedQrPassAuditDto = {
+          id: evt.id,
+          action: evt.action,
+          entityType: evt.entityType,
+          entityId: evt.entityId ?? null,
+          actorId: evt.actorId ?? null,
+          actorRole: evt.actorRole ?? null,
+          outcome: evt.outcome,
+          category,
+          createdAt: evt.createdAt,
+        };
 
-      assertAuditLogHasNoSensitiveData(
-        record as unknown as Record<string, unknown>,
-      );
+        assertAuditLogHasNoSensitiveData(
+          record as unknown as Record<string, unknown>,
+        );
 
-      return record;
-    });
+        return record;
+      },
+    );
 
     return minimizedLogs;
   }
@@ -387,10 +394,13 @@ export class ProfessionalService {
   ): Promise<MarkPassAttendedResponseDto> {
     // 1. Validar ausencia de notas clínicas o diagnósticos (RF-PSY-06/CA-02, S4)
     try {
-      assertNoClinicalNotesOrDiagnosis(dto as unknown as Record<string, unknown>);
+      assertNoClinicalNotesOrDiagnosis(
+        dto as unknown as Record<string, unknown>,
+      );
     } catch (error: any) {
       throw new BadRequestException(
-        error?.message || "No se permite enviar notas clínicas ni diagnósticos.",
+        error?.message ||
+          "No se permite enviar notas clínicas ni diagnósticos.",
       );
     }
 
@@ -457,4 +467,3 @@ export class ProfessionalService {
     };
   }
 }
-

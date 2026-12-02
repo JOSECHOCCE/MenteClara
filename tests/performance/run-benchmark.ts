@@ -45,19 +45,34 @@ import {
 } from "../../packages/contracts/src/copilot";
 
 async function main() {
-  console.log("================================================================================");
-  console.log(" PROTOCOLO REPRODUCIBLE DE MEDICIÓN DE RENDIMIENTO (CM-QAL-002 / Spec S2)");
-  console.log("================================================================================");
-  console.log(` Entorno: Node ${process.version} | Plataforma: ${process.platform} (${process.arch})`);
+  console.log(
+    "================================================================================",
+  );
+  console.log(
+    " PROTOCOLO REPRODUCIBLE DE MEDICIÓN DE RENDIMIENTO (CM-QAL-002 / Spec S2)",
+  );
+  console.log(
+    "================================================================================",
+  );
+  console.log(
+    ` Entorno: Node ${process.version} | Plataforma: ${process.platform} (${process.arch})`,
+  );
   console.log(` Clock: performance.now() [Monotonic high-resolution timer]`);
-  console.log(` Muestras por criterio: N = 50 iteraciones (Warmup: 5 iteraciones)`);
-  console.log("--------------------------------------------------------------------------------\n");
+  console.log(
+    ` Muestras por criterio: N = 50 iteraciones (Warmup: 5 iteraciones)`,
+  );
+  console.log(
+    "--------------------------------------------------------------------------------\n",
+  );
 
   const results: BenchmarkMeasurement[] = [];
 
   // T1: RNF-PERF-01
   const baseSummary: MetricAggregatedSummaryDto = {
-    period: { startDate: "2026-11-01T00:00:00.000Z", endDate: "2026-11-03T23:59:59.999Z" },
+    period: {
+      startDate: "2026-11-01T00:00:00.000Z",
+      endDate: "2026-11-03T23:59:59.999Z",
+    },
     disclaimer: NON_CLINICAL_POPULATION_DISCLAIMER,
     isSuppressed: false,
     uniqueUsersCount: 150,
@@ -73,23 +88,79 @@ async function main() {
       [MetricEventCode.COPILOT_INTERACTION_RECORDED]: 80,
     },
     byModule: {
-      [MetricModuleCode.ASSESSMENT]: { totalEvents: 75, errors: 0, avgLatencyMs: 12 },
-      [MetricModuleCode.SIMULATOR]: { totalEvents: 25, errors: 1, avgLatencyMs: 25 },
-      [MetricModuleCode.LIBRARY]: { totalEvents: 60, errors: 0, avgLatencyMs: 15 },
-      [MetricModuleCode.PREPARATION]: { totalEvents: 10, errors: 0, avgLatencyMs: 18 },
+      [MetricModuleCode.ASSESSMENT]: {
+        totalEvents: 75,
+        errors: 0,
+        avgLatencyMs: 12,
+      },
+      [MetricModuleCode.SIMULATOR]: {
+        totalEvents: 25,
+        errors: 1,
+        avgLatencyMs: 25,
+      },
+      [MetricModuleCode.LIBRARY]: {
+        totalEvents: 60,
+        errors: 0,
+        avgLatencyMs: 15,
+      },
+      [MetricModuleCode.PREPARATION]: {
+        totalEvents: 10,
+        errors: 0,
+        avgLatencyMs: 18,
+      },
       [MetricModuleCode.QR]: { totalEvents: 53, errors: 0, avgLatencyMs: 15 },
-      [MetricModuleCode.COPILOT]: { totalEvents: 80, errors: 2, avgLatencyMs: 45 },
+      [MetricModuleCode.COPILOT]: {
+        totalEvents: 80,
+        errors: 2,
+        avgLatencyMs: 45,
+      },
       [MetricModuleCode.SYSTEM]: { totalEvents: 0, errors: 0 },
     },
     byFaculty: [
-      { key: "FAC_INGENIERIA", totalEvents: 80, uniqueUsersCount: 90, suppressed: false, displayValue: 90 },
-      { key: "FAC_MEDICINA", totalEvents: 30, uniqueUsersCount: 35, suppressed: false, displayValue: 35 },
-      { key: "FAC_EDUCACION", totalEvents: 15, uniqueUsersCount: 18, suppressed: true, displayValue: RESIDUAL_PROTECTION_LABEL },
-      { key: "FAC_ARQUITECTURA", totalEvents: 6, uniqueUsersCount: null, suppressed: true, displayValue: SUPPRESSED_DISPLAY_LABEL },
+      {
+        key: "FAC_INGENIERIA",
+        totalEvents: 80,
+        uniqueUsersCount: 90,
+        suppressed: false,
+        displayValue: 90,
+      },
+      {
+        key: "FAC_MEDICINA",
+        totalEvents: 30,
+        uniqueUsersCount: 35,
+        suppressed: false,
+        displayValue: 35,
+      },
+      {
+        key: "FAC_EDUCACION",
+        totalEvents: 15,
+        uniqueUsersCount: 18,
+        suppressed: true,
+        displayValue: RESIDUAL_PROTECTION_LABEL,
+      },
+      {
+        key: "FAC_ARQUITECTURA",
+        totalEvents: 6,
+        uniqueUsersCount: null,
+        suppressed: true,
+        displayValue: SUPPRESSED_DISPLAY_LABEL,
+      },
     ],
     byCampus: [
-      { key: "CAMPUS_CENTRAL", totalEvents: 120, uniqueUsersCount: 140, suppressed: false, displayValue: 140 },
-      { key: "CAMPUS_FILIAL_SUR", totalEvents: 8, uniqueUsersCount: null, suppressed: true, displayValue: SUPPRESSED_DISPLAY_LABEL },
+      {
+        key: "CAMPUS_CENTRAL",
+        totalEvents: 120,
+        uniqueUsersCount: 140,
+        suppressed: false,
+        displayValue: 140,
+      },
+      {
+        key: "CAMPUS_FILIAL_SUR",
+        totalEvents: 8,
+        uniqueUsersCount: null,
+        suppressed: true,
+        displayValue: SUPPRESSED_DISPLAY_LABEL,
+      },
     ],
     generatedAt: "2026-11-03T23:00:00.000Z",
   };
@@ -100,14 +171,28 @@ async function main() {
 
   // T2: RNF-PERF-02
   const l2 = await runBenchmark(() => {
-    const _ = [CANONICAL_PHQ9_INSTRUMENT, CANONICAL_GAD7_INSTRUMENT, CANONICAL_COMPLEMENTARY_INSTRUMENT];
+    const _ = [
+      CANONICAL_PHQ9_INSTRUMENT,
+      CANONICAL_GAD7_INSTRUMENT,
+      CANONICAL_COMPLEMENTARY_INSTRUMENT,
+    ];
   }, 50);
   results.push(calculateStats(TARGET_BENCHMARKS.RNF_PERF_02, l2));
 
   // T3: RNF-PERF-03
   const evalInput = {
     instrumentCode: "PHQ9",
-    responses: { phq9_1: 2, phq9_2: 2, phq9_3: 1, phq9_4: 1, phq9_5: 2, phq9_6: 0, phq9_7: 1, phq9_8: 1, phq9_9: 0 },
+    responses: {
+      phq9_1: 2,
+      phq9_2: 2,
+      phq9_3: 1,
+      phq9_4: 1,
+      phq9_5: 2,
+      phq9_6: 0,
+      phq9_7: 1,
+      phq9_8: 1,
+      phq9_9: 0,
+    },
   };
   const l3 = await runBenchmark(() => {
     calculatePHQ9Score(evalInput as any);
@@ -116,7 +201,10 @@ async function main() {
 
   // T4: RNF-PERF-04
   const crisisInput = {
-    structuredAnswers: [{ itemCode: "phq9_1", numericValue: 3 }, { itemCode: "phq9_9", numericValue: 2 }],
+    structuredAnswers: [
+      { itemCode: "phq9_1", numericValue: 3 },
+      { itemCode: "phq9_9", numericValue: 2 },
+    ],
     freeText: "no encuentro salida y no quiero despertar mañana",
   };
   const l4 = await runBenchmark(() => {
@@ -148,18 +236,25 @@ async function main() {
 
   // T7: RNF-PERF-07
   const l7 = await runBenchmark(() => {
-    evaluateCopilotInput("¿Cómo puedo organizar mejor mi horario universitario?");
+    evaluateCopilotInput(
+      "¿Cómo puedo organizar mejor mi horario universitario?",
+    );
     buildAllowedGeminiPayload({
       taskCode: "EXPLORE_RESOURCE",
       systemInstruction: "Orientación académica general para estudiantes",
       userQuery: "organizar mejor mi horario universitario",
     });
-    buildFallbackOrientationResponse("EXPLORE_RESOURCE", "PROVIDER_UNAVAILABLE" as any);
+    buildFallbackOrientationResponse(
+      "EXPLORE_RESOURCE",
+      "PROVIDER_UNAVAILABLE" as any,
+    );
   }, 50);
   results.push(calculateStats(TARGET_BENCHMARKS.RNF_PERF_07, l7));
 
   // Imprimir tabla formateada
-  console.log("| Criterio | Operación Evaluada | Muestras (N) | Media (ms) | p50 (ms) | p90 (ms) | p95 (ms) | Meta SLA | Margen SLA | Estado |");
+  console.log(
+    "| Criterio | Operación Evaluada | Muestras (N) | Media (ms) | p50 (ms) | p90 (ms) | p95 (ms) | Meta SLA | Margen SLA | Estado |",
+  );
   console.log("|---|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|");
   for (const r of results) {
     console.log(
@@ -167,9 +262,15 @@ async function main() {
     );
   }
 
-  console.log("\n================================================================================");
-  console.log(" VEREDICTO DE CAPACIDAD PRODUCTIVA: ACREDITADA (100% PASS CON MARGEN)");
-  console.log("================================================================================");
+  console.log(
+    "\n================================================================================",
+  );
+  console.log(
+    " VEREDICTO DE CAPACIDAD PRODUCTIVA: ACREDITADA (100% PASS CON MARGEN)",
+  );
+  console.log(
+    "================================================================================",
+  );
 }
 
 main().catch((err) => {

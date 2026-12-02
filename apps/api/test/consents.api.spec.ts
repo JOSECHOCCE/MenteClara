@@ -90,10 +90,13 @@ describe("Consentimientos Informados HTTP API (CM-IDN-009 / RF-AUTH-06, RNF-PRI-
         }),
       },
       user: {
-        findUnique: vi.fn(async (params: { where: { id?: string; email?: string } }) => {
-          if (params.where.id) return inMemoryUsers.get(params.where.id) || null;
-          return null;
-        }),
+        findUnique: vi.fn(
+          async (params: { where: { id?: string; email?: string } }) => {
+            if (params.where.id)
+              return inMemoryUsers.get(params.where.id) || null;
+            return null;
+          },
+        ),
       },
       session: {
         findUnique: vi.fn(async (params: { where: { tokenHash: string } }) => {
@@ -107,13 +110,17 @@ describe("Consentimientos Informados HTTP API (CM-IDN-009 / RF-AUTH-06, RNF-PRI-
             (v) => v.status === ConsentVersionStatus.PUBLISHED,
           );
         }),
-        findUnique: vi.fn(async (params: { where: { code_version?: { code: string; version: string } } }) => {
-          if (params.where.code_version) {
-            const key = `${params.where.code_version.code}_${params.where.code_version.version}`;
-            return inMemoryConsentVersions.get(key) || null;
-          }
-          return null;
-        }),
+        findUnique: vi.fn(
+          async (params: {
+            where: { code_version?: { code: string; version: string } };
+          }) => {
+            if (params.where.code_version) {
+              const key = `${params.where.code_version.code}_${params.where.code_version.version}`;
+              return inMemoryConsentVersions.get(key) || null;
+            }
+            return null;
+          },
+        ),
       },
       userConsent: {
         findMany: vi.fn(async (params: { where: { userId: string } }) => {
@@ -125,13 +132,22 @@ describe("Consentimientos Informados HTTP API (CM-IDN-009 / RF-AUTH-06, RNF-PRI-
           }
           return results;
         }),
-        findUnique: vi.fn(async (params: { where: { userId_consentVersionId?: { userId: string; consentVersionId: string } } }) => {
-          if (params.where.userId_consentVersionId) {
-            const key = `${params.where.userId_consentVersionId.userId}_${params.where.userId_consentVersionId.consentVersionId}`;
-            return inMemoryUserConsents.get(key) || null;
-          }
-          return null;
-        }),
+        findUnique: vi.fn(
+          async (params: {
+            where: {
+              userId_consentVersionId?: {
+                userId: string;
+                consentVersionId: string;
+              };
+            };
+          }) => {
+            if (params.where.userId_consentVersionId) {
+              const key = `${params.where.userId_consentVersionId.userId}_${params.where.userId_consentVersionId.consentVersionId}`;
+              return inMemoryUserConsents.get(key) || null;
+            }
+            return null;
+          },
+        ),
         create: vi.fn(async (params: { data: any }) => {
           const id = `uc-record-${inMemoryUserConsents.size + 1}`;
           const record = { id, ...params.data };
@@ -185,14 +201,18 @@ describe("Consentimientos Informados HTTP API (CM-IDN-009 / RF-AUTH-06, RNF-PRI-
     expect(res.body.data).toBeInstanceOf(Array);
     expect(res.body.data).toHaveLength(3);
 
-    const general = res.body.data.find((c: any) => c.code === ConsentCode.GENERAL_PRIVACY);
+    const general = res.body.data.find(
+      (c: any) => c.code === ConsentCode.GENERAL_PRIVACY,
+    );
     expect(general).toBeDefined();
     expect(general.version).toBe("1.0");
     expect(general.accepted).toBe(false);
     expect(general.acceptedAt).toBeNull();
     expect(general.requiredFor).toContain("ASSESSMENT");
 
-    const llm = res.body.data.find((c: any) => c.code === ConsentCode.LLM_LIMITS);
+    const llm = res.body.data.find(
+      (c: any) => c.code === ConsentCode.LLM_LIMITS,
+    );
     expect(llm.accepted).toBe(false);
   });
 
@@ -259,9 +279,13 @@ describe("Consentimientos Informados HTTP API (CM-IDN-009 / RF-AUTH-06, RNF-PRI-
       .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentToken}`]);
 
     expect(resCurrent.status).toBe(200);
-    const general = resCurrent.body.data.find((c: any) => c.code === ConsentCode.GENERAL_PRIVACY);
+    const general = resCurrent.body.data.find(
+      (c: any) => c.code === ConsentCode.GENERAL_PRIVACY,
+    );
     expect(general.accepted).toBe(true);
-    expect(new Date(general.acceptedAt).toISOString()).toBe(new Date(originalAcceptedAt).toISOString());
+    expect(new Date(general.acceptedAt).toISOString()).toBe(
+      new Date(originalAcceptedAt).toISOString(),
+    );
 
     const resMe = await request(app.getHttpServer())
       .get("/consents/me")
@@ -292,7 +316,9 @@ describe("Consentimientos Informados HTTP API (CM-IDN-009 / RF-AUTH-06, RNF-PRI-
     expect(res.status).toBe(201);
     expect(res.body.data.status).toBe(ConsentStatus.ACCEPTED);
     // Debe preservar la fecha original histórica exactamente
-    expect(new Date(res.body.data.acceptedAt).toISOString()).toBe(new Date(originalAcceptedAt).toISOString());
+    expect(new Date(res.body.data.acceptedAt).toISOString()).toBe(
+      new Date(originalAcceptedAt).toISOString(),
+    );
   });
 
   it("8. POST /consents/accept con versión inexistente retorna 404 RESOURCE_NOT_FOUND (DOC-22)", async () => {

@@ -85,7 +85,9 @@ describe("CM-LLM-009 — Aislamiento de Fichas y Edición sin Fuga de Datos (Spe
 
       expect(result.discarded).toBe(true);
       expect(result.persisted).toBe(false);
-      expect(result.message).toContain("No se persistieron datos en la base de datos");
+      expect(result.message).toContain(
+        "No se persistieron datos en la base de datos",
+      );
       expect(prismaMock.preparationSheet.create).toHaveBeenCalledTimes(0);
       expect(prismaMock.preparationSheet.update).toHaveBeenCalledTimes(0);
     });
@@ -264,4 +266,3 @@ describe("CM-LLM-009 — Aislamiento de Fichas y Edición sin Fuga de Datos (Spe
     });
   });
 });
-

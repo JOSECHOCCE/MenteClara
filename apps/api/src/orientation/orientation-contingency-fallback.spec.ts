@@ -27,9 +27,12 @@ describe("CM-LLM-005 — Gestión de Fallos, Timeout y Respuestas de Contingenci
 
       const service = new OrientationService(adapter);
 
-      const response = await service.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "¿Qué servicios ofrece bienestar?",
-      });
+      const response = await service.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "¿Qué servicios ofrece bienestar?",
+        },
+      );
 
       expect(response.outcome).toBe("FALLBACK");
       expect(response.mode).toBe("FALLBACK"); // Nunca atribuido falsamente a GEMINI (S9)
@@ -93,7 +96,9 @@ describe("CM-LLM-005 — Gestión de Fallos, Timeout y Respuestas de Contingenci
       expect(response.outcome).toBe("FALLBACK");
       expect(response.mode).toBe("FALLBACK");
       expect(response.reasonCode).toBe("PROVIDER_UNAVAILABLE");
-      expect(response.content).toContain("no se encuentra disponible temporalmente");
+      expect(response.content).toContain(
+        "no se encuentra disponible temporalmente",
+      );
     });
 
     it("debe retornar estado FALLBACK con PROVIDER_AUTH_ERROR si falta la API key", async () => {

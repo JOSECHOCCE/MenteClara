@@ -319,7 +319,8 @@ describe("@campusmente/ui — Card", () => {
 describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
   describe("SafeHtml", () => {
     it("renderiza HTML seguro permitido correctamente", () => {
-      const html = "<p>Texto con <strong>negrita</strong> y <em>énfasis</em></p>";
+      const html =
+        "<p>Texto con <strong>negrita</strong> y <em>énfasis</em></p>";
       const { container } = render(<SafeHtml html={html} />);
       expect(container.querySelector("strong")).toHaveTextContent("negrita");
       expect(container.querySelector("em")).toHaveTextContent("énfasis");
@@ -353,7 +354,8 @@ describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
 
   describe("SafeMarkdown", () => {
     it("renderiza texto Markdown con formato seguro", () => {
-      const md = "### Título de Guía\nEste es un texto **destacado** con una lista:\n- Paso 1\n- Paso 2";
+      const md =
+        "### Título de Guía\nEste es un texto **destacado** con una lista:\n- Paso 1\n- Paso 2";
       const { container } = render(<SafeMarkdown content={md} />);
       expect(container.querySelector("h3")).toHaveTextContent("Título de Guía");
       expect(container.querySelector("strong")).toHaveTextContent("destacado");
@@ -361,7 +363,8 @@ describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
     });
 
     it("neutraliza payloads HTML/XSS incrustados en Markdown", () => {
-      const md = "Texto normal <script>alert(1)</script> y más texto <iframe src='evil.com'></iframe>";
+      const md =
+        "Texto normal <script>alert(1)</script> y más texto <iframe src='evil.com'></iframe>";
       const { container } = render(<SafeMarkdown content={md} />);
       expect(container.querySelector("script")).toBeNull();
       expect(container.querySelector("iframe")).toBeNull();
@@ -370,7 +373,8 @@ describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
     });
 
     it("soporta enlaces legítimos en Markdown con seguridad rel='noopener noreferrer'", () => {
-      const md = "Visita [Portal UNSCH](https://unsch.edu.pe) o [Maligno](javascript:alert(2))";
+      const md =
+        "Visita [Portal UNSCH](https://unsch.edu.pe) o [Maligno](javascript:alert(2))";
       const { container } = render(<SafeMarkdown content={md} />);
       const links = container.querySelectorAll("a");
       expect(links[0].getAttribute("href")).toBe("https://unsch.edu.pe");
@@ -384,22 +388,26 @@ describe("@campusmente/ui — Sanitización de Renderizado Seguro", () => {
       render(<MaintenanceNotice />);
       const statusRegion = screen.getByRole("status");
       expect(statusRegion).toBeInTheDocument();
-      expect(screen.getByText("Mantenimiento Técnico Programado")).toBeInTheDocument();
+      expect(
+        screen.getByText("Mantenimiento Técnico Programado"),
+      ).toBeInTheDocument();
 
       // Regla S8: Mantenimiento NO se confunde con cierre clínico
-      expect(screen.getByText(/NO ha sido cerrado, cancelado ni dado de alta/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/NO ha sido cerrado, cancelado ni dado de alta/i),
+      ).toBeInTheDocument();
 
       // Canales de emergencia estáticos e inmutables (Línea 113)
       expect(screen.getByText(/Línea 113 Salud/i)).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /113/i })).toHaveAttribute("href", "tel:113");
+      expect(screen.getByRole("link", { name: /113/i })).toHaveAttribute(
+        "href",
+        "tel:113",
+      );
     });
 
     it("muestra tiempo estimado si se proporciona", () => {
-      render(
-        <MaintenanceNotice estimatedRestoration="Domingo 03:00 AM UTC" />
-      );
+      render(<MaintenanceNotice estimatedRestoration="Domingo 03:00 AM UTC" />);
       expect(screen.getByText(/Domingo 03:00 AM UTC/i)).toBeInTheDocument();
     });
   });
 });
-

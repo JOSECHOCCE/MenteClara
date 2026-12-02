@@ -102,12 +102,16 @@ export class CrisisEventService {
     });
 
     if (!event) {
-      throw new NotFoundException(`Evento de crisis con ID ${eventId} no encontrado.`);
+      throw new NotFoundException(
+        `Evento de crisis con ID ${eventId} no encontrado.`,
+      );
     }
 
     // Salvaguarda Anti-IDOR: Un usuario ajeno no puede alterar eventos de otro estudiante
     if (event.userId && event.userId !== userId) {
-      throw new ForbiddenException("OWNERSHIP_VIOLATION_IDOR: No puede confirmar eventos de otros usuarios.");
+      throw new ForbiddenException(
+        "OWNERSHIP_VIOLATION_IDOR: No puede confirmar eventos de otros usuarios.",
+      );
     }
 
     const nextStatus = dto?.routedToSafeResource

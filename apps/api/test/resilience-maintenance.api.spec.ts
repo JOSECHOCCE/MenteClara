@@ -188,8 +188,12 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
     it("1.5. Caída de recuperación RAG degrada a recursos institucionales aprobados directamente (RNF-DISP-03)", () => {
       // Si la búsqueda semántica no tiene contexto suficiente, entrega recursos canónicos seguros
       expect(CANONICAL_SAFE_RETURN_RESOURCES.length).toBeGreaterThanOrEqual(2);
-      expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.id === "safe-library")).toBe(true);
-      expect(CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.id === "safe-wellbeing")).toBe(true);
+      expect(
+        CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.id === "safe-library"),
+      ).toBe(true);
+      expect(
+        CANONICAL_SAFE_RETURN_RESOURCES.some((r) => r.id === "safe-wellbeing"),
+      ).toBe(true);
     });
   });
 
@@ -202,7 +206,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
       const healthService = new HealthService();
       // Simulamos PostgreSQL completamente inalcanzable
       healthService.setDatabaseChecker(async () => {
-        throw new Error("PrismaClientInitializationError: Can't reach database server at postgresql://postgres:5432");
+        throw new Error(
+          "PrismaClientInitializationError: Can't reach database server at postgresql://postgres:5432",
+        );
       });
 
       const readiness = await healthService.getReadiness();
@@ -243,7 +249,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
       const mockPrisma: any = {
         crisisProtocolVersion: {
           findFirst: vi.fn(async () => {
-            throw new Error("PrismaClientInitializationError: Connection to database timed out");
+            throw new Error(
+              "PrismaClientInitializationError: Connection to database timed out",
+            );
           }),
         },
       };
@@ -252,10 +260,14 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
         record: vi.fn(async () => {}),
       };
 
-      const crisisService = new CrisisProtocolService(mockPrisma, mockAuditService);
+      const crisisService = new CrisisProtocolService(
+        mockPrisma,
+        mockAuditService,
+      );
 
       // El estudiante solicita guía y la base de datos está caída
-      const guidance = await crisisService.getStudentGuidance("student-uuid-456");
+      const guidance =
+        await crisisService.getStudentGuidance("student-uuid-456");
 
       expect(guidance).toBeDefined();
       expect(guidance.fallbackMode).toBe("HARD_STATIC_FALLBACK");
@@ -282,7 +294,7 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
       const filter = new GlobalExceptionFilter();
       const rawPrismaError: any = new Error(
         "PrismaClientInitializationError: Can't reach database server at postgresql://campus_admin:SuperSecretPass123!@db.internal:5432/campusmente?schema=public\n" +
-        "at prisma_client.js:1234 SELECT * FROM sensitive_clinical_records;",
+          "at prisma_client.js:1234 SELECT * FROM sensitive_clinical_records;",
       );
       rawPrismaError.name = "PrismaClientInitializationError";
 
@@ -317,7 +329,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
 
       expect(capturedStatus).toBe(HttpStatus.SERVICE_UNAVAILABLE); // 503
       expect(capturedPayload.error.code).toBe(ApiErrorCode.SERVICE_UNAVAILABLE);
-      expect(capturedPayload.error.message).toBe("El servicio de persistencia no está disponible temporalmente.");
+      expect(capturedPayload.error.message).toBe(
+        "El servicio de persistencia no está disponible temporalmente.",
+      );
 
       // Cero filtración de credenciales, cadenas de conexión, SQL o stack traces al cliente
       const serialized = JSON.stringify(capturedPayload);
@@ -363,7 +377,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
 
     it("3.1. En modo mantenimiento, solicitudes a la API reciben 503 con código MAINTENANCE_MODE", () => {
       MaintenanceGuard.setMaintenanceMode(true);
-      const ctx = mockContext("/assessments/current", { role: UserRole.STUDENT });
+      const ctx = mockContext("/assessments/current", {
+        role: UserRole.STUDENT,
+      });
 
       try {
         guard.canActivate(ctx);
@@ -381,7 +397,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
 
     it("3.2. Regla S8: El aviso de mantenimiento NO se confunde con alta o cierre clínico", () => {
       MaintenanceGuard.setMaintenanceMode(true);
-      const ctx = mockContext("/professional/appointments", { role: UserRole.STUDENT });
+      const ctx = mockContext("/professional/appointments", {
+        role: UserRole.STUDENT,
+      });
 
       try {
         guard.canActivate(ctx);
@@ -396,7 +414,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
         expect(res.clinicalNotice).toContain(
           "NO ha sido cerrado, cancelado ni dado de alta por esta interrupción técnica",
         );
-        expect(res.clinicalNotice).toContain("mantenimiento técnico de infraestructura programado");
+        expect(res.clinicalNotice).toContain(
+          "mantenimiento técnico de infraestructura programado",
+        );
       }
     });
 
@@ -413,7 +433,9 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
         expect(res.emergencyContacts).toBeDefined();
         expect(res.emergencyContacts.length).toBeGreaterThanOrEqual(4);
 
-        const minsa113 = res.emergencyContacts.find((c: any) => c.phone === "113");
+        const minsa113 = res.emergencyContacts.find(
+          (c: any) => c.phone === "113",
+        );
         expect(minsa113).toBeDefined();
         expect(minsa113.channelType).toBe("NATIONAL_HOTLINE");
         expect(minsa113.availability).toContain("24 horas");
@@ -438,10 +460,14 @@ describe("CM-QAL-008 — Resiliencia ante Caídas Parciales y Mantenimiento Cont
       expect(guard.canActivate(adminCtx)).toBe(true);
 
       // Un estudiante o profesional NO puede puentear el mantenimiento
-      const studentCtx = mockContext("/admin/settings", { role: UserRole.STUDENT });
+      const studentCtx = mockContext("/admin/settings", {
+        role: UserRole.STUDENT,
+      });
       expect(() => guard.canActivate(studentCtx)).toThrow(HttpException);
 
-      const psychCtx = mockContext("/admin/settings", { role: UserRole.PSYCHOLOGIST });
+      const psychCtx = mockContext("/admin/settings", {
+        role: UserRole.PSYCHOLOGIST,
+      });
       expect(() => guard.canActivate(psychCtx)).toThrow(HttpException);
     });
 

@@ -9,8 +9,14 @@ export const createCrisisEventDtoSchema = z
   .object({
     triggerSource: z.nativeEnum(CrisisTriggerSource),
     ruleCode: z.string().min(1, "El código de regla es obligatorio").max(100),
-    protocolCode: z.string().min(1, "El código de protocolo es obligatorio").max(100),
-    protocolVersion: z.number().int().positive("La versión debe ser un entero positivo"),
+    protocolCode: z
+      .string()
+      .min(1, "El código de protocolo es obligatorio")
+      .max(100),
+    protocolVersion: z
+      .number()
+      .int()
+      .positive("La versión debe ser un entero positivo"),
   })
   .strict(); // .strict() prohíbe explícitamente cualquier campo extra/narrativa
 
@@ -25,4 +31,6 @@ export const acknowledgeCrisisEventDtoSchema = z
   })
   .strict();
 
-export type AcknowledgeCrisisEventDto = z.infer<typeof acknowledgeCrisisEventDtoSchema>;
+export type AcknowledgeCrisisEventDto = z.infer<
+  typeof acknowledgeCrisisEventDtoSchema
+>;

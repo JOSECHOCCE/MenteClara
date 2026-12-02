@@ -21,11 +21,18 @@ export const recordSimulatorEventDtoSchema = z
     scenarioCode: z.string().max(80).optional().nullable(),
     stepNumber: z.number().int().min(1).max(20).optional().nullable(),
     contentVersion: z.string().max(30).optional().nullable(),
-    clientTimestamp: z.string().datetime({ offset: true }).optional().nullable().or(z.string().optional()),
+    clientTimestamp: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .nullable()
+      .or(z.string().optional()),
   })
   .strict({
     message:
       "VIOLATION_DATA_MINIMIZATION: No se admiten propiedades adicionales o texto libre en eventos del simulador.",
   });
 
-export type RecordSimulatorEventDto = z.infer<typeof recordSimulatorEventDtoSchema>;
+export type RecordSimulatorEventDto = z.infer<
+  typeof recordSimulatorEventDtoSchema
+>;

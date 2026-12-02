@@ -114,4 +114,3 @@ describe("MaintenanceGuard (CM-QAL-008 / S8 / RNF-DISP-07)", () => {
     expect(() => guard.canActivate(studentContext)).toThrow(HttpException);
   });
 });
-

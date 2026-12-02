@@ -3,6 +3,7 @@
 Esta regla es **obligatoria** y aplica a todas las sesiones y subagentes que operen en este repositorio.
 
 ## Directiva de Pruebas por Tarea
+
 1. **Ejecución Durante el Desarrollo y Verificación de Tarea:**
    - En cada tarea individual se ejecutan **exclusivamente las pruebas enfocadas** (los archivos `.spec.ts` nuevos o modificados para la tarea en curso, tanto en `@campusmente/contracts` como en `@campusmente/api`).
    - El tiempo de ejecución debe mantenerse en **1 a 3 segundos**.

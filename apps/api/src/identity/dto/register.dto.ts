@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  IDENTITY_CONSTRAINTS,
-  isValidEmail,
-} from "@campusmente/contracts";
+import { IDENTITY_CONSTRAINTS, isValidEmail } from "@campusmente/contracts";
 
 /**
  * Esquema Zod estricto para registro público de estudiantes (RF-AUTH-01, RF-AUTH-02, RNF-SEC-09)

@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  MockGeminiOrientationAdapter,
-} from "./adapters/mock-gemini-orientation.adapter.js";
+import { MockGeminiOrientationAdapter } from "./adapters/mock-gemini-orientation.adapter.js";
 import {
   GeminiOrientationAdapter,
   MissingGeminiApiKeyError,
@@ -21,23 +19,27 @@ describe("CM-LLM-002 — Puerto proveedor Gemini, payload permitido y aislamient
       let capturedBody: string | undefined;
       let capturedUrl: string | undefined;
 
-      const spyHttpClient = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-        capturedUrl = String(url);
-        capturedBody = init?.body as string;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            candidates: [
-              {
-                content: {
-                  parts: [{ text: "Respuesta orientativa de prueba segura." }],
+      const spyHttpClient = vi.fn(
+        async (url: string | URL | Request, init?: RequestInit) => {
+          capturedUrl = String(url);
+          capturedBody = init?.body as string;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      { text: "Respuesta orientativa de prueba segura." },
+                    ],
+                  },
                 },
-              },
-            ],
-          }),
-        } as Response;
-      });
+              ],
+            }),
+          } as Response;
+        },
+      );
 
       const adapter = new GeminiOrientationAdapter({
         apiKey: "fake-test-key-for-spy",
@@ -47,7 +49,8 @@ describe("CM-LLM-002 — Puerto proveedor Gemini, payload permitido y aislamient
 
       const safePayload = buildAllowedGeminiPayload({
         taskCode: "UNDERSTAND_ORIENTATION",
-        systemInstruction: COPILOT_PROMPTS_CATALOG.UNDERSTAND_ORIENTATION.template,
+        systemInstruction:
+          COPILOT_PROMPTS_CATALOG.UNDERSTAND_ORIENTATION.template,
         userQuery: "¿Cuáles son las diferencias entre orientación y terapia?",
         model: "gemini-1.5-flash",
         contextChunks: [
@@ -78,7 +81,7 @@ describe("CM-LLM-002 — Puerto proveedor Gemini, payload permitido y aislamient
 
       // Verificamos que solo existan system_instruction, contents y generationConfig
       expect(Object.keys(parsedBody).sort()).toEqual(
-        ["contents", "generationConfig", "system_instruction"].sort()
+        ["contents", "generationConfig", "system_instruction"].sort(),
       );
 
       // Ausencia total de identificadores de usuario o PII
@@ -119,7 +122,7 @@ describe("CM-LLM-002 — Puerto proveedor Gemini, payload permitido y aislamient
       };
 
       await expect(
-        adapter.generateOrientation(maliciousPayload as unknown as any)
+        adapter.generateOrientation(maliciousPayload as unknown as any),
       ).rejects.toThrow(ProhibitedPayloadError);
 
       // Garantía: Cero llamadas realizadas ante violación de seguridad
@@ -138,7 +141,7 @@ describe("CM-LLM-002 — Puerto proveedor Gemini, payload permitido y aislamient
       });
 
       await expect(adapter.generateOrientation(payload)).rejects.toThrow(
-        MissingGeminiApiKeyError
+        MissingGeminiApiKeyError,
       );
     });
   });
@@ -152,7 +155,8 @@ describe("CM-LLM-002 — Puerto proveedor Gemini, payload permitido y aislamient
 
       const payload = buildAllowedGeminiPayload({
         taskCode: "GUIDED_BASIC_EXERCISE",
-        systemInstruction: COPILOT_PROMPTS_CATALOG.GUIDED_BASIC_EXERCISE.template,
+        systemInstruction:
+          COPILOT_PROMPTS_CATALOG.GUIDED_BASIC_EXERCISE.template,
         userQuery: "¿Cómo respiro adecuadamente?",
       });
 

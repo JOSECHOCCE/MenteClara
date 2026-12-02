@@ -5,7 +5,10 @@ import express from "express";
 import request from "supertest";
 import cookieParser from "cookie-parser";
 import { AppModule } from "../src/app.module.js";
-import { EMAIL_PORT, CapturedEmailAdapter } from "../src/identity/email/index.js";
+import {
+  EMAIL_PORT,
+  CapturedEmailAdapter,
+} from "../src/identity/email/index.js";
 import { PrismaService } from "../src/infrastructure/prisma/prisma.service.js";
 import { vi } from "vitest";
 
@@ -99,7 +102,8 @@ describe("Capturador de Correo Demo HTTP (CM-IDN-006 / RF-AUTH-04, HU-AUTH-03)",
       .query({ email: "estudiante.demo@unsch.edu.pe" });
 
     const email = res.body.email;
-    const bodyText = `${email.subject} ${email.text} ${email.html || ""}`.toLowerCase();
+    const bodyText =
+      `${email.subject} ${email.text} ${email.html || ""}`.toLowerCase();
 
     const forbiddenWords = [
       /\bdepresi[oó]n\b/,

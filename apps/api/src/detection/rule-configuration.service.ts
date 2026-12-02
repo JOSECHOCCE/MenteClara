@@ -21,20 +21,18 @@ import {
 
 @Injectable()
 export class RuleConfigurationService {
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Crea un nuevo borrador de configuración de reglas para un instrumento.
    * RF-RULE-06/CA-01, CA-02: Se validan solapamientos y cobertura de rangos.
    */
-  async createDraft(
-    data: CreateRuleConfigurationDto,
-    userId: string,
-  ) {
+  async createDraft(data: CreateRuleConfigurationDto, userId: string) {
     const maxScore = data.instrumentCode === InstrumentCode.PHQ9 ? 27 : 21;
-    const validation = validateThresholdRanges(data.thresholds as ThresholdRange[], maxScore);
+    const validation = validateThresholdRanges(
+      data.thresholds as ThresholdRange[],
+      maxScore,
+    );
     if (!validation.isValid) {
       throw new BadRequestException(
         `Configuración de umbrales inválida: ${validation.errors.join("; ")}`,
@@ -51,7 +49,10 @@ export class RuleConfigurationService {
         data: {
           code: data.instrumentCode,
           name: data.instrumentCode === InstrumentCode.PHQ9 ? "PHQ-9" : "GAD-7",
-          category: data.instrumentCode === InstrumentCode.PHQ9 ? "DEPRESSION" : "ANXIETY",
+          category:
+            data.instrumentCode === InstrumentCode.PHQ9
+              ? "DEPRESSION"
+              : "ANXIETY",
         },
       });
     }
@@ -113,7 +114,9 @@ export class RuleConfigurationService {
     });
 
     if (!config) {
-      throw new NotFoundException(`Configuración de reglas no encontrada: '${id}'`);
+      throw new NotFoundException(
+        `Configuración de reglas no encontrada: '${id}'`,
+      );
     }
 
     return config;
@@ -167,7 +170,11 @@ export class RuleConfigurationService {
   /**
    * Actualiza los datos de un borrador existente (DRAFT).
    */
-  async updateDraft(id: string, data: UpdateRuleConfigurationDto, _userId: string) {
+  async updateDraft(
+    id: string,
+    data: UpdateRuleConfigurationDto,
+    _userId: string,
+  ) {
     const config = await this.getConfigurationById(id);
 
     if (config.status !== RuleConfigurationStatus.DRAFT) {
@@ -178,7 +185,10 @@ export class RuleConfigurationService {
 
     if (data.thresholds) {
       const maxScore = config.instrument.code === InstrumentCode.PHQ9 ? 27 : 21;
-      const validation = validateThresholdRanges(data.thresholds as ThresholdRange[], maxScore);
+      const validation = validateThresholdRanges(
+        data.thresholds as ThresholdRange[],
+        maxScore,
+      );
       if (!validation.isValid) {
         throw new BadRequestException(
           `Configuración de umbrales inválida: ${validation.errors.join("; ")}`,
@@ -190,8 +200,12 @@ export class RuleConfigurationService {
       where: { id },
       data: {
         ...(data.title ? { title: data.title } : {}),
-        ...(data.description !== undefined ? { description: data.description } : {}),
-        ...(data.sourceReference ? { sourceReference: data.sourceReference } : {}),
+        ...(data.description !== undefined
+          ? { description: data.description }
+          : {}),
+        ...(data.sourceReference
+          ? { sourceReference: data.sourceReference }
+          : {}),
         ...(data.thresholds ? { thresholds: data.thresholds as any } : {}),
       },
       include: { instrument: true },
@@ -291,7 +305,9 @@ export class RuleConfigurationService {
     const config = await this.getConfigurationById(id);
 
     if (config.status === RuleConfigurationStatus.ARCHIVED) {
-      throw new BadRequestException("La configuración ya se encuentra archivada.");
+      throw new BadRequestException(
+        "La configuración ya se encuentra archivada.",
+      );
     }
 
     const now = new Date();

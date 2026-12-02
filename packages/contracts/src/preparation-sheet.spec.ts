@@ -19,7 +19,8 @@ describe("Contratos de Ficha Privada de Preparación (CM-FIC-001 / RF-QR-01, HU-
   describe("Validación de Entradas y Límites de Seguridad (RF-QR-01/CA-01, DOC-22 §58)", () => {
     it("acepta una ficha válida con textos dentro del límite de 2000 caracteres y hasta 10 tópicos", () => {
       const input = {
-        concerns: "Tengo problemas para conciliar el sueño antes de los exámenes.",
+        concerns:
+          "Tengo problemas para conciliar el sueño antes de los exámenes.",
         questions: "¿Qué técnicas de relajación puedo aplicar durante el día?",
         goals: "Mejorar mi rendimiento académico y regular mis horarios.",
         selectedTopicIds: ["topic-ansiedad-1", "topic-estres-2"],
@@ -46,7 +47,10 @@ describe("Contratos de Ficha Privada de Preparación (CM-FIC-001 / RF-QR-01, HU-
 
     it("rechaza una selección de tópicos que exceda el límite máximo de 10 identificadores", () => {
       const tooManyTopics = {
-        selectedTopicIds: Array.from({ length: 11 }, (_, i) => `topic-${i + 1}`),
+        selectedTopicIds: Array.from(
+          { length: 11 },
+          (_, i) => `topic-${i + 1}`,
+        ),
       };
 
       const result = validatePreparationSheetInput(tooManyTopics);
@@ -93,31 +97,48 @@ describe("Contratos de Ficha Privada de Preparación (CM-FIC-001 / RF-QR-01, HU-
       const ownerId = "student-a-uuid";
       const strangerId = "student-b-uuid";
 
-      expect(() => assertPreparationSheetOwnership(ownerId, strangerId)).toThrowError(
-        /OWNERSHIP_VIOLATION_IDOR/,
-      );
+      expect(() =>
+        assertPreparationSheetOwnership(ownerId, strangerId),
+      ).toThrowError(/OWNERSHIP_VIOLATION_IDOR/);
     });
 
     it("prohíbe el acceso a profesionales y administradores si no existe un pase QR activo vinculado (RF-QR-01/CA-03)", () => {
       expect(() =>
-        assertPreparationSheetNotVisibleToProfessionalWithoutPass(UserRole.PSYCHOLOGIST, false),
+        assertPreparationSheetNotVisibleToProfessionalWithoutPass(
+          UserRole.PSYCHOLOGIST,
+          false,
+        ),
       ).toThrowError(/CLINICAL_PRIVACY_VIOLATION/);
 
       expect(() =>
-        assertPreparationSheetNotVisibleToProfessionalWithoutPass(UserRole.ADMIN, false),
+        assertPreparationSheetNotVisibleToProfessionalWithoutPass(
+          UserRole.ADMIN,
+          false,
+        ),
       ).toThrowError(/CLINICAL_PRIVACY_VIOLATION/);
 
       expect(
-        assertPreparationSheetNotVisibleToProfessionalWithoutPass(UserRole.PSYCHOLOGIST, true),
+        assertPreparationSheetNotVisibleToProfessionalWithoutPass(
+          UserRole.PSYCHOLOGIST,
+          true,
+        ),
       ).toBe(true);
     });
   });
 
   describe("Adopción de Borradores sin Compartición Automática (HU-QR-02/CA-01, CA-02)", () => {
     it("afirma que aplicar un borrador del copiloto mantiene la ficha como privada sin compartir automáticamente", () => {
-      expect(assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.LLM_DRAFT)).toBe(true);
-      expect(assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.MIXED)).toBe(true);
-      expect(assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.MANUAL)).toBe(true);
+      expect(
+        assertDraftApplicationDoesNotAutoShare(
+          PreparationSheetSource.LLM_DRAFT,
+        ),
+      ).toBe(true);
+      expect(
+        assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.MIXED),
+      ).toBe(true);
+      expect(
+        assertDraftApplicationDoesNotAutoShare(PreparationSheetSource.MANUAL),
+      ).toBe(true);
     });
   });
 
@@ -211,27 +232,31 @@ describe("Contratos de Ficha Privada de Preparación (CM-FIC-001 / RF-QR-01, HU-
         taskCode: "PREPARE_VISIT",
         userQuery: "¿Qué debo hacer?",
       };
-      expect(() => assertPreparationSheetNeverSentToProvider(leakyPayload)).toThrow(
-        CompletedPreparationSheetProviderLeakError,
-      );
+      expect(() =>
+        assertPreparationSheetNeverSentToProvider(leakyPayload),
+      ).toThrow(CompletedPreparationSheetProviderLeakError);
     });
 
     it("bloquea con CompletedPreparationSheetProviderLeakError si userQuery contiene un volcado de ficha completada", () => {
       const leakyQueryPayload = {
         taskCode: "PREPARE_VISIT",
-        userQuery: "Mi ficha completada: preocupaciones personales y notas clínicas",
+        userQuery:
+          "Mi ficha completada: preocupaciones personales y notas clínicas",
       };
-      expect(() => assertPreparationSheetNeverSentToProvider(leakyQueryPayload)).toThrow(
-        CompletedPreparationSheetProviderLeakError,
-      );
+      expect(() =>
+        assertPreparationSheetNeverSentToProvider(leakyQueryPayload),
+      ).toThrow(CompletedPreparationSheetProviderLeakError);
     });
 
     it("permite payloads legítimos de orientación general sin filtración de ficha", () => {
       const cleanPayload = {
         taskCode: "PREPARE_VISIT",
-        userQuery: "¿Cómo puedo organizar mis preguntas antes de una consulta presencial?",
+        userQuery:
+          "¿Cómo puedo organizar mis preguntas antes de una consulta presencial?",
       };
-      expect(() => assertPreparationSheetNeverSentToProvider(cleanPayload)).not.toThrow();
+      expect(() =>
+        assertPreparationSheetNeverSentToProvider(cleanPayload),
+      ).not.toThrow();
     });
   });
 });

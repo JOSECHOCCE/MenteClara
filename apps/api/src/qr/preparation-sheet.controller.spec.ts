@@ -59,7 +59,8 @@ describe("PreparationSheetController (CM-LLM-009 / Spec S13)", () => {
         action: "DISCARD",
         persisted: false,
         discarded: true,
-        message: "Borrador descartado. No se persistieron datos en la base de datos.",
+        message:
+          "Borrador descartado. No se persistieron datos en la base de datos.",
       });
 
       const result = await controller.handleDraftAction(mockStudent, {
@@ -103,4 +104,3 @@ describe("PreparationSheetController (CM-LLM-009 / Spec S13)", () => {
     });
   });
 });
-

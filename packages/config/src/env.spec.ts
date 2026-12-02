@@ -93,7 +93,9 @@ describe("@campusmente/config - Validación de Entorno", () => {
       NEXT_PUBLIC_API_URL: "http://localhost:4000",
     };
     const parsedWeb = validateWebEnv(rawWebEnv);
-    expect((parsedWeb as Record<string, unknown>).GEMINI_API_KEY).toBeUndefined();
+    expect(
+      (parsedWeb as Record<string, unknown>).GEMINI_API_KEY,
+    ).toBeUndefined();
     expect(parsedWeb).not.toHaveProperty("GEMINI_API_KEY");
   });
 
@@ -181,15 +183,18 @@ describe("@campusmente/config - Validación de Entorno", () => {
       "TODO",
       "insert_key_here",
       "tu_clave_aqui",
-    ])("rechaza GEMINI_API_KEY con valor placeholder '%s' (Spec S5)", (placeholder) => {
-      expect(() =>
-        validateApiEnv({
-          DATABASE_URL: "postgresql://localhost:5433/db",
-          SESSION_SECRET: "valid-session-secret-32-bytes-long",
-          GEMINI_API_KEY: placeholder,
-        }),
-      ).toThrowError(/GEMINI_API_KEY contiene un placeholder no válido/);
-    });
+    ])(
+      "rechaza GEMINI_API_KEY con valor placeholder '%s' (Spec S5)",
+      (placeholder) => {
+        expect(() =>
+          validateApiEnv({
+            DATABASE_URL: "postgresql://localhost:5433/db",
+            SESSION_SECRET: "valid-session-secret-32-bytes-long",
+            GEMINI_API_KEY: placeholder,
+          }),
+        ).toThrowError(/GEMINI_API_KEY contiene un placeholder no válido/);
+      },
+    );
 
     it("rechaza SESSION_SECRET con placeholders obvios (Spec S5)", () => {
       expect(() =>

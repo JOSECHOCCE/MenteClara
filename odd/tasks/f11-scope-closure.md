@@ -1,4 +1,5 @@
 # Bloque F11 — Cierre de alcance completo
+
 Feature: Comprobación y reconciliación de cobertura final de toda Fase 1, certificación de trazabilidad de requisitos (RF, RNF, HU, CU) y auditoría de cero defectos bloqueantes.
 Branch: `feature/f11-scope-closure`
 

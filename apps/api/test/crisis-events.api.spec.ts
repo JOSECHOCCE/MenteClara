@@ -189,7 +189,10 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
     it("2. Registra exitosamente evento técnico mínimo de crisis sin narrativa sensible (RF-CRISIS-06/CA-01)", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/events")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           triggerSource: CrisisTriggerSource.STRUCTURED_PHQ9_ITEM9,
@@ -201,7 +204,9 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
 
       expect(res.body.id).toBeDefined();
       expect(res.body.userId).toBe(studentAId);
-      expect(res.body.triggerSource).toBe(CrisisTriggerSource.STRUCTURED_PHQ9_ITEM9);
+      expect(res.body.triggerSource).toBe(
+        CrisisTriggerSource.STRUCTURED_PHQ9_ITEM9,
+      );
       expect(res.body.status).toBe(CrisisEventStatus.TRIGGERED);
       expect(res.body.acknowledgedAt).toBeUndefined();
 
@@ -213,7 +218,10 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
     it("3. Rechaza payloads que intenten inyectar narrativa no autorizada (RNF-PRI-04)", async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/events")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           triggerSource: CrisisTriggerSource.FREE_TEXT_INTERCEPTION,
@@ -234,7 +242,10 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
     beforeAll(async () => {
       const res = await request(app.getHttpServer())
         .post("/crisis/events")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           triggerSource: CrisisTriggerSource.MANUAL_HELP_BUTTON,
@@ -250,7 +261,10 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
     it("4. Retorna 404 si el evento a confirmar no existe", async () => {
       await request(app.getHttpServer())
         .post("/crisis/events/event-inexistente-9999/acknowledge")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({})
         .expect(404);
@@ -259,7 +273,10 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
     it("5. Impide que un usuario ajeno confirme el evento de otro estudiante (Anti-IDOR / 403 Forbidden)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/crisis/events/${createdEventId}/acknowledge`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentBToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentBToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({})
         .expect(403);
@@ -270,7 +287,10 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
     it("6. El estudiante legítimo confirma visualización y la respuesta NO marca resolución clínica (DEC-P02)", async () => {
       const res = await request(app.getHttpServer())
         .post(`/crisis/events/${createdEventId}/acknowledge`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ routedToSafeResource: false })
         .expect(200);
@@ -279,13 +299,18 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
       expect(res.body.event.status).toBe(CrisisEventStatus.ACKNOWLEDGED);
       expect(res.body.event.acknowledgedAt).toBeDefined();
       expect(res.body.clinicalResolution).toBe(false); // DEC-P02: Acknowledge jamás marca resolución clínica
-      expect(res.body.message).toContain("distingue la confirmación de la atención clínica");
+      expect(res.body.message).toContain(
+        "distingue la confirmación de la atención clínica",
+      );
     });
 
     it("7. Si se confirma con routedToSafeResource marca estado SAFE_RESOURCE_ROUTED", async () => {
       const createRes = await request(app.getHttpServer())
         .post("/crisis/events")
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({
           triggerSource: CrisisTriggerSource.STRUCTURED_PHQ9_ITEM9,
@@ -297,12 +322,17 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
 
       const ackRes = await request(app.getHttpServer())
         .post(`/crisis/events/${createRes.body.id}/acknowledge`)
-        .set("Cookie", [`${COOKIE_NAMES.SESSION}=${studentAToken}`, `${COOKIE_NAMES.CSRF}=${validCsrfToken}`])
+        .set("Cookie", [
+          `${COOKIE_NAMES.SESSION}=${studentAToken}`,
+          `${COOKIE_NAMES.CSRF}=${validCsrfToken}`,
+        ])
         .set(CSRF_HEADER_NAME, validCsrfToken)
         .send({ routedToSafeResource: true })
         .expect(200);
 
-      expect(ackRes.body.event.status).toBe(CrisisEventStatus.SAFE_RESOURCE_ROUTED);
+      expect(ackRes.body.event.status).toBe(
+        CrisisEventStatus.SAFE_RESOURCE_ROUTED,
+      );
       expect(ackRes.body.clinicalResolution).toBe(false);
     });
 
@@ -321,8 +351,12 @@ describe("Crisis Events and Minimal Acknowledgement API Integration (CM-CRI-004 
 
     it("9. Los registros de auditoría no contienen texto libre ni narrativa sensible (RNF-AUD-03, RNF-PRI-04)", async () => {
       const auditEvents = Array.from(inMemoryAudit.values());
-      const triggerAudits = auditEvents.filter((e) => e.action === "CRISIS_EVENT_TRIGGERED");
-      const ackAudits = auditEvents.filter((e) => e.action === "CRISIS_EVENT_ACKNOWLEDGED");
+      const triggerAudits = auditEvents.filter(
+        (e) => e.action === "CRISIS_EVENT_TRIGGERED",
+      );
+      const ackAudits = auditEvents.filter(
+        (e) => e.action === "CRISIS_EVENT_ACKNOWLEDGED",
+      );
 
       expect(triggerAudits.length).toBeGreaterThanOrEqual(1);
       expect(ackAudits.length).toBeGreaterThanOrEqual(1);

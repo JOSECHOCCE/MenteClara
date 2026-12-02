@@ -3,6 +3,7 @@
 Queda **estrictamente prohibido** que el modelo o agente diseñe interfaces de usuario o componentes visuales desde cero a ciegas en `apps/web`.
 
 ## Directiva de Diseño
+
 1. Todo diseño visual debe provenir de prototipos o exportaciones de **Google Stitch** para evitar interfaces genéricas, utilitarias o frías.
 2. Ante una tarea de frontend:
    - **Paso 1:** Definir requisitos y preparar el prompt detallado para Google Stitch.

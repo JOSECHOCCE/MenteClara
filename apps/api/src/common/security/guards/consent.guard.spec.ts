@@ -42,11 +42,13 @@ describe("ConsentGuard (CM-IDN-010 / RF-AUTH-06, RF-LLM-01, RNF-PRI-10, HU-AUTH-
     user?: AuthenticatedUser,
     metadata: { isPublic?: boolean; requiredConsents?: ConsentCode[] } = {},
   ): ExecutionContext {
-    vi.spyOn(reflector, "getAllAndOverride").mockImplementation((key: string) => {
-      if (key === IS_PUBLIC_KEY) return metadata.isPublic;
-      if (key === REQUIRE_CONSENT_KEY) return metadata.requiredConsents;
-      return undefined;
-    });
+    vi.spyOn(reflector, "getAllAndOverride").mockImplementation(
+      (key: string) => {
+        if (key === IS_PUBLIC_KEY) return metadata.isPublic;
+        if (key === REQUIRE_CONSENT_KEY) return metadata.requiredConsents;
+        return undefined;
+      },
+    );
 
     return {
       getHandler: vi.fn(),
@@ -112,7 +114,9 @@ describe("ConsentGuard (CM-IDN-010 / RF-AUTH-06, RF-LLM-01, RNF-PRI-10, HU-AUTH-
 
     const result = await guard.canActivate(context);
     expect(result).toBe(true);
-    expect(consentService.getUserConsentSummary).toHaveBeenCalledWith(mockUser.id);
+    expect(consentService.getUserConsentSummary).toHaveBeenCalledWith(
+      mockUser.id,
+    );
   });
 
   it("debe lanzar HttpException con 422 CONSENT_REQUIRED si falta GENERAL_PRIVACY", async () => {

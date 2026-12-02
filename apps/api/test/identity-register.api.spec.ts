@@ -164,7 +164,9 @@ describe("Endpoint de Registro Público HTTP (CM-IDN-002 / POST /auth/register /
       .expect(409);
 
     expect(response.body.error.code).toBe(ApiErrorCode.USER_ALREADY_EXISTS);
-    expect(response.body.error.message).toContain("iniciar sesión o solicitar la recuperación");
+    expect(response.body.error.message).toContain(
+      "iniciar sesión o solicitar la recuperación",
+    );
   });
 
   it("4. Rechazo de contraseña que no cumple la longitud mínima (RF-AUTH-01/CA-02, RNF-SEC-02)", async () => {

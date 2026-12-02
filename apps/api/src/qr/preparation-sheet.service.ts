@@ -32,9 +32,7 @@ import {
  */
 @Injectable()
 export class PreparationSheetService {
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Crea una nueva ficha privada de preparación para el estudiante autenticado.
@@ -82,10 +80,7 @@ export class PreparationSheetService {
    * Consulta una ficha específica por identificador.
    * Anti-IDOR: StudentB denegado con 403 Forbidden (RNF-SEC-04).
    */
-  async getById(
-    userId: string,
-    sheetId: string,
-  ): Promise<PreparationSheetDto> {
+  async getById(userId: string, sheetId: string): Promise<PreparationSheetDto> {
     const sheet = await this.prisma.preparationSheet.findUnique({
       where: { id: sheetId },
     });
@@ -284,8 +279,12 @@ export class PreparationSheetService {
       const updated = await this.prisma.preparationSheet.update({
         where: { id: dto.sheetId },
         data: {
-          ...(sanitized.concerns !== undefined && { concerns: sanitized.concerns }),
-          ...(sanitized.questions !== undefined && { questions: sanitized.questions }),
+          ...(sanitized.concerns !== undefined && {
+            concerns: sanitized.concerns,
+          }),
+          ...(sanitized.questions !== undefined && {
+            questions: sanitized.questions,
+          }),
           ...(sanitized.goals !== undefined && { goals: sanitized.goals }),
           ...(sanitized.selectedTopicIds !== undefined && {
             selectedTopicIds: sanitized.selectedTopicIds,
@@ -332,7 +331,8 @@ export class PreparationSheetService {
       action: "APPLY",
       persisted: true,
       discarded: false,
-      message: "Borrador aplicado exitosamente creando una nueva ficha privada.",
+      message:
+        "Borrador aplicado exitosamente creando una nueva ficha privada.",
       sheet: this.mapSheet(created),
     };
   }

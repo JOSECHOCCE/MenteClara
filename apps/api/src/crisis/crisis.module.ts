@@ -27,4 +27,3 @@ import { CrisisEventController } from "./crisis-event.controller.js";
   ],
 })
 export class CrisisModule {}
-

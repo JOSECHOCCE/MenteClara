@@ -876,7 +876,9 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
       });
 
       expect(updated.roles).toContain(UserRole.PSYCHOLOGIST);
-      expect(mockSessionService.invalidateAllUserSessions).toHaveBeenCalledWith("target-uuid-1");
+      expect(mockSessionService.invalidateAllUserSessions).toHaveBeenCalledWith(
+        "target-uuid-1",
+      );
       expect(mockAudit.record).toHaveBeenCalledWith(
         expect.objectContaining({
           action: "ROLE_ASSIGNED",
@@ -905,7 +907,9 @@ describe("IdentityService (CM-IDN-001, CM-IDN-002, CM-IDN-003 / RF-AUTH-01, RF-A
           targetUserId: "target-uuid-no-ev",
           newRole: UserRole.PSYCHOLOGIST,
         }),
-      ).rejects.toThrow(/requiere evidencia de colegiatura o autorización clínica formal/i);
+      ).rejects.toThrow(
+        /requiere evidencia de colegiatura o autorización clínica formal/i,
+      );
     });
 
     it("updateUserRole rechaza auto-degradación si es el único admin activo (RF-AUTH-05)", async () => {

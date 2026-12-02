@@ -145,7 +145,8 @@ export const CANONICAL_PHQ9_INSTRUMENT: CanonicalInstrumentDefinition = {
     {
       itemCode: "phq9_3",
       order: 3,
-      questionText: "Problemas para dormir o mantenerse dormido/a, o dormir demasiado",
+      questionText:
+        "Problemas para dormir o mantenerse dormido/a, o dormir demasiado",
       isRequired: true,
       options: CANONICAL_4POINT_SCALE_OPTIONS,
     },
@@ -222,7 +223,8 @@ export const CANONICAL_GAD7_INSTRUMENT: CanonicalInstrumentDefinition = {
     {
       itemCode: "gad7_1",
       order: 1,
-      questionText: "Sentirse nervioso/a, intranquilo/a o con los nervios de punta",
+      questionText:
+        "Sentirse nervioso/a, intranquilo/a o con los nervios de punta",
       isRequired: true,
       options: CANONICAL_4POINT_SCALE_OPTIONS,
     },
@@ -286,61 +288,66 @@ export const COMPLEMENTARY_LEVEL_OPTIONS: ScaleOption[] = [
  * Catálogo Canónico de Preguntas Complementarias.
  * RF-EVAL-04: Identificadas como complementarias, opción "Prefiero no responder", no alteran diagnóstico.
  */
-export const CANONICAL_COMPLEMENTARY_INSTRUMENT: CanonicalInstrumentDefinition = {
-  code: InstrumentCode.COMPLEMENTARY,
-  name: "Preguntas Complementarias de Contexto y Bienestar",
-  title: "Preguntas Complementarias de Contexto y Bienestar",
-  description:
-    "Preguntas no diagnósticas sobre estrés académico, sueño, concentración, apoyo social y funcionamiento cotidiano.",
-  category: InstrumentCategory.COMPLEMENTARY,
-  instructions:
-    "Las siguientes preguntas son complementarias para conocer tu contexto estudiantil y hábitos de bienestar. Puedes responder libremente o indicar 'Prefiero no responder'.",
-  referencePeriod: "En el último mes",
-  language: "es",
-  sourceReference:
-    "MINSA / Guía Técnica de Salud Mental en el Ámbito Universitario (Documento técnico institucional de referencia)",
-  isDemo: false,
-  isComplementary: true,
-  scaleOptions: COMPLEMENTARY_LEVEL_OPTIONS,
-  items: [
-    {
-      itemCode: "comp_academic_stress",
-      order: 1,
-      questionText: "¿Cómo percibes tu nivel de estrés vinculado a la carga académica o exámenes?",
-      isRequired: false,
-      isComplementary: true,
-      allowPreferNotToAnswer: true,
-      options: COMPLEMENTARY_LEVEL_OPTIONS,
-    },
-    {
-      itemCode: "comp_sleep_quality",
-      order: 2,
-      questionText: "¿Cómo calificarías la calidad de tu descanso y sueño en el último mes?",
-      isRequired: false,
-      isComplementary: true,
-      allowPreferNotToAnswer: true,
-      options: COMPLEMENTARY_LEVEL_OPTIONS,
-    },
-    {
-      itemCode: "comp_social_support",
-      order: 3,
-      questionText: "¿Sientes que cuentas con personas o redes de confianza para apoyarte en la universidad?",
-      isRequired: false,
-      isComplementary: true,
-      allowPreferNotToAnswer: true,
-      options: COMPLEMENTARY_LEVEL_OPTIONS,
-    },
-    {
-      itemCode: "comp_daily_impact",
-      order: 4,
-      questionText: "¿En qué grado tus preocupaciones han dificultado tus actividades cotidianas?",
-      isRequired: false,
-      isComplementary: true,
-      allowPreferNotToAnswer: true,
-      options: COMPLEMENTARY_LEVEL_OPTIONS,
-    },
-  ],
-};
+export const CANONICAL_COMPLEMENTARY_INSTRUMENT: CanonicalInstrumentDefinition =
+  {
+    code: InstrumentCode.COMPLEMENTARY,
+    name: "Preguntas Complementarias de Contexto y Bienestar",
+    title: "Preguntas Complementarias de Contexto y Bienestar",
+    description:
+      "Preguntas no diagnósticas sobre estrés académico, sueño, concentración, apoyo social y funcionamiento cotidiano.",
+    category: InstrumentCategory.COMPLEMENTARY,
+    instructions:
+      "Las siguientes preguntas son complementarias para conocer tu contexto estudiantil y hábitos de bienestar. Puedes responder libremente o indicar 'Prefiero no responder'.",
+    referencePeriod: "En el último mes",
+    language: "es",
+    sourceReference:
+      "MINSA / Guía Técnica de Salud Mental en el Ámbito Universitario (Documento técnico institucional de referencia)",
+    isDemo: false,
+    isComplementary: true,
+    scaleOptions: COMPLEMENTARY_LEVEL_OPTIONS,
+    items: [
+      {
+        itemCode: "comp_academic_stress",
+        order: 1,
+        questionText:
+          "¿Cómo percibes tu nivel de estrés vinculado a la carga académica o exámenes?",
+        isRequired: false,
+        isComplementary: true,
+        allowPreferNotToAnswer: true,
+        options: COMPLEMENTARY_LEVEL_OPTIONS,
+      },
+      {
+        itemCode: "comp_sleep_quality",
+        order: 2,
+        questionText:
+          "¿Cómo calificarías la calidad de tu descanso y sueño en el último mes?",
+        isRequired: false,
+        isComplementary: true,
+        allowPreferNotToAnswer: true,
+        options: COMPLEMENTARY_LEVEL_OPTIONS,
+      },
+      {
+        itemCode: "comp_social_support",
+        order: 3,
+        questionText:
+          "¿Sientes que cuentas con personas o redes de confianza para apoyarte en la universidad?",
+        isRequired: false,
+        isComplementary: true,
+        allowPreferNotToAnswer: true,
+        options: COMPLEMENTARY_LEVEL_OPTIONS,
+      },
+      {
+        itemCode: "comp_daily_impact",
+        order: 4,
+        questionText:
+          "¿En qué grado tus preocupaciones han dificultado tus actividades cotidianas?",
+        isRequired: false,
+        isComplementary: true,
+        allowPreferNotToAnswer: true,
+        options: COMPLEMENTARY_LEVEL_OPTIONS,
+      },
+    ],
+  };
 
 /**
  * Validador puro de orden consecutivo de ítems (1..N).
@@ -374,7 +381,9 @@ export function hasUniqueItemCodes(items: InstrumentItem[]): boolean {
  * RF-EVAL-02/CA-03, HU-EVAL-02/CA-03, DEC-P02:
  * El ítem 9 de PHQ-9 (pensamientos de muerte o autolesión) con valor > 0 activa la política de crisis.
  */
-export function detectCriticalSignalItem(answers: Record<string, unknown>): boolean {
+export function detectCriticalSignalItem(
+  answers: Record<string, unknown>,
+): boolean {
   const item9Value = answers["phq9_9"];
   if (typeof item9Value === "number") {
     return item9Value > 0;
@@ -400,7 +409,10 @@ export function isValidInstrumentResponse(
     const answer = answers[item.itemCode];
 
     // Verificar respuestas obligatorias faltantes
-    if (item.isRequired && (answer === undefined || answer === null || answer === "")) {
+    if (
+      item.isRequired &&
+      (answer === undefined || answer === null || answer === "")
+    ) {
       errors.push({
         itemCode: item.itemCode,
         message: `Falta respuesta obligatoria para el ítem ${item.itemCode}`,
@@ -409,7 +421,10 @@ export function isValidInstrumentResponse(
     }
 
     // Si no es obligatoria y no se respondió, es válida
-    if (!item.isRequired && (answer === undefined || answer === null || answer === "")) {
+    if (
+      !item.isRequired &&
+      (answer === undefined || answer === null || answer === "")
+    ) {
       continue;
     }
 

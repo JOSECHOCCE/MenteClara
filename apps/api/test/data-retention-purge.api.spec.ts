@@ -14,7 +14,10 @@ import {
 import { CANONICAL_DATA_TREATMENT_NOTICE } from "@campusmente/contracts";
 
 const MONOREPO_ROOT = path.resolve(__dirname, "../../..");
-const TEST_TEMP_BACKUP_DIR = path.resolve(__dirname, "temp-retention-backup-test");
+const TEST_TEMP_BACKUP_DIR = path.resolve(
+  __dirname,
+  "temp-retention-backup-test",
+);
 
 describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)", () => {
   // In-memory mock store
@@ -66,7 +69,10 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         count: vi.fn(async ({ where }) => {
           let count = 0;
           for (const item of mockStore.qrPassPreviews.values()) {
-            if (where.expiresAt?.lte && new Date(item.expiresAt) <= new Date(where.expiresAt.lte)) {
+            if (
+              where.expiresAt?.lte &&
+              new Date(item.expiresAt) <= new Date(where.expiresAt.lte)
+            ) {
               count++;
             }
           }
@@ -74,8 +80,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         }),
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, item] of Array.from(mockStore.qrPassPreviews.entries())) {
-            if (where.expiresAt?.lte && new Date(item.expiresAt) <= new Date(where.expiresAt.lte)) {
+          for (const [id, item] of Array.from(
+            mockStore.qrPassPreviews.entries(),
+          )) {
+            if (
+              where.expiresAt?.lte &&
+              new Date(item.expiresAt) <= new Date(where.expiresAt.lte)
+            ) {
               mockStore.qrPassPreviews.delete(id);
               count++;
             } else if (where.userId && item.userId === where.userId) {
@@ -91,7 +102,10 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         count: vi.fn(async ({ where }) => {
           let count = 0;
           for (const item of mockStore.idempotencyRecords.values()) {
-            if (where.expiresAt?.lte && new Date(item.expiresAt) <= new Date(where.expiresAt.lte)) {
+            if (
+              where.expiresAt?.lte &&
+              new Date(item.expiresAt) <= new Date(where.expiresAt.lte)
+            ) {
               count++;
             }
           }
@@ -99,8 +113,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         }),
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, item] of Array.from(mockStore.idempotencyRecords.entries())) {
-            if (where.expiresAt?.lte && new Date(item.expiresAt) <= new Date(where.expiresAt.lte)) {
+          for (const [id, item] of Array.from(
+            mockStore.idempotencyRecords.entries(),
+          )) {
+            if (
+              where.expiresAt?.lte &&
+              new Date(item.expiresAt) <= new Date(where.expiresAt.lte)
+            ) {
               mockStore.idempotencyRecords.delete(id);
               count++;
             }
@@ -113,7 +132,10 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         count: vi.fn(async ({ where }) => {
           let count = 0;
           for (const item of mockStore.auditEvents.values()) {
-            if (where.createdAt?.lte && new Date(item.createdAt) <= new Date(where.createdAt.lte)) {
+            if (
+              where.createdAt?.lte &&
+              new Date(item.createdAt) <= new Date(where.createdAt.lte)
+            ) {
               count++;
             }
           }
@@ -121,8 +143,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         }),
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, item] of Array.from(mockStore.auditEvents.entries())) {
-            if (where.createdAt?.lte && new Date(item.createdAt) <= new Date(where.createdAt.lte)) {
+          for (const [id, item] of Array.from(
+            mockStore.auditEvents.entries(),
+          )) {
+            if (
+              where.createdAt?.lte &&
+              new Date(item.createdAt) <= new Date(where.createdAt.lte)
+            ) {
               mockStore.auditEvents.delete(id);
               count++;
             }
@@ -138,13 +165,20 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       },
 
       deletionRequest: {
-        findUnique: vi.fn(async ({ where }) => mockStore.deletionRequests.get(where.id) || null),
+        findUnique: vi.fn(
+          async ({ where }) => mockStore.deletionRequests.get(where.id) || null,
+        ),
         findMany: vi.fn(async ({ where }) => {
           const list = Array.from(mockStore.deletionRequests.values());
           return list.filter((r) => {
             if (where.userId && r.userId !== where.userId) return false;
-            if (where.status?.in && !where.status.in.includes(r.status)) return false;
-            if (where.scheduledFor?.lte && new Date(r.scheduledFor) > new Date(where.scheduledFor.lte)) return false;
+            if (where.status?.in && !where.status.in.includes(r.status))
+              return false;
+            if (
+              where.scheduledFor?.lte &&
+              new Date(r.scheduledFor) > new Date(where.scheduledFor.lte)
+            )
+              return false;
             return true;
           });
         }),
@@ -185,7 +219,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       passwordResetToken: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, t] of Array.from(mockStore.passwordResetTokens.entries())) {
+          for (const [id, t] of Array.from(
+            mockStore.passwordResetTokens.entries(),
+          )) {
             if (t.userId === where.userId) {
               mockStore.passwordResetTokens.delete(id);
               count++;
@@ -198,7 +234,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       googlePendingLink: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, l] of Array.from(mockStore.googlePendingLinks.entries())) {
+          for (const [id, l] of Array.from(
+            mockStore.googlePendingLinks.entries(),
+          )) {
             if (l.ownerUserId === where.ownerUserId) {
               mockStore.googlePendingLinks.delete(id);
               count++;
@@ -211,7 +249,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       externalIdentity: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, e] of Array.from(mockStore.externalIdentities.entries())) {
+          for (const [id, e] of Array.from(
+            mockStore.externalIdentities.entries(),
+          )) {
             if (e.userId === where.userId) {
               mockStore.externalIdentities.delete(id);
               count++;
@@ -237,7 +277,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       preparationSheet: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, sheet] of Array.from(mockStore.preparationSheets.entries())) {
+          for (const [id, sheet] of Array.from(
+            mockStore.preparationSheets.entries(),
+          )) {
             if (sheet.userId === where.userId) {
               mockStore.preparationSheets.delete(id);
               count++;
@@ -254,7 +296,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
         }),
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, c] of Array.from(mockStore.simulatorChecklists.entries())) {
+          for (const [id, c] of Array.from(
+            mockStore.simulatorChecklists.entries(),
+          )) {
             if (c.userId === where.userId) {
               mockStore.simulatorChecklists.delete(id);
               count++;
@@ -267,8 +311,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       simulatorChecklistItem: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, itm] of Array.from(mockStore.simulatorChecklistItems.entries())) {
-            if (where.checklistId?.in && where.checklistId.in.includes(itm.checklistId)) {
+          for (const [id, itm] of Array.from(
+            mockStore.simulatorChecklistItems.entries(),
+          )) {
+            if (
+              where.checklistId?.in &&
+              where.checklistId.in.includes(itm.checklistId)
+            ) {
               mockStore.simulatorChecklistItems.delete(id);
               count++;
             }
@@ -297,8 +346,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       assessmentAnswer: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, ans] of Array.from(mockStore.assessmentAnswers.entries())) {
-            if (where.assessmentId?.in && where.assessmentId.in.includes(ans.assessmentId)) {
+          for (const [id, ans] of Array.from(
+            mockStore.assessmentAnswers.entries(),
+          )) {
+            if (
+              where.assessmentId?.in &&
+              where.assessmentId.in.includes(ans.assessmentId)
+            ) {
               mockStore.assessmentAnswers.delete(id);
               count++;
             }
@@ -310,8 +364,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       assessmentResult: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, res] of Array.from(mockStore.assessmentResults.entries())) {
-            if (where.assessmentId?.in && where.assessmentId.in.includes(res.assessmentId)) {
+          for (const [id, res] of Array.from(
+            mockStore.assessmentResults.entries(),
+          )) {
+            if (
+              where.assessmentId?.in &&
+              where.assessmentId.in.includes(res.assessmentId)
+            ) {
               mockStore.assessmentResults.delete(id);
               count++;
             }
@@ -323,8 +382,13 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       assessmentInstrument: {
         deleteMany: vi.fn(async ({ where }) => {
           let count = 0;
-          for (const [id, inst] of Array.from(mockStore.assessmentInstruments.entries())) {
-            if (where.assessmentId?.in && where.assessmentId.in.includes(inst.assessmentId)) {
+          for (const [id, inst] of Array.from(
+            mockStore.assessmentInstruments.entries(),
+          )) {
+            if (
+              where.assessmentId?.in &&
+              where.assessmentId.in.includes(inst.assessmentId)
+            ) {
               mockStore.assessmentInstruments.delete(id);
               count++;
             }
@@ -360,18 +424,25 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
 
       // 1.1. Evaluación en T0 + 9 min 59 seg (Aún vigente)
       const fakeClockBefore = new Date("2026-11-04T12:09:59.000Z");
-      const resultBefore = await purgeExpiredPreviews(mockPrisma, { now: fakeClockBefore });
+      const resultBefore = await purgeExpiredPreviews(mockPrisma, {
+        now: fakeClockBefore,
+      });
       expect(resultBefore.purgedCount).toBe(0);
       expect(mockStore.qrPassPreviews.has("preview-1")).toBe(true);
 
       // 1.2. Modo dry-run en T0 + 10 min 01 seg (Detecta para purga sin mutar)
       const fakeClockAfter = new Date("2026-11-04T12:10:01.000Z");
-      const resultDryRun = await purgeExpiredPreviews(mockPrisma, { now: fakeClockAfter, dryRun: true });
+      const resultDryRun = await purgeExpiredPreviews(mockPrisma, {
+        now: fakeClockAfter,
+        dryRun: true,
+      });
       expect(resultDryRun.purgedCount).toBe(1);
       expect(mockStore.qrPassPreviews.has("preview-1")).toBe(true);
 
       // 1.3. Purga real en T0 + 10 min 01 seg (Elimina físicamente)
-      const resultAfter = await purgeExpiredPreviews(mockPrisma, { now: fakeClockAfter });
+      const resultAfter = await purgeExpiredPreviews(mockPrisma, {
+        now: fakeClockAfter,
+      });
       expect(resultAfter.purgedCount).toBe(1);
       expect(mockStore.qrPassPreviews.has("preview-1")).toBe(false);
     });
@@ -390,13 +461,17 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
 
       // 2.1. Reloj falso en T0 + 23h 59m: Vigente, no debe eliminarse
       const fakeClockBefore = new Date("2026-11-04T23:59:00.000Z");
-      const resultBefore = await purgeExpiredIdempotencyRecords(mockPrisma, { now: fakeClockBefore });
+      const resultBefore = await purgeExpiredIdempotencyRecords(mockPrisma, {
+        now: fakeClockBefore,
+      });
       expect(resultBefore.purgedCount).toBe(0);
       expect(mockStore.idempotencyRecords.has("idem-1")).toBe(true);
 
       // 2.2. Reloj falso en T0 + 24h 01m: Expirado, debe eliminarse
       const fakeClockAfter = new Date("2026-11-05T00:01:00.000Z");
-      const resultAfter = await purgeExpiredIdempotencyRecords(mockPrisma, { now: fakeClockAfter });
+      const resultAfter = await purgeExpiredIdempotencyRecords(mockPrisma, {
+        now: fakeClockAfter,
+      });
       expect(resultAfter.purgedCount).toBe(1);
       expect(mockStore.idempotencyRecords.has("idem-1")).toBe(false);
     });
@@ -442,9 +517,18 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       });
 
       mockStore.sessions.set("sess-1", { id: "sess-1", userId: studentId });
-      mockStore.passwordResetTokens.set("tok-1", { id: "tok-1", userId: studentId });
-      mockStore.googlePendingLinks.set("glink-1", { id: "glink-1", ownerUserId: studentId });
-      mockStore.externalIdentities.set("ext-1", { id: "ext-1", userId: studentId });
+      mockStore.passwordResetTokens.set("tok-1", {
+        id: "tok-1",
+        userId: studentId,
+      });
+      mockStore.googlePendingLinks.set("glink-1", {
+        id: "glink-1",
+        ownerUserId: studentId,
+      });
+      mockStore.externalIdentities.set("ext-1", {
+        id: "ext-1",
+        userId: studentId,
+      });
 
       mockStore.qrPasses.set("qr-1", {
         id: "qr-1",
@@ -494,10 +578,14 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
 
       // Reloj falso a mitad del ciclo (2026-11-10)
       const fakeClockMid = new Date("2026-11-10T00:00:00.000Z");
-      const result = await processAccountDeletionRequests(mockPrisma, { now: fakeClockMid });
+      const result = await processAccountDeletionRequests(mockPrisma, {
+        now: fakeClockMid,
+      });
 
       expect(result.processedCount).toBe(0);
-      expect(mockStore.deletionRequests.get(requestId).status).toBe("SCHEDULED");
+      expect(mockStore.deletionRequests.get(requestId).status).toBe(
+        "SCHEDULED",
+      );
       expect(mockStore.sessions.size).toBe(1);
       expect(mockStore.preparationSheets.size).toBe(1);
     });
@@ -513,7 +601,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
 
       // Reloj falso justo después del vencimiento
       const fakeClockDue = new Date("2026-11-20T00:01:00.000Z");
-      const result = await processAccountDeletionRequests(mockPrisma, { now: fakeClockDue });
+      const result = await processAccountDeletionRequests(mockPrisma, {
+        now: fakeClockDue,
+      });
 
       expect(result.processedCount).toBe(1);
       const resItem = result.results[0];
@@ -554,7 +644,7 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
 
       // 7. Evento de auditoría emitido
       const auditPurged = Array.from(mockStore.auditEvents.values()).find(
-        (a) => a.action === "ACCOUNT_DELETION_PURGED"
+        (a) => a.action === "ACCOUNT_DELETION_PURGED",
       );
       expect(auditPurged).toBeDefined();
       expect(auditPurged.entityId).toBe(studentId);
@@ -578,7 +668,11 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       });
 
       const T0 = new Date("2026-11-04T15:00:00.000Z");
-      const cascadeResult = await revokeQrPassesOnConsentRevocation(mockPrisma, studentId, { now: T0 });
+      const cascadeResult = await revokeQrPassesOnConsentRevocation(
+        mockPrisma,
+        studentId,
+        { now: T0 },
+      );
 
       expect(cascadeResult.affectedCount).toBe(1);
       const pass = mockStore.qrPasses.get("qr-active-1");
@@ -586,7 +680,9 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       expect(pass.ciphertext).toBe("[PURGED_CONSENT_REVOKED]");
 
       // Auditoría emitida
-      const audit = Array.from(mockStore.auditEvents.values()).find((a) => a.action === "QR_PASS_REVOKED");
+      const audit = Array.from(mockStore.auditEvents.values()).find(
+        (a) => a.action === "QR_PASS_REVOKED",
+      );
       expect(audit).toBeDefined();
       expect(audit.actorId).toBe(studentId);
     });
@@ -597,8 +693,14 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
       // Crear un backup viejo (> 7 días) y uno reciente en el directorio temporal
       const oldBackupName = "backup-2026-10-20T10-00-00.json";
       const newBackupName = "backup-2026-11-03T10-00-00.json";
-      fs.writeFileSync(path.join(TEST_TEMP_BACKUP_DIR, oldBackupName), JSON.stringify({ tables: {} }));
-      fs.writeFileSync(path.join(TEST_TEMP_BACKUP_DIR, newBackupName), JSON.stringify({ tables: {} }));
+      fs.writeFileSync(
+        path.join(TEST_TEMP_BACKUP_DIR, oldBackupName),
+        JSON.stringify({ tables: {} }),
+      );
+      fs.writeFileSync(
+        path.join(TEST_TEMP_BACKUP_DIR, newBackupName),
+        JSON.stringify({ tables: {} }),
+      );
 
       const T0 = new Date("2026-11-04T12:00:00.000Z");
 
@@ -618,19 +720,40 @@ describe("Motor de Purga y Retención Técnica de Datos (CM-OPS-003 / Spec S3)",
 
     it("RF-AUTH-08/CA-03: Aviso Canónico informa explícitamente qué datos se conservan, anonimizan y eliminan", () => {
       expect(CANONICAL_DATA_TREATMENT_NOTICE).toBeDefined();
-      expect(CANONICAL_DATA_TREATMENT_NOTICE.retainedData.length).toBeGreaterThan(0);
-      expect(CANONICAL_DATA_TREATMENT_NOTICE.anonymizedData.length).toBeGreaterThan(0);
-      expect(CANONICAL_DATA_TREATMENT_NOTICE.purgedData.length).toBeGreaterThan(0);
+      expect(
+        CANONICAL_DATA_TREATMENT_NOTICE.retainedData.length,
+      ).toBeGreaterThan(0);
+      expect(
+        CANONICAL_DATA_TREATMENT_NOTICE.anonymizedData.length,
+      ).toBeGreaterThan(0);
+      expect(CANONICAL_DATA_TREATMENT_NOTICE.purgedData.length).toBeGreaterThan(
+        0,
+      );
 
       // Verificar que se conserve auditoría legal
-      expect(CANONICAL_DATA_TREATMENT_NOTICE.retainedData.some((d) => d.includes("auditoría"))).toBe(true);
+      expect(
+        CANONICAL_DATA_TREATMENT_NOTICE.retainedData.some((d) =>
+          d.includes("auditoría"),
+        ),
+      ).toBe(true);
       // Verificar que se purguen sesiones y QR
-      expect(CANONICAL_DATA_TREATMENT_NOTICE.purgedData.some((d) => d.includes("Sesiones"))).toBe(true);
-      expect(CANONICAL_DATA_TREATMENT_NOTICE.purgedData.some((d) => d.includes("QR"))).toBe(true);
+      expect(
+        CANONICAL_DATA_TREATMENT_NOTICE.purgedData.some((d) =>
+          d.includes("Sesiones"),
+        ),
+      ).toBe(true);
+      expect(
+        CANONICAL_DATA_TREATMENT_NOTICE.purgedData.some((d) =>
+          d.includes("QR"),
+        ),
+      ).toBe(true);
     });
 
     it("Spec S3: Política operacional formal documentada y registrada en el repositorio", () => {
-      const policyPath = path.resolve(MONOREPO_ROOT, "docs/operacion/politica-purga-retencion-datos.md");
+      const policyPath = path.resolve(
+        MONOREPO_ROOT,
+        "docs/operacion/politica-purga-retencion-datos.md",
+      );
       expect(fs.existsSync(policyPath)).toBe(true);
       const content = fs.readFileSync(policyPath, "utf-8");
       expect(content).toContain("POL-OPS-003-PUR");

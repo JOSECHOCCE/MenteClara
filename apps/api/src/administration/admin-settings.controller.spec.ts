@@ -57,7 +57,9 @@ describe("AdminSettingsController — Controlador de configuraciones y CSRF (CM-
     it("GET :key debe delegar la lectura al servicio", async () => {
       const result = await controller.getSetting("qr.ttl_minutes");
 
-      expect(settingsServiceMock.getSetting).toHaveBeenCalledWith("qr.ttl_minutes");
+      expect(settingsServiceMock.getSetting).toHaveBeenCalledWith(
+        "qr.ttl_minutes",
+      );
       expect(result.key).toBe("qr.ttl_minutes");
       expect(result.revision).toBe(1);
     });
@@ -68,7 +70,11 @@ describe("AdminSettingsController — Controlador de configuraciones y CSRF (CM-
         value: { ttlMinutes: 10080 },
       };
 
-      const result = await controller.updateSetting("qr.ttl_minutes", body, adminUser);
+      const result = await controller.updateSetting(
+        "qr.ttl_minutes",
+        body,
+        adminUser,
+      );
 
       expect(settingsServiceMock.updateSetting).toHaveBeenCalledWith(
         "qr.ttl_minutes",
@@ -83,7 +89,11 @@ describe("AdminSettingsController — Controlador de configuraciones y CSRF (CM-
   describe("Regla S8: 'PUT sin CSRF falla'", () => {
     const validToken = "c".repeat(64);
 
-    function createMockContext(method: string, headers: Record<string, any>, cookies: Record<string, any>): ExecutionContext {
+    function createMockContext(
+      method: string,
+      headers: Record<string, any>,
+      cookies: Record<string, any>,
+    ): ExecutionContext {
       return {
         switchToHttp: () => ({
           getRequest: () => ({
@@ -108,7 +118,9 @@ describe("AdminSettingsController — Controlador de configuraciones y CSRF (CM-
       );
 
       expect(() => csrfGuard.canActivate(context)).toThrow(ForbiddenException);
-      expect(() => csrfGuard.canActivate(context)).toThrow(/MISSING_CSRF_COOKIE/i);
+      expect(() => csrfGuard.canActivate(context)).toThrow(
+        /MISSING_CSRF_COOKIE/i,
+      );
     });
 
     it("rechaza peticiones PUT sin cabecera x-csrf-token (S8: PUT sin CSRF falla)", () => {
@@ -119,18 +131,25 @@ describe("AdminSettingsController — Controlador de configuraciones y CSRF (CM-
       );
 
       expect(() => csrfGuard.canActivate(context)).toThrow(ForbiddenException);
-      expect(() => csrfGuard.canActivate(context)).toThrow(/MISSING_CSRF_HEADER/i);
+      expect(() => csrfGuard.canActivate(context)).toThrow(
+        /MISSING_CSRF_HEADER/i,
+      );
     });
 
     it("rechaza peticiones PUT con tokens CSRF discrepantes (S8)", () => {
       const context = createMockContext(
         "PUT",
-        { [CSRF_HEADER_NAME]: "token-falso-atacante-12345678901234567890123456789012" },
+        {
+          [CSRF_HEADER_NAME]:
+            "token-falso-atacante-12345678901234567890123456789012",
+        },
         { [COOKIE_NAMES.CSRF]: validToken },
       );
 
       expect(() => csrfGuard.canActivate(context)).toThrow(ForbiddenException);
-      expect(() => csrfGuard.canActivate(context)).toThrow(/CSRF_TOKEN_MISMATCH/i);
+      expect(() => csrfGuard.canActivate(context)).toThrow(
+        /CSRF_TOKEN_MISMATCH/i,
+      );
     });
 
     it("permite peticiones PUT cuando tanto la cookie como la cabecera CSRF coinciden válidamente", () => {

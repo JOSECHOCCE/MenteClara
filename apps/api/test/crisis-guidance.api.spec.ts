@@ -100,7 +100,9 @@ describe("Crisis Urgent Guidance API Integration (CM-CRI-003 / RF-CRISIS-03, RF-
       crisisProtocolVersion: {
         findFirst: async () => {
           if (simulateDatabaseFailure) {
-            throw new Error("DB_CONNECTION_TIMEOUT: Simulación de caída catastrófica de BD (RNF-DISP-01)");
+            throw new Error(
+              "DB_CONNECTION_TIMEOUT: Simulación de caída catastrófica de BD (RNF-DISP-01)",
+            );
           }
           // Retorna null por defecto para probar contingencia demo sin protocolo publicado
           return null;
@@ -161,7 +163,9 @@ describe("Crisis Urgent Guidance API Integration (CM-CRI-003 / RF-CRISIS-03, RF-
         .expect(200);
 
       const content = `${res.body.title} ${res.body.generalGuidance} ${res.body.immediateSteps.join(" ")}`;
-      expect(content).not.toMatch(/\b(usted padece|diagnóstico de|trastorno depresivo mayor|patología mental)\b/i);
+      expect(content).not.toMatch(
+        /\b(usted padece|diagnóstico de|trastorno depresivo mayor|patología mental)\b/i,
+      );
     });
 
     it("4. Incluye contactos oficiales verificados y números no inventados (RF-CRISIS-04/CA-01)", async () => {
@@ -194,11 +198,15 @@ describe("Crisis Urgent Guidance API Integration (CM-CRI-003 / RF-CRISIS-03, RF-
       expect(res.body.safeResources).toBeInstanceOf(Array);
       expect(res.body.safeResources.length).toBeGreaterThanOrEqual(2);
 
-      const library = res.body.safeResources.find((r: any) => r.route === "/content/library");
+      const library = res.body.safeResources.find(
+        (r: any) => r.route === "/content/library",
+      );
       expect(library).toBeDefined();
       expect(library.title).toContain("Biblioteca");
 
-      const wellbeing = res.body.safeResources.find((r: any) => r.route === "/wellbeing/visit-info");
+      const wellbeing = res.body.safeResources.find(
+        (r: any) => r.route === "/wellbeing/visit-info",
+      );
       expect(wellbeing).toBeDefined();
       expect(wellbeing.title).toContain("Bienestar");
     });
@@ -231,7 +239,9 @@ describe("Crisis Urgent Guidance API Integration (CM-CRI-003 / RF-CRISIS-03, RF-
         .expect(200);
 
       const auditEvents = Array.from(inMemoryAudit.values());
-      const guidanceEvent = auditEvents.find((e) => e.action === "CRISIS_GUIDANCE_CONSULTED");
+      const guidanceEvent = auditEvents.find(
+        (e) => e.action === "CRISIS_GUIDANCE_CONSULTED",
+      );
 
       expect(guidanceEvent).toBeDefined();
       expect(guidanceEvent.actorId).toBe(studentId);

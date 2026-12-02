@@ -60,7 +60,9 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
     prismaMock = {
       usageMetricEvent: {
         findUnique: vi.fn(async ({ where }: { where: { eventId: string } }) => {
-          return inMemoryEvents.find((e) => e.eventId === where.eventId) || null;
+          return (
+            inMemoryEvents.find((e) => e.eventId === where.eventId) || null
+          );
         }),
         create: vi.fn(async ({ data }: { data: any }) => {
           const record = {
@@ -73,10 +75,13 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
         }),
         findMany: vi.fn(async ({ where }: { where?: any } = {}) => {
           return inMemoryEvents.filter((e) => {
-            if (where?.occurredAt?.gte && e.occurredAt < where.occurredAt.gte) return false;
-            if (where?.occurredAt?.lte && e.occurredAt > where.occurredAt.lte) return false;
+            if (where?.occurredAt?.gte && e.occurredAt < where.occurredAt.gte)
+              return false;
+            if (where?.occurredAt?.lte && e.occurredAt > where.occurredAt.lte)
+              return false;
             if (where?.module && e.module !== where.module) return false;
-            if (where?.facultyCode && e.facultyCode !== where.facultyCode) return false;
+            if (where?.facultyCode && e.facultyCode !== where.facultyCode)
+              return false;
             if (where?.campus && e.campus !== where.campus) return false;
             return true;
           });
@@ -91,7 +96,8 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
                   (cond: any) =>
                     (cond.id && cond.id === r.id) ||
                     (cond.slug && cond.slug === r.slug),
-                ) ?? (r.id === where.id || r.slug === where.slug);
+                ) ??
+                (r.id === where.id || r.slug === where.slug);
 
               const matchesStatus =
                 !where.versions?.some?.status ||
@@ -260,7 +266,9 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
         entityId: "res-uuid-1", // Recurso con versión PUBLISHED
       };
 
-      const result = await service.recordUsageEvent(payload, { userId: "student-1" });
+      const result = await service.recordUsageEvent(payload, {
+        userId: "student-1",
+      });
       expect(result.success).toBe(true);
       expect(result.duplicated).toBe(false);
       expect(inMemoryEvents).toHaveLength(1);
@@ -298,7 +306,9 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
         entityId: "sheet-user-1",
       };
 
-      const result = await service.recordUsageEvent(payload, { userId: "student-1" });
+      const result = await service.recordUsageEvent(payload, {
+        userId: "student-1",
+      });
       expect(result.success).toBe(true);
       expect(inMemoryEvents).toHaveLength(1);
     });
@@ -325,11 +335,15 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       };
 
       // Primera lectura
-      const res1 = await service.recordUsageEvent(payload, { userId: "student-1" });
+      const res1 = await service.recordUsageEvent(payload, {
+        userId: "student-1",
+      });
       expect(res1.duplicated).toBe(false);
 
       // Repetición inmediata por el mismo estudiante
-      const res2 = await service.recordUsageEvent(payload, { userId: "student-1" });
+      const res2 = await service.recordUsageEvent(payload, {
+        userId: "student-1",
+      });
       expect(res2.duplicated).toBe(true);
       expect(res2.eventId).toBe(res1.eventId);
       expect(inMemoryEvents).toHaveLength(1);
@@ -496,7 +510,9 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       expect(vm.cards.assessmentsStarted.value).toBe(12);
       expect(vm.cards.simulatorSessions.value).toBe(1);
 
-      const simModule = vm.modulesObservability.find((m) => m.module === MetricModuleCode.SIMULATOR);
+      const simModule = vm.modulesObservability.find(
+        (m) => m.module === MetricModuleCode.SIMULATOR,
+      );
       expect(simModule?.totalEvents).toBe(1);
       expect(simModule?.avgLatencyMs).toBe("150 ms");
     });
@@ -617,10 +633,14 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       );
 
       // Verificación del nombre de archivo determinista y descargable
-      expect(result.filename).toBe("metricas_agregadas_2026-11-01_a_2026-11-03.csv");
+      expect(result.filename).toBe(
+        "metricas_agregadas_2026-11-01_a_2026-11-03.csv",
+      );
 
       // Verificación de estructura y contenidos
-      expect(result.csv).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
+      expect(result.csv).toContain(
+        "# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE",
+      );
       expect(result.csv).toContain("Ley N° 30947");
       expect(result.csv).toContain("ASSESSMENT_STARTED,15");
       expect(result.csv).toContain("SIMULATOR_ACCESSED,1");
@@ -677,7 +697,9 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       expect(result.csv).not.toContain("FAC_B,9");
 
       // FAC_A con protección residual para evitar inferir FAC_B por resta
-      expect(result.csv).toContain("FAC_A,PROTEGIDO_RESIDUAL,SI,RESIDUAL_DIFFERENCE_PROTECTION");
+      expect(result.csv).toContain(
+        "FAC_A,PROTEGIDO_RESIDUAL,SI,RESIDUAL_DIFFERENCE_PROTECTION",
+      );
       expect(result.csv).not.toContain("FAC_A,0");
     });
   });
@@ -752,9 +774,15 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       );
 
       // Descarga real verificable
-      expect(result.filename).toBe("metricas_agregadas_2026-11-01_a_2026-11-03.csv");
-      expect(result.csv).toContain("# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE");
-      expect(result.csv).toContain("# Mensaje: Sin registros operativos para el período o filtros seleccionados.");
+      expect(result.filename).toBe(
+        "metricas_agregadas_2026-11-01_a_2026-11-03.csv",
+      );
+      expect(result.csv).toContain(
+        "# REPORTE DE METRICAS OPERATIVAS Y AGREGADAS - CAMPUSMENTE",
+      );
+      expect(result.csv).toContain(
+        "# Mensaje: Sin registros operativos para el período o filtros seleccionados.",
+      );
       expect(result.csv).toContain("Sin datos en el período o filtro,N/D,NO,");
       expect(result.csv).toContain("Ley N° 30947");
 
@@ -789,7 +817,9 @@ describe("MetricsService — Ingesta, Idempotencia y Agregación de Métricas de
       // Regla S6: grupos suprimidos se conservan
       expect(result.summary.isSuppressed).toBe(true);
       expect(result.summary.displayUsersCount).toBe(SUPPRESSED_DISPLAY_LABEL);
-      expect(result.csv).toContain("FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP");
+      expect(result.csv).toContain(
+        "FAC_ARQUITECTURA,< 10,SI,PRIMARY_SMALL_GROUP",
+      );
       expect(result.csv).not.toContain("FAC_ARQUITECTURA,0");
       expect(result.csv).not.toContain("FAC_ARQUITECTURA,4");
     });

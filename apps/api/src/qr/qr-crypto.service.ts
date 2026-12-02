@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  ServiceUnavailableException,
-} from "@nestjs/common";
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import {
   generateQrToken,
   hashQrToken,
@@ -51,7 +48,9 @@ export class QrCryptoService {
    */
   private normalizeKey(key: Buffer | string): Buffer {
     if (Buffer.isBuffer(key)) {
-      return key.length === 32 ? key : crypto.createHash("sha256").update(key).digest();
+      return key.length === 32
+        ? key
+        : crypto.createHash("sha256").update(key).digest();
     }
     if (typeof key === "string") {
       if (key.length === 64 && /^[a-fA-F0-9]{64}$/.test(key)) {

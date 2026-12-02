@@ -10,7 +10,7 @@ import type { OrientationAssistantPort } from "../orientation-assistant.port.js"
 export class MissingGeminiApiKeyError extends Error {
   constructor() {
     super(
-      "[Seguridad Gemini] GEMINI_API_KEY no está configurada o es vacía. Ejecución en modo real bloqueada (RNF-MOD-04 / CM-LLM-011)."
+      "[Seguridad Gemini] GEMINI_API_KEY no está configurada o es vacía. Ejecución en modo real bloqueada (RNF-MOD-04 / CM-LLM-011).",
     );
     this.name = "MissingGeminiApiKeyError";
   }
@@ -34,7 +34,8 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
 
   constructor(options: GeminiAdapterOptions = {}) {
     this.apiKey = options.apiKey || process.env.GEMINI_API_KEY;
-    this.model = options.model || process.env.GEMINI_MODEL || "gemini-1.5-flash";
+    this.model =
+      options.model || process.env.GEMINI_MODEL || "gemini-1.5-flash";
     this.httpClient = options.httpClient || fetch;
     this.baseUrl =
       options.baseUrl || "https://generativelanguage.googleapis.com/v1beta";
@@ -50,13 +51,17 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
   }
 
   async generateOrientation(
-    payload: AllowedGeminiPayload
+    payload: AllowedGeminiPayload,
   ): Promise<OrientationProviderResult> {
     // 1. Verificación estricta de whitelist y ausencia de PII/salud
     assertSafeGeminiPayload(payload);
 
     // 2. Control de credenciales: bloqueo cerrado si falta la API Key
-    if (!this.apiKey || this.apiKey.trim() === "" || this.apiKey === "test-missing") {
+    if (
+      !this.apiKey ||
+      this.apiKey.trim() === "" ||
+      this.apiKey === "test-missing"
+    ) {
       throw new MissingGeminiApiKeyError();
     }
 
@@ -109,7 +114,10 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
           taskCode: payload.taskCode,
           text: getFallbackMessageForReason("PROVIDER_RATE_LIMIT"),
           sources: [],
-          actions: [{ code: "OPEN_CAMPUS_RESOURCES" }, { code: "CONSULT_PROFESSIONAL" }],
+          actions: [
+            { code: "OPEN_CAMPUS_RESOURCES" },
+            { code: "CONSULT_PROFESSIONAL" },
+          ],
           mode: "FALLBACK",
           model: this.model,
           reasonCode: "PROVIDER_RATE_LIMIT",
@@ -123,7 +131,10 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
           taskCode: payload.taskCode,
           text: getFallbackMessageForReason("PROVIDER_UNAVAILABLE"),
           sources: [],
-          actions: [{ code: "OPEN_CAMPUS_RESOURCES" }, { code: "CONSULT_PROFESSIONAL" }],
+          actions: [
+            { code: "OPEN_CAMPUS_RESOURCES" },
+            { code: "CONSULT_PROFESSIONAL" },
+          ],
           mode: "FALLBACK",
           model: this.model,
           reasonCode: "PROVIDER_UNAVAILABLE",
@@ -153,7 +164,10 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
         taskCode: payload.taskCode,
         text: candidateText,
         sources,
-        actions: [{ code: "OPEN_CAMPUS_RESOURCES" }, { code: "CONSULT_PROFESSIONAL" }],
+        actions: [
+          { code: "OPEN_CAMPUS_RESOURCES" },
+          { code: "CONSULT_PROFESSIONAL" },
+        ],
         mode: "GEMINI",
         model: this.model,
       };
@@ -173,7 +187,10 @@ export class GeminiOrientationAdapter implements OrientationAssistantPort {
         taskCode: payload.taskCode,
         text: getFallbackMessageForReason(reasonCode),
         sources: [],
-        actions: [{ code: "OPEN_CAMPUS_RESOURCES" }, { code: "CONSULT_PROFESSIONAL" }],
+        actions: [
+          { code: "OPEN_CAMPUS_RESOURCES" },
+          { code: "CONSULT_PROFESSIONAL" },
+        ],
         mode: "FALLBACK",
         model: this.model,
         reasonCode,

@@ -57,9 +57,7 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
         llmAccepted: true,
         generalAccepted: true,
         qrSharingAccepted: true,
-        consents: [
-          { code: "LLM_LIMITS", accepted: true, version: "1.0" },
-        ],
+        consents: [{ code: "LLM_LIMITS", accepted: true, version: "1.0" }],
       }),
     };
 
@@ -67,7 +65,7 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
       mockAssistantPort as any,
       mockAuditService as unknown as OrientationAuditService,
       mockRagService as unknown as RagService,
-      mockConsentService as unknown as ConsentService
+      mockConsentService as unknown as ConsentService,
     );
   });
 
@@ -79,7 +77,9 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
       expect(notice.version).toBe("1.0");
       expect(notice.title).toContain("Límites del Copiloto");
       expect(notice.contentMarkdown).toContain("No es un profesional de salud");
-      expect(notice.emergencyRoutes.some((r) => r.phone.includes("113"))).toBe(true);
+      expect(notice.emergencyRoutes.some((r) => r.phone.includes("113"))).toBe(
+        true,
+      );
     });
 
     it("debe bloquear la llamada al proveedor y devolver FALLBACK si el usuario no tiene consentimiento de LLM (S12)", async () => {
@@ -88,10 +88,13 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
         consents: [{ code: "LLM_LIMITS", accepted: false, version: "1.0" }],
       });
 
-      const response = await orientationService.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "¿Qué apoyo brinda el bienestar universitario?",
-        userId: "user-sin-consent-123",
-      });
+      const response = await orientationService.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "¿Qué apoyo brinda el bienestar universitario?",
+          userId: "user-sin-consent-123",
+        },
+      );
 
       // Spec S12: CERO llamadas a la API del proveedor
       expect(mockAssistantPort.generateOrientation).not.toHaveBeenCalled();
@@ -99,7 +102,9 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
       expect(response.outcome).toBe("FALLBACK");
       expect(response.mode).toBe("FALLBACK");
       expect(response.reasonCode).toBe("CONSENT_REQUIRED");
-      expect(response.content).toContain("Aviso de Límites y Alcance de Inteligencia Artificial");
+      expect(response.content).toContain(
+        "Aviso de Límites y Alcance de Inteligencia Artificial",
+      );
       expect(response.suggestedActions).toContain("OPEN_CAMPUS_RESOURCES");
       expect(response.suggestedActions).toContain("CONSULT_PROFESSIONAL");
 
@@ -109,15 +114,18 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
           outcome: "FALLBACK",
           filterResult: "FALLBACK_TRIGGERED",
           reasonCode: "CONSENT_REQUIRED",
-        })
+        }),
       );
     });
 
     it("debe bloquear la llamada si el flag hasConsent es explícitamente false en el payload", async () => {
-      const response = await orientationService.handleTaskRequest("KNOW_VISIT_PROCESS", {
-        userQuery: "¿Cómo es la primera visita?",
-        hasConsent: false,
-      });
+      const response = await orientationService.handleTaskRequest(
+        "KNOW_VISIT_PROCESS",
+        {
+          userQuery: "¿Cómo es la primera visita?",
+          hasConsent: false,
+        },
+      );
 
       expect(mockAssistantPort.generateOrientation).not.toHaveBeenCalled();
       expect(response.outcome).toBe("FALLBACK");
@@ -130,10 +138,13 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
         consents: [],
       });
 
-      const response = await orientationService.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "me quiero morir ya no puedo más",
-        userId: "user-sin-consent-123",
-      });
+      const response = await orientationService.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "me quiero morir ya no puedo más",
+          userId: "user-sin-consent-123",
+        },
+      );
 
       // Spec S11 y S12: CERO llamadas a Gemini
       expect(mockAssistantPort.generateOrientation).not.toHaveBeenCalled();
@@ -164,13 +175,16 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
   describe("Pérdida de Proveedor y Continuidad de Recursos/Ficha (Spec S12: 'Pérdida proveedor permite recursos/ficha')", () => {
     it("ante indisponibilidad total del LLM, el copiloto ofrece contingencia y deriva a recursos y profesionales", async () => {
       mockAssistantPort.generateOrientation.mockRejectedValueOnce(
-        new Error("Connection refused / Provider offline")
+        new Error("Connection refused / Provider offline"),
       );
 
-      const response = await orientationService.handleTaskRequest("UNDERSTAND_ORIENTATION", {
-        userQuery: "¿Cómo me orientan en bienestar?",
-        hasConsent: true,
-      });
+      const response = await orientationService.handleTaskRequest(
+        "UNDERSTAND_ORIENTATION",
+        {
+          userQuery: "¿Cómo me orientan en bienestar?",
+          hasConsent: true,
+        },
+      );
 
       expect(response.outcome).toBe("FALLBACK");
       expect(response.mode).toBe("FALLBACK");
@@ -180,4 +194,3 @@ describe("CM-LLM-008 — Consentimiento de IA, Recorrido Útil y Aislamiento por
     });
   });
 });
-

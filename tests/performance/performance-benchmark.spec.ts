@@ -60,7 +60,7 @@ describe("Protocolo Reproducible de Medición de Rendimiento (CM-QAL-002 / Spec 
       const data = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
       expect(calculatePercentile(data, 50)).toBe(55); // mediana interpolada
       expect(calculatePercentile(data, 90)).toBe(91); // p90 interpolado
-      expect(calculatePercentile(data, 0)).toBe(10);  // mínimo
+      expect(calculatePercentile(data, 0)).toBe(10); // mínimo
       expect(calculatePercentile(data, 100)).toBe(100); // máximo
     });
   });
@@ -88,23 +88,83 @@ describe("Protocolo Reproducible de Medición de Rendimiento (CM-QAL-002 / Spec 
           [MetricEventCode.COPILOT_INTERACTION_RECORDED]: 80,
         },
         byModule: {
-          [MetricModuleCode.ASSESSMENT]: { totalEvents: 75, errors: 0, avgLatencyMs: 12 },
-          [MetricModuleCode.SIMULATOR]: { totalEvents: 25, errors: 1, avgLatencyMs: 25 },
-          [MetricModuleCode.LIBRARY]: { totalEvents: 60, errors: 0, avgLatencyMs: 15 },
-          [MetricModuleCode.PREPARATION]: { totalEvents: 10, errors: 0, avgLatencyMs: 18 },
-          [MetricModuleCode.QR]: { totalEvents: 53, errors: 0, avgLatencyMs: 15 },
-          [MetricModuleCode.COPILOT]: { totalEvents: 80, errors: 2, avgLatencyMs: 45 },
+          [MetricModuleCode.ASSESSMENT]: {
+            totalEvents: 75,
+            errors: 0,
+            avgLatencyMs: 12,
+          },
+          [MetricModuleCode.SIMULATOR]: {
+            totalEvents: 25,
+            errors: 1,
+            avgLatencyMs: 25,
+          },
+          [MetricModuleCode.LIBRARY]: {
+            totalEvents: 60,
+            errors: 0,
+            avgLatencyMs: 15,
+          },
+          [MetricModuleCode.PREPARATION]: {
+            totalEvents: 10,
+            errors: 0,
+            avgLatencyMs: 18,
+          },
+          [MetricModuleCode.QR]: {
+            totalEvents: 53,
+            errors: 0,
+            avgLatencyMs: 15,
+          },
+          [MetricModuleCode.COPILOT]: {
+            totalEvents: 80,
+            errors: 2,
+            avgLatencyMs: 45,
+          },
           [MetricModuleCode.SYSTEM]: { totalEvents: 0, errors: 0 },
         },
         byFaculty: [
-          { key: "FAC_INGENIERIA", totalEvents: 80, uniqueUsersCount: 90, suppressed: false, displayValue: 90 },
-          { key: "FAC_MEDICINA", totalEvents: 30, uniqueUsersCount: 35, suppressed: false, displayValue: 35 },
-          { key: "FAC_EDUCACION", totalEvents: 15, uniqueUsersCount: 18, suppressed: true, displayValue: RESIDUAL_PROTECTION_LABEL },
-          { key: "FAC_ARQUITECTURA", totalEvents: 6, uniqueUsersCount: null, suppressed: true, displayValue: SUPPRESSED_DISPLAY_LABEL },
+          {
+            key: "FAC_INGENIERIA",
+            totalEvents: 80,
+            uniqueUsersCount: 90,
+            suppressed: false,
+            displayValue: 90,
+          },
+          {
+            key: "FAC_MEDICINA",
+            totalEvents: 30,
+            uniqueUsersCount: 35,
+            suppressed: false,
+            displayValue: 35,
+          },
+          {
+            key: "FAC_EDUCACION",
+            totalEvents: 15,
+            uniqueUsersCount: 18,
+            suppressed: true,
+            displayValue: RESIDUAL_PROTECTION_LABEL,
+          },
+          {
+            key: "FAC_ARQUITECTURA",
+            totalEvents: 6,
+            uniqueUsersCount: null,
+            suppressed: true,
+            displayValue: SUPPRESSED_DISPLAY_LABEL,
+          },
         ],
         byCampus: [
-          { key: "CAMPUS_CENTRAL", totalEvents: 120, uniqueUsersCount: 140, suppressed: false, displayValue: 140 },
-          { key: "CAMPUS_FILIAL_SUR", totalEvents: 8, uniqueUsersCount: null, suppressed: true, displayValue: SUPPRESSED_DISPLAY_LABEL },
+          {
+            key: "CAMPUS_CENTRAL",
+            totalEvents: 120,
+            uniqueUsersCount: 140,
+            suppressed: false,
+            displayValue: 140,
+          },
+          {
+            key: "CAMPUS_FILIAL_SUR",
+            totalEvents: 8,
+            uniqueUsersCount: null,
+            suppressed: true,
+            displayValue: SUPPRESSED_DISPLAY_LABEL,
+          },
         ],
         generatedAt: "2026-11-03T23:00:00.000Z",
       };
@@ -255,7 +315,9 @@ describe("Protocolo Reproducible de Medición de Rendimiento (CM-QAL-002 / Spec 
 
       const latencies = await runBenchmark(async () => {
         // Simular pipeline: filtro de seguridad -> ensamblado de payload seguro -> mitigación de timeout
-        const evaluation = evaluateCopilotInput("¿Cómo puedo organizar mejor mi horario universitario?");
+        const evaluation = evaluateCopilotInput(
+          "¿Cómo puedo organizar mejor mi horario universitario?",
+        );
         expect(evaluation.blocked).toBe(false);
 
         const geminiPayload = buildAllowedGeminiPayload({

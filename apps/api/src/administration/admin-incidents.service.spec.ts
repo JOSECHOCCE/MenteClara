@@ -28,19 +28,23 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
 
     prismaMock = {
       incident: {
-        findMany: vi.fn(async ({ where }: { where?: Record<string, unknown> } = {}) => {
-          let list = Array.from(inMemoryIncidents.values());
-          if (where?.status) {
-            list = list.filter((i) => i.status === where.status);
-          }
-          if (where?.category) {
-            list = list.filter((i) => i.category === where.category);
-          }
-          if (where?.severity) {
-            list = list.filter((i) => i.severity === where.severity);
-          }
-          return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-        }),
+        findMany: vi.fn(
+          async ({ where }: { where?: Record<string, unknown> } = {}) => {
+            let list = Array.from(inMemoryIncidents.values());
+            if (where?.status) {
+              list = list.filter((i) => i.status === where.status);
+            }
+            if (where?.category) {
+              list = list.filter((i) => i.category === where.category);
+            }
+            if (where?.severity) {
+              list = list.filter((i) => i.severity === where.severity);
+            }
+            return list.sort(
+              (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+            );
+          },
+        ),
         findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
           return inMemoryIncidents.get(where.id) || null;
         }),
@@ -66,16 +70,18 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
           inMemoryIncidents.set(id, created);
           return created;
         }),
-        update: vi.fn(async ({ where, data }: { where: { id: string }; data: any }) => {
-          const existing = inMemoryIncidents.get(where.id);
-          if (!existing) return null;
-          const updated = {
-            ...existing,
-            ...data,
-          };
-          inMemoryIncidents.set(where.id, updated);
-          return updated;
-        }),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: any }) => {
+            const existing = inMemoryIncidents.get(where.id);
+            if (!existing) return null;
+            const updated = {
+              ...existing,
+              ...data,
+            };
+            inMemoryIncidents.set(where.id, updated);
+            return updated;
+          },
+        ),
       },
     };
 
@@ -122,14 +128,15 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
     it("rechaza terminantemente payloads de incidentes con datos o términos de salud clínica (Spec S10)", async () => {
       const payloadWithClinicalData = {
         title: "Falla de validación en formulario",
-        description: "El estudiante reportó puntuación alta en phq9 y sintomas de depresion",
+        description:
+          "El estudiante reportó puntuación alta en phq9 y sintomas de depresion",
         category: IncidentCategory.DATA,
         severity: IncidentSeverity.MEDIUM,
       };
 
-      await expect(service.createIncident(payloadWithClinicalData, { user: adminUser })).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.createIncident(payloadWithClinicalData, { user: adminUser }),
+      ).rejects.toThrow(BadRequestException);
       expect(inMemoryIncidents.size).toBe(0);
       expect(auditServiceMock.record).not.toHaveBeenCalled();
     });
@@ -142,9 +149,9 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
         severity: IncidentSeverity.CRITICAL,
       };
 
-      await expect(service.createIncident(payloadWithSecret, { user: adminUser })).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.createIncident(payloadWithSecret, { user: adminUser }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -159,12 +166,16 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
         fingerprint: alertFingerprint,
       };
 
-      const firstResult = await service.createIncident(firstAlert, { user: adminUser });
+      const firstResult = await service.createIncident(firstAlert, {
+        user: adminUser,
+      });
       expect(firstResult.occurrenceCount).toBe(1);
       expect(inMemoryIncidents.size).toBe(1);
 
       // Segunda ocurrencia de la misma alerta técnica
-      const secondResult = await service.createIncident(firstAlert, { user: adminUser });
+      const secondResult = await service.createIncident(firstAlert, {
+        user: adminUser,
+      });
       expect(secondResult.id).toBe(firstResult.id);
       expect(secondResult.occurrenceCount).toBe(2);
       expect(inMemoryIncidents.size).toBe(1); // No duplicado
@@ -190,7 +201,9 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
         fingerprint,
       };
 
-      const created = await service.createIncident(initialAlert, { user: adminUser });
+      const created = await service.createIncident(initialAlert, {
+        user: adminUser,
+      });
       expect(created.severity).toBe(IncidentSeverity.LOW);
 
       const criticalAlert = {
@@ -200,7 +213,9 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
         fingerprint,
       };
 
-      const updated = await service.createIncident(criticalAlert, { user: adminUser });
+      const updated = await service.createIncident(criticalAlert, {
+        user: adminUser,
+      });
       expect(updated.id).toBe(created.id);
       expect(updated.severity).toBe(IncidentSeverity.CRITICAL);
       expect(updated.occurrenceCount).toBe(2);
@@ -246,7 +261,8 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
       expect(mitigated.createdAt).toBe(initialCreatedAt);
 
       // 4. Cerrar con resolución obligatoria (HU-ADMIN-05/CA-02)
-      const resolution = "Se ajustó el pool de conexiones en PgBouncer y se añadió índice en tabla de auditoría";
+      const resolution =
+        "Se ajustó el pool de conexiones en PgBouncer y se añadió índice en tabla de auditoría";
       const closed = await service.updateIncident(
         created.id,
         {
@@ -284,7 +300,11 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
       );
 
       await expect(
-        service.updateIncident(created.id, { status: IncidentStatus.CLOSED }, { user: adminUser }),
+        service.updateIncident(
+          created.id,
+          { status: IncidentStatus.CLOSED },
+          { user: adminUser },
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -309,14 +329,24 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
 
       // Intentar pasar de CLOSED a IN_REVIEW debe ser rechazado
       await expect(
-        service.updateIncident(created.id, { status: IncidentStatus.IN_REVIEW }, { user: adminUser }),
+        service.updateIncident(
+          created.id,
+          { status: IncidentStatus.IN_REVIEW },
+          { user: adminUser },
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
     it("lanza NotFoundException al consultar o actualizar incidente inexistente", async () => {
-      await expect(service.getIncidentById("no-existente-123")).rejects.toThrow(NotFoundException);
+      await expect(service.getIncidentById("no-existente-123")).rejects.toThrow(
+        NotFoundException,
+      );
       await expect(
-        service.updateIncident("no-existente-123", { severity: IncidentSeverity.LOW }, { user: adminUser }),
+        service.updateIncident(
+          "no-existente-123",
+          { severity: IncidentSeverity.LOW },
+          { user: adminUser },
+        ),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -344,14 +374,17 @@ describe("AdminIncidentsService — Gestión de incidentes técnicos y alertas (
       const all = await service.listIncidents();
       expect(all.length).toBe(2);
 
-      const securityOnly = await service.listIncidents({ category: IncidentCategory.SECURITY });
+      const securityOnly = await service.listIncidents({
+        category: IncidentCategory.SECURITY,
+      });
       expect(securityOnly.length).toBe(1);
       expect(securityOnly[0].title).toBe("Alerta 1 - Seguridad");
 
-      const criticalOnly = await service.listIncidents({ severity: IncidentSeverity.CRITICAL });
+      const criticalOnly = await service.listIncidents({
+        severity: IncidentSeverity.CRITICAL,
+      });
       expect(criticalOnly.length).toBe(1);
       expect(criticalOnly[0].title).toBe("Alerta 2 - LLM");
     });
   });
 });
-

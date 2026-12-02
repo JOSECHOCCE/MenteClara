@@ -36,9 +36,7 @@ export interface EnqueueJobInput {
 
 @Injectable()
 export class RagService {
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Encola un job de indexación o archivado en el outbox con clave de deduplicación.
@@ -50,7 +48,11 @@ export class RagService {
 
     assertEmbeddingDimensionCompatible(modelId, dimension);
 
-    const dedupKey = buildJobDedupKey(input.contentVersionId, input.jobType, modelId);
+    const dedupKey = buildJobDedupKey(
+      input.contentVersionId,
+      input.jobType,
+      modelId,
+    );
 
     const existing = await this.prisma.embeddingJob.findFirst({
       where: {
@@ -96,12 +98,20 @@ export class RagService {
     }
 
     if (!job.version) {
-      throw new NotFoundException(`Versión de contenido asociada al job '${jobId}' no encontrada.`);
+      throw new NotFoundException(
+        `Versión de contenido asociada al job '${jobId}' no encontrada.`,
+      );
     }
 
     // Guardrail CM-RAG-003: Solo contenido formalmente PUBLISHED vigente puede indexarse
     // Borradores, revisiones, APPROVED sin publicar o ARCHIVED no indexan
-    if (!canIndexVersion(job.version.status, job.version.publishedAt, job.version.archivedAt)) {
+    if (
+      !canIndexVersion(
+        job.version.status,
+        job.version.publishedAt,
+        job.version.archivedAt,
+      )
+    ) {
       throw new BadRequestException(
         `Solo versiones formalmente en estado PUBLISHED con fecha de publicación y no archivadas pueden indexarse. Estado actual: ${job.version.status}`,
       );
@@ -262,9 +272,7 @@ export class RagService {
         status: "ACTIVE",
         modelId,
         dimension,
-        ...(query.category
-          ? { resource: { category: query.category } }
-          : {}),
+        ...(query.category ? { resource: { category: query.category } } : {}),
       },
       include: {
         version: {
@@ -274,7 +282,12 @@ export class RagService {
     });
 
     for (const chunk of rawChunks) {
-      assertNoMixedEmbeddings(modelId, chunk.modelId, dimension, chunk.dimension);
+      assertNoMixedEmbeddings(
+        modelId,
+        chunk.modelId,
+        dimension,
+        chunk.dimension,
+      );
     }
 
     // Mapear y aplicar filtro en tiempo de servicio para excluir versiones archivadas o no publicadas
@@ -330,7 +343,12 @@ export class RagService {
     });
 
     for (const chunk of rawChunks) {
-      assertNoMixedEmbeddings(modelId, chunk.modelId, dimension, chunk.dimension);
+      assertNoMixedEmbeddings(
+        modelId,
+        chunk.modelId,
+        dimension,
+        chunk.dimension,
+      );
     }
 
     // 2. Filtro estricto en tiempo de servicio (excluye archivados, no publicados o fuera de vigencia)
@@ -377,4 +395,3 @@ export class RagService {
     });
   }
 }
-

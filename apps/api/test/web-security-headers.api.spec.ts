@@ -80,7 +80,9 @@ describe("Encabezados de Seguridad Web y Protección Anti-XSS en API HTTP (CM-SE
 
     expect(response.headers["x-frame-options"]).toBe("DENY");
     expect(response.headers["content-security-policy"]).toBeDefined();
-    expect(response.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(response.headers["content-security-policy"]).toContain(
+      "frame-ancestors 'none'",
+    );
   });
 
   it("2. Debe inyectar X-Content-Type-Options: nosniff y Referrer-Policy estricta (RNF-SEC-12/CA-01)", async () => {
@@ -89,7 +91,9 @@ describe("Encabezados de Seguridad Web y Protección Anti-XSS en API HTTP (CM-SE
       .expect(200);
 
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
-    expect(response.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(response.headers["referrer-policy"]).toBe(
+      "strict-origin-when-cross-origin",
+    );
   });
 
   it("3. Debe inyectar encabezados anti-caché restrictivos para proteger datos sensibles de API (RNF-SEC-07, RNF-PRI-01)", async () => {

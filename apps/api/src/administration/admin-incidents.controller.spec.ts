@@ -83,7 +83,9 @@ describe("AdminIncidentsController — Controlador de incidentes y RBAC (CM-ADM-
     rolesGuard = new RolesGuard(reflectorMock);
   });
 
-  function createMockExecutionContext(user: AuthenticatedUser): ExecutionContext {
+  function createMockExecutionContext(
+    user: AuthenticatedUser,
+  ): ExecutionContext {
     const request = { user };
     return {
       switchToHttp: () => ({
@@ -118,7 +120,9 @@ describe("AdminIncidentsController — Controlador de incidentes y RBAC (CM-ADM-
     it("GET /admin/incidents/:id retorna un incidente por ID", async () => {
       const result = await controller.getIncidentById("inc-123");
       expect(result.id).toBe("inc-123");
-      expect(incidentsServiceMock.getIncidentById).toHaveBeenCalledWith("inc-123");
+      expect(incidentsServiceMock.getIncidentById).toHaveBeenCalledWith(
+        "inc-123",
+      );
     });
 
     it("POST /admin/incidents crea incidente con usuario autenticado", async () => {
@@ -130,7 +134,10 @@ describe("AdminIncidentsController — Controlador de incidentes y RBAC (CM-ADM-
 
       const result = await controller.createIncident(payload, adminUser);
       expect(result.title).toBe(payload.title);
-      expect(incidentsServiceMock.createIncident).toHaveBeenCalledWith(payload, { user: adminUser });
+      expect(incidentsServiceMock.createIncident).toHaveBeenCalledWith(
+        payload,
+        { user: adminUser },
+      );
     });
 
     it("PATCH /admin/incidents/:id actualiza estado y resolución", async () => {
@@ -139,7 +146,11 @@ describe("AdminIncidentsController — Controlador de incidentes y RBAC (CM-ADM-
         resolutionSummary: "Reglas de firewall y rate limiting actualizadas",
       };
 
-      const result = await controller.updateIncident("inc-123", updatePayload, adminUser);
+      const result = await controller.updateIncident(
+        "inc-123",
+        updatePayload,
+        adminUser,
+      );
       expect(result.status).toBe(IncidentStatus.CLOSED);
       expect(incidentsServiceMock.updateIncident).toHaveBeenCalledWith(
         "inc-123",
@@ -149,4 +160,3 @@ describe("AdminIncidentsController — Controlador de incidentes y RBAC (CM-ADM-
     });
   });
 });
-

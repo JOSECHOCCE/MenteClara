@@ -1,4 +1,5 @@
 # Bloque F3 — Evaluaciones e Instrumentos Clínicos
+
 Feature: Evaluaciones psicométricas estructuradas, borradores progresivos con concurrencia optimista, derivación atómica de crisis y aislamiento clínico (Backend).
 Branch: `feature/f3-evaluations-assessments`
 

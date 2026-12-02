@@ -74,40 +74,60 @@ export const CANONICAL_PHQ9_THRESHOLDS: ThresholdRange[] = [
     minScore: 0,
     maxScore: 4,
     title: "Sintomatología depresiva mínima",
-    description: "Puntaje en rango habitual. No se observan indicios de malestar significativo.",
-    suggestedActions: ["Mantener hábitos saludables de sueño y descanso", "Actividades recreativas universitarias"],
+    description:
+      "Puntaje en rango habitual. No se observan indicios de malestar significativo.",
+    suggestedActions: [
+      "Mantener hábitos saludables de sueño y descanso",
+      "Actividades recreativas universitarias",
+    ],
   },
   {
     level: OrientationLevel.MILD,
     minScore: 5,
     maxScore: 9,
     title: "Sintomatología depresiva leve",
-    description: "Presencia de malestar emocional leve. Se sugieren hábitos de autocuidado y pausas activas.",
-    suggestedActions: ["Revisar recursos psicoeducativos de manejo de estrés", "Técnicas de respiración y descanso"],
+    description:
+      "Presencia de malestar emocional leve. Se sugieren hábitos de autocuidado y pausas activas.",
+    suggestedActions: [
+      "Revisar recursos psicoeducativos de manejo de estrés",
+      "Técnicas de respiración y descanso",
+    ],
   },
   {
     level: OrientationLevel.MODERATE,
     minScore: 10,
     maxScore: 14,
     title: "Sintomatología depresiva moderada",
-    description: "Sintomatología moderada. Se recomienda orientación preventiva con Bienestar Universitario.",
-    suggestedActions: ["Consultar recursos de biblioteca", "Considerar visita preventiva a Bienestar UNSCH"],
+    description:
+      "Sintomatología moderada. Se recomienda orientación preventiva con Bienestar Universitario.",
+    suggestedActions: [
+      "Consultar recursos de biblioteca",
+      "Considerar visita preventiva a Bienestar UNSCH",
+    ],
   },
   {
     level: OrientationLevel.HIGH,
     minScore: 15,
     maxScore: 19,
     title: "Sintomatología depresiva moderadamente severa",
-    description: "Nivel elevado de malestar. Se sugiere evaluación profesional prioritaria.",
-    suggestedActions: ["Generar ficha orientativa voluntaria para triaje", "Acudir al servicio de psicología UNSCH"],
+    description:
+      "Nivel elevado de malestar. Se sugiere evaluación profesional prioritaria.",
+    suggestedActions: [
+      "Generar ficha orientativa voluntaria para triaje",
+      "Acudir al servicio de psicología UNSCH",
+    ],
   },
   {
     level: OrientationLevel.CRITICAL,
     minScore: 20,
     maxScore: 27,
     title: "Sintomatología depresiva severa",
-    description: "Nivel severo. Se recomienda atención profesional inmediata y acompañamiento institucional.",
-    suggestedActions: ["Atención prioritaria presencial en Bienestar Universitario", "Línea 113 opción 5 MINSA"],
+    description:
+      "Nivel severo. Se recomienda atención profesional inmediata y acompañamiento institucional.",
+    suggestedActions: [
+      "Atención prioritaria presencial en Bienestar Universitario",
+      "Línea 113 opción 5 MINSA",
+    ],
   },
 ];
 
@@ -129,24 +149,36 @@ export const CANONICAL_GAD7_THRESHOLDS: ThresholdRange[] = [
     minScore: 5,
     maxScore: 9,
     title: "Ansiedad leve",
-    description: "Sintomatología ansiosa leve. Recomendadas pautas de relajación y respiración.",
-    suggestedActions: ["Ejercicios de respiración diafragmática de la biblioteca", "Organización del tiempo académico"],
+    description:
+      "Sintomatología ansiosa leve. Recomendadas pautas de relajación y respiración.",
+    suggestedActions: [
+      "Ejercicios de respiración diafragmática de la biblioteca",
+      "Organización del tiempo académico",
+    ],
   },
   {
     level: OrientationLevel.MODERATE,
     minScore: 10,
     maxScore: 14,
     title: "Ansiedad moderada",
-    description: "Nivel moderado de ansiedad. Se sugiere consulta con psicología o bienestar.",
-    suggestedActions: ["Explorar técnicas de relajación muscular progresiva", "Agendar orientación en Bienestar UNSCH"],
+    description:
+      "Nivel moderado de ansiedad. Se sugiere consulta con psicología o bienestar.",
+    suggestedActions: [
+      "Explorar técnicas de relajación muscular progresiva",
+      "Agendar orientación en Bienestar UNSCH",
+    ],
   },
   {
     level: OrientationLevel.CRITICAL,
     minScore: 15,
     maxScore: 21,
     title: "Ansiedad severa",
-    description: "Nivel severo de ansiedad. Se recomienda atención especializada y acompañamiento institucional.",
-    suggestedActions: ["Contacto prioritario con el equipo de salud mental", "Línea 113 opción 5"],
+    description:
+      "Nivel severo de ansiedad. Se recomienda atención especializada y acompañamiento institucional.",
+    suggestedActions: [
+      "Contacto prioritario con el equipo de salud mental",
+      "Línea 113 opción 5",
+    ],
   },
 ];
 
@@ -162,7 +194,10 @@ export function validateThresholdRanges(
   const errors: string[] = [];
 
   if (!thresholds || thresholds.length === 0) {
-    return { isValid: false, errors: ["La lista de umbrales no puede estar vacía"] };
+    return {
+      isValid: false,
+      errors: ["La lista de umbrales no puede estar vacía"],
+    };
   }
 
   // Ordenar copia por minScore
@@ -240,54 +275,74 @@ export function canTransitionRuleStatus(
   if (userRole === "STUDENT") {
     return {
       allowed: false,
-      reason: "El rol STUDENT no tiene autorización para gestionar configuraciones de reglas clínicas.",
+      reason:
+        "El rol STUDENT no tiene autorización para gestionar configuraciones de reglas clínicas.",
     };
   }
 
   // DRAFT -> IN_REVIEW
-  if (current === RuleConfigurationStatus.DRAFT && next === RuleConfigurationStatus.IN_REVIEW) {
+  if (
+    current === RuleConfigurationStatus.DRAFT &&
+    next === RuleConfigurationStatus.IN_REVIEW
+  ) {
     return { allowed: true };
   }
 
   // IN_REVIEW -> APPROVED: Exclusivo de CLINICAL_REVIEWER o ADMIN
-  if (current === RuleConfigurationStatus.IN_REVIEW && next === RuleConfigurationStatus.APPROVED) {
+  if (
+    current === RuleConfigurationStatus.IN_REVIEW &&
+    next === RuleConfigurationStatus.APPROVED
+  ) {
     if (userRole !== "CLINICAL_REVIEWER" && userRole !== "ADMIN") {
       return {
         allowed: false,
-        reason: "Solo un CLINICAL_REVIEWER o ADMIN puede aprobar una configuración de reglas.",
+        reason:
+          "Solo un CLINICAL_REVIEWER o ADMIN puede aprobar una configuración de reglas.",
       };
     }
     return { allowed: true };
   }
 
   // IN_REVIEW -> DRAFT (Devolver observaciones): Exclusivo de revisor o admin
-  if (current === RuleConfigurationStatus.IN_REVIEW && next === RuleConfigurationStatus.DRAFT) {
+  if (
+    current === RuleConfigurationStatus.IN_REVIEW &&
+    next === RuleConfigurationStatus.DRAFT
+  ) {
     if (userRole !== "CLINICAL_REVIEWER" && userRole !== "ADMIN") {
       return {
         allowed: false,
-        reason: "Solo un CLINICAL_REVIEWER o ADMIN puede devolver a borrador para correcciones.",
+        reason:
+          "Solo un CLINICAL_REVIEWER o ADMIN puede devolver a borrador para correcciones.",
       };
     }
     return { allowed: true };
   }
 
   // APPROVED -> PUBLISHED: Exclusivo de revisor o admin
-  if (current === RuleConfigurationStatus.APPROVED && next === RuleConfigurationStatus.PUBLISHED) {
+  if (
+    current === RuleConfigurationStatus.APPROVED &&
+    next === RuleConfigurationStatus.PUBLISHED
+  ) {
     if (userRole !== "CLINICAL_REVIEWER" && userRole !== "ADMIN") {
       return {
         allowed: false,
-        reason: "Solo un CLINICAL_REVIEWER o ADMIN puede publicar configuraciones vigentes.",
+        reason:
+          "Solo un CLINICAL_REVIEWER o ADMIN puede publicar configuraciones vigentes.",
       };
     }
     return { allowed: true };
   }
 
   // PUBLISHED -> ARCHIVED: Exclusivo de revisor o admin
-  if (current === RuleConfigurationStatus.PUBLISHED && next === RuleConfigurationStatus.ARCHIVED) {
+  if (
+    current === RuleConfigurationStatus.PUBLISHED &&
+    next === RuleConfigurationStatus.ARCHIVED
+  ) {
     if (userRole !== "CLINICAL_REVIEWER" && userRole !== "ADMIN") {
       return {
         allowed: false,
-        reason: "Solo un CLINICAL_REVIEWER o ADMIN puede archivar configuraciones.",
+        reason:
+          "Solo un CLINICAL_REVIEWER o ADMIN puede archivar configuraciones.",
       };
     }
     return { allowed: true };
@@ -397,7 +452,12 @@ export function calculatePHQ9Score(
     const val = input.responses[itemCode];
     if (val === undefined || val === null) {
       missingItems.push(itemCode);
-    } else if (typeof val !== "number" || !Number.isInteger(val) || val < 0 || val > 3) {
+    } else if (
+      typeof val !== "number" ||
+      !Number.isInteger(val) ||
+      val < 0 ||
+      val > 3
+    ) {
       invalidValues.push(`${itemCode} (${val})`);
     }
   }
@@ -441,7 +501,8 @@ export function calculatePHQ9Score(
   }
 
   const hasComplementaryAnswers = Boolean(
-    input.complementaryResponses && Object.keys(input.complementaryResponses).length > 0,
+    input.complementaryResponses &&
+    Object.keys(input.complementaryResponses).length > 0,
   );
 
   return {
@@ -457,7 +518,9 @@ export function calculatePHQ9Score(
     thresholdApplied,
     itemBreakdown,
     hasComplementaryAnswers,
-    ...(hasComplementaryAnswers ? { complementaryResponses: input.complementaryResponses } : {}),
+    ...(hasComplementaryAnswers
+      ? { complementaryResponses: input.complementaryResponses }
+      : {}),
     disclaimer: CLINICAL_EVALUATION_DISCLAIMER,
     ...(ruleVersionNumber !== undefined ? { ruleVersionNumber } : {}),
     computedAt: new Date().toISOString(),
@@ -550,7 +613,12 @@ export function calculateGAD7Score(
     const val = input.responses[itemCode];
     if (val === undefined || val === null) {
       missingItems.push(itemCode);
-    } else if (typeof val !== "number" || !Number.isInteger(val) || val < 0 || val > 3) {
+    } else if (
+      typeof val !== "number" ||
+      !Number.isInteger(val) ||
+      val < 0 ||
+      val > 3
+    ) {
       invalidValues.push(`${itemCode} (${val})`);
     }
   }
@@ -589,7 +657,8 @@ export function calculateGAD7Score(
   }
 
   const hasComplementaryAnswers = Boolean(
-    input.complementaryResponses && Object.keys(input.complementaryResponses).length > 0,
+    input.complementaryResponses &&
+    Object.keys(input.complementaryResponses).length > 0,
   );
 
   return {
@@ -603,7 +672,9 @@ export function calculateGAD7Score(
     thresholdApplied,
     itemBreakdown,
     hasComplementaryAnswers,
-    ...(hasComplementaryAnswers ? { complementaryResponses: input.complementaryResponses } : {}),
+    ...(hasComplementaryAnswers
+      ? { complementaryResponses: input.complementaryResponses }
+      : {}),
     disclaimer: CLINICAL_EVALUATION_DISCLAIMER,
     ...(ruleVersionNumber !== undefined ? { ruleVersionNumber } : {}),
     computedAt: new Date().toISOString(),
@@ -671,7 +742,10 @@ export interface OrientationExplanationResult {
  * Catálogo canónico de plantillas versionadas de orientación socioemocional.
  * Redactadas con empatía, lenguaje universitario y sin afirmaciones patologizantes (RF-RULE-03).
  */
-export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate> = {
+export const CANONICAL_ORIENTATION_TEMPLATES: Record<
+  string,
+  OrientationTemplate
+> = {
   // PHQ-9 (Depresión orientativa)
   PHQ9_MINIMAL: {
     id: "tpl-phq9-minimal-v1",
@@ -679,7 +753,8 @@ export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate
     level: OrientationLevel.MINIMAL,
     versionNumber: 1,
     summaryTitle: "Sintomatología depresiva mínima",
-    summaryCopy: "Tus respuestas reflejan un nivel habitual de bienestar socioemocional universitario.",
+    summaryCopy:
+      "Tus respuestas reflejan un nivel habitual de bienestar socioemocional universitario.",
     detailedExplanation:
       "Los resultados obtenidos indican que no se observan indicios significativos de malestar emocional en las últimas dos semanas. Las variaciones leves en el ánimo son parte natural de los desafíos académicos y de adaptación universitaria.",
     actionRecommendations: [
@@ -729,7 +804,8 @@ export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate
     level: OrientationLevel.HIGH,
     versionNumber: 1,
     summaryTitle: "Sintomatología depresiva moderadamente severa",
-    summaryCopy: "El nivel de malestar socioemocional es elevado y se sugiere evaluación profesional prioritaria.",
+    summaryCopy:
+      "El nivel de malestar socioemocional es elevado y se sugiere evaluación profesional prioritaria.",
     detailedExplanation:
       "Tus respuestas reflejan una carga emocional intensa que está afectando tus actividades cotidianas. Es importante no afrontar este momento en soledad y recibir acompañamiento psicológico presencial especializado.",
     actionRecommendations: [
@@ -745,7 +821,8 @@ export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate
     level: OrientationLevel.CRITICAL,
     versionNumber: 1,
     summaryTitle: "Sintomatología depresiva severa",
-    summaryCopy: "El puntaje indica una sobrecarga emocional severa que requiere atención profesional inmediata.",
+    summaryCopy:
+      "El puntaje indica una sobrecarga emocional severa que requiere atención profesional inmediata.",
     detailedExplanation:
       "Tus respuestas muestran un impacto significativo y continuado en tu estado de ánimo y bienestar integral. La universidad cuenta con profesionales dispuestos a escucharte y brindarte apoyo cercano de forma confidencial y respetuosa.",
     actionRecommendations: [
@@ -763,7 +840,8 @@ export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate
     level: OrientationLevel.MINIMAL,
     versionNumber: 1,
     summaryTitle: "Nivel de ansiedad mínimo",
-    summaryCopy: "Tus respuestas indican que tus niveles de tensión se encuentran dentro de rangos habituales.",
+    summaryCopy:
+      "Tus respuestas indican que tus niveles de tensión se encuentran dentro de rangos habituales.",
     detailedExplanation:
       "La ansiedad leve o transitoria es una reacción adaptativa natural que ayuda a prepararse para exámenes y retos universitarios. No se identifican señales de alarma en este momento.",
     actionRecommendations: [
@@ -779,7 +857,8 @@ export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate
     level: OrientationLevel.MILD,
     versionNumber: 1,
     summaryTitle: "Nivel de ansiedad leve",
-    summaryCopy: "Se observan momentos puntuales de tensión o preocupación académica.",
+    summaryCopy:
+      "Se observan momentos puntuales de tensión o preocupación académica.",
     detailedExplanation:
       "Experimentas algunas sensaciones de inquietud o dificultad para relajarte. Suele ocurrir en temporadas de exámenes o entregas de trabajos. Aplicar pausas de respiración y descanso te ayudará a mantener el control.",
     actionRecommendations: [
@@ -812,7 +891,8 @@ export const CANONICAL_ORIENTATION_TEMPLATES: Record<string, OrientationTemplate
     level: OrientationLevel.CRITICAL,
     versionNumber: 1,
     summaryTitle: "Nivel de ansiedad severo",
-    summaryCopy: "Se detecta un nivel elevado de ansiedad que requiere apoyo profesional especializado.",
+    summaryCopy:
+      "Se detecta un nivel elevado de ansiedad que requiere apoyo profesional especializado.",
     detailedExplanation:
       "La intensidad de las preocupaciones y la tensión física están afectando sensiblemente tu día a día y tu bienestar personal. Te recomendamos acercarte a los servicios universitarios para recibir pautas y acompañamiento directo.",
     actionRecommendations: [
@@ -834,7 +914,8 @@ export function generateOrientationExplanation(
   input: GenerateExplanationInput,
 ): OrientationExplanationResult {
   const templateKey = `${input.instrumentCode}_${input.severityLevel}`;
-  const template = input.customTemplate || CANONICAL_ORIENTATION_TEMPLATES[templateKey];
+  const template =
+    input.customTemplate || CANONICAL_ORIENTATION_TEMPLATES[templateKey];
 
   if (!template) {
     throw new Error(
@@ -867,6 +948,3 @@ export function generateOrientationExplanation(
     generatedAt: new Date().toISOString(),
   };
 }
-
-
-

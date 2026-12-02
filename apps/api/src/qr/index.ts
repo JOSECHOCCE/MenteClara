@@ -6,4 +6,3 @@ export * from "./qr-pass.service.js";
 export * from "./qr-pass.controller.js";
 export * from "./qr-crypto.service.js";
 export * from "./dto/qr-pass.dto.js";
-
