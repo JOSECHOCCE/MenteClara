@@ -3,6 +3,15 @@
 > **Estado:** Activo desde cero. El código y documentación históricos de `v1` permanecen archivados en la rama `archive/v1-legacy`.  
 > **Principio rector:** Cada módulo nuevo se valida contra **PostgreSQL 16 (`pgvector`), Redis y servicios reales**, sin pruebas simuladas sobre strings estáticos.
 
+## Índice de Especificaciones de Ingeniería (`v2.0.0`)
+
+1. [01 — Visión, Propósito Institucional y Alcance UNSCH](01-vision-y-alcance.md)
+2. [02 — Especificación de Requisitos de Software (SRS: 28 RF + 18 RNF)](02-requisitos-srs.md)
+3. [03 — Arquitectura de Software: Vistas C4, Sistemas Distribuidos y ADRs](03-arquitectura-software-c4-adr.md)
+4. [04 — Modelo de Datos Relacional/Vectorial, Redis, Colas BullMQ y S3/R2](04-modelo-datos-y-almacenamiento.md)
+5. [05 — Especificación de Contratos API (REST + SSE), Psicometría e IA Compuesta](05-especificacion-api-e-ia.md)
+6. [06 — Backlog Técnico Detallado Tarea por Tarea (27 Tareas)](06-backlog-ingenieria.md)
+
 ---
 
 ## 1. Visión Arquitectónica (*Event-Driven Compound AI + Cloud-Agnostic*)
