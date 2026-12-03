@@ -9,8 +9,9 @@
     "lint": "eslint src test",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
-    "test": "vitest run",
-    "test:unit": "vitest run --dir src --passWithNoTests"
+    "test": "vitest run --exclude test/infra/**",
+    "test:unit": "vitest run --dir src --passWithNoTests",
+    "test:infra": "vitest run test/infra/compose.infra.spec.ts"
   },
   "dependencies": {
     "@campusmente/contracts": "workspace:*",
