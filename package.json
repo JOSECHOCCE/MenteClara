@@ -1,0 +1,32 @@
+{
+  "name": "menteclara-unsch-monorepo",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MenteClara UNSCH v2 — Sistema inteligente de detección temprana, acompañamiento breve y puente preclínico universitario",
+  "packageManager": "pnpm@12.8.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=11.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @campusmente/contracts run build && pnpm --filter @campusmente/api --filter @campusmente/web run build",
+    "typecheck": "pnpm --filter @campusmente/contracts run build && pnpm --recursive run typecheck",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "test": "pnpm --recursive run test",
+    "test:unit": "pnpm --recursive run test:unit",
+    "dev": "pnpm --parallel run dev",
+    "clean": "pnpm --recursive exec rimraf dist .next .open-next .turbo"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.71.0",
+    "@typescript-eslint/parser": "^8.71.0",
+    "eslint": "^10.11.0",
+    "prettier": "^3.4.2",
+    "rimraf": "^6.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

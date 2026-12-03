@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+.open-next/
+.wrangler/
+next-env.d.ts
+.turbo/
+coverage/
+*.tsbuildinfo
+.atl/
+.engram/
+.warp/
+odd/
+docs/
+README.md
+pnpm-lock.yaml

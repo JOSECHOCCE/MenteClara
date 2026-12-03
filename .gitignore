@@ -7,13 +7,15 @@ dist/
 build/
 .turbo/
 .next/
+.open-next/
+.wrangler/
+next-env.d.ts
 *.tsbuildinfo
-apps/api/prisma
+.eslintcache
 
 # Entornos y secretos (excluyendo únicamente .env.example)
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
 
 # Logs y depuración

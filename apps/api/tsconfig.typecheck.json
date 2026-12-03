@@ -1,0 +1,7 @@
+{
+  "extends": "@campusmente/config/tsconfig/nestjs.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@campusmente/config",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Configuraciones compartidas de TypeScript y fronteras arquitectónicas ESLint para MenteClara UNSCH v2",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig.base.json",
+    "./tsconfig/nestjs.json": "./tsconfig.nestjs.json",
+    "./tsconfig/nextjs.json": "./tsconfig.nextjs.json",
+    "./eslint": "./eslint.base.mjs"
+  },
+  "scripts": {
+    "typecheck": "echo @campusmente/config ok",
+    "lint": "echo @campusmente/config ok",
+    "test": "echo @campusmente/config ok",
+    "test:unit": "echo @campusmente/config ok"
+  }
+}
