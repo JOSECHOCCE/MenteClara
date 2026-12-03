@@ -307,5 +307,5 @@ CampusMentev2/
 
 ### `ADR-008` — PWA *Mobile-First* en Next.js y Flujo Obligatorio de Diseño con Figma MCP + 21st (`ADR-024`)
 - **Contexto:** Los estudiantes acceden mayoritariamente desde teléfonos móviles Android/iOS, mientras que Psicólogos y Administradores operan en pantallas de escritorio. Además, codificar interfaces directamente sin sistema visual previo produce inconsistencias UX.
-- **Decisión:** Construir una única aplicación **Web Responsive *Mobile-First* instalable como PWA** en Next.js, y exigir por regla de proyecto (`.agents/rules/frontend-figma.md`) que el 100% de pantallas se diseñen y aprueben previamente mediante **Figma MCP (`figma_figma`) + 21st MCP (`21st`)** una vez completados y probados todos los bloques backend.
+- **Decisión:** Construir una única aplicación **Web Responsive *Mobile-First* instalable como PWA** en Next.js, y exigir por decisión arquitectónica del proyecto (**ADR-024**) que el 100% de pantallas se diseñen y aprueben previamente mediante **Figma MCP (`figma_figma`) + 21st MCP (`21st`)** una vez completados y probados todos los bloques backend.
 - **Consecuencias:** (+) Cero fricción de tiendas de aplicaciones (instalación instantánea desde navegador), soporte *offline* de emergencia y calidad visual profesional consistente.

@@ -34,7 +34,7 @@ flowchart LR
 
 #### `MC-001` — Archivar `v1` en `archive/v1-legacy` y limpiar workspace *(Completada)*
 - **Dependencias:** Ninguna | **Estado:** `COMPLETADA` (`46d1679` / `215a982`)
-- **Objetivo:** Conservar intacto el código e historial de `v1` en la rama remota `origin/archive/v1-legacy` (`1c19dfe`) y dejar el árbol de trabajo en `feature/v2-b0-clean-slate` libre de deuda técnica heredada, preservando `.git`, `.engram`, `.agents/rules/*` y `.env` locales.
+- **Objetivo:** Conservar intacto el código e historial de `v1` en la rama remota `origin/archive/v1-legacy` (`1c19dfe`) y dejar el árbol de trabajo en `feature/v2-b0-clean-slate` libre de deuda técnica heredada, preservando `.git`, `.engram` y `.env` locales (las antiguas reglas de workspace en `.agents/rules` fueron eliminadas posteriormente).
 - **Nota Documental (`MC-001B`):** Creación de la presente suite de ingeniería (`docs/01` a `docs/06`) previo al arranque de código en `MC-002`.
 
 #### `MC-002` — Inicializar monorepo `pnpm` limpio (`contracts`, `config`, `api`, `web`) + Pipeline CI
@@ -210,7 +210,7 @@ flowchart LR
 ### BLOQUE 5 — Diseño Previo en Figma MCP + 21st y Construcción Frontend PWA *Mobile-First*
 
 > [!IMPORTANT]
-> Conforme a `.agents/rules/frontend-figma.md` (`ADR-024`), **ninguna tarea de este bloque codifica pantallas directamente**: primero se estructura/genera el diseño en **Figma MCP (`figma_figma`)** apoyado con patrones de **21st MCP (`21st`)**, se valida con el usuario y luego se traduce fielmente a componentes accesibles en `apps/web`.
+> Conforme a la decisión arquitectónica **ADR-024**, **ninguna tarea de este bloque codifica pantallas directamente**: primero se estructura/genera el diseño en **Figma MCP (`figma_figma`)** apoyado con patrones de **21st MCP (`21st`)**, se valida con el usuario y luego se traduce fielmente a componentes accesibles en `apps/web`.
 
 #### `MC-UI-001` — Sistema de Diseño en **Figma MCP + 21st** y Base Next.js **PWA Instalable**
 - **Dependencias:** Bloques `0..4` verificados al `100%` | **Requisitos:** `RNF-UX-01`, `RNF-UX-02`
