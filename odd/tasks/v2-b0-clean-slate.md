@@ -11,7 +11,7 @@ Branch: `feature/v2-b0-clean-slate`
 
 ## Tasks
 
-- [ ] **MC-001**: Archivar v1 en `archive/v1-legacy` y limpiar workspace (linked `S1`, route `inline`, commit `pending`)
+- [x] **MC-001**: Archivar v1 en `archive/v1-legacy` y limpiar workspace (linked `S1`, route `inline`, commit `46d1679`)
 - [ ] **MC-002**: Inicializar monorepo limpio y pipeline CI (linked `S2`, route `inline`, commit `pending`)
 - [ ] **MC-003**: Levantar `docker-compose.yml` local con PostgreSQL+pgvector, Redis y Mailpit (linked `S3`, route `inline`, commit `pending`)
 - [ ] **MC-004**: Crear esquema Prisma v2, migración inicial y seed UNSCH en PostgreSQL real (linked `S4`, route `inline`, commit `pending`)
@@ -19,3 +19,4 @@ Branch: `feature/v2-b0-clean-slate`
 ## Log
 
 - **L1 (Original):** `"si me parece excelente adelnate, diseña un plan de implementación o baklog"` -> `"borra todo vamos a construir desde cero"` / `"cual me recomiendas tengo ambos"` (respecto a Docker Desktop vs PostgreSQL 18 nativo + Upstash Redis).
+- **L2 (MC-001 Completado):** Respaldo intacto de `v1` creado y subido a `origin/archive/v1-legacy` (`1c19dfe`). Workspace limpiado desde rama `feature/v2-b0-clean-slate` (commit `46d1679`) conservando `.git`, `.engram`, `.agents`, `.gitignore`, `.gitattributes`, `.env` locales, `README.md` y `docs/plan-v2-implementacion.md`.
