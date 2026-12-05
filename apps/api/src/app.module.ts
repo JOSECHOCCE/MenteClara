@@ -12,6 +12,7 @@ import { StorageModule } from './infrastructure/storage/storage.module';
 import { GuideModule } from './modules/guide/guide.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { RagModule } from './modules/rag/rag.module';
+import { ScreeningModule } from './modules/screening/screening.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { RagModule } from './modules/rag/rag.module';
     RagModule,
     IdentityModule,
     GuideModule,
+    ScreeningModule,
     HealthModule,
   ],
 })
