@@ -21,6 +21,28 @@ function extractRequestId(req: Request): string {
   return `req_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 }
 
+function extractZodValidationDetail(exception: unknown): string | null {
+  if (exception instanceof ZodError) {
+    return exception.issues[0]?.message ?? 'Datos de entrada inválidos.';
+  }
+  if (
+    exception instanceof Error &&
+    exception.name === 'ZodError' &&
+    'issues' in exception &&
+    Array.isArray(exception.issues)
+  ) {
+    const firstIssue: unknown = exception.issues[0];
+    if (firstIssue && typeof firstIssue === 'object' && 'message' in firstIssue) {
+      const msg = (firstIssue as { message?: unknown }).message;
+      if (typeof msg === 'string') {
+        return msg;
+      }
+    }
+    return 'Datos de entrada inválidos.';
+  }
+  return null;
+}
+
 /** Normaliza toda excepción HTTP o Zod al contrato uniforme `ErrorEnvelopeSchema`. */
 @Catch()
 export class GlobalHttpExceptionFilter implements ExceptionFilter {
@@ -46,12 +68,12 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    if (exception instanceof ZodError) {
-      const detail = exception.issues[0]?.message ?? 'Datos de entrada inválidos.';
+    const zodDetail = extractZodValidationDetail(exception);
+    if (zodDetail !== null) {
       const envelope: ErrorEnvelope = {
         statusCode: HttpStatus.BAD_REQUEST,
         errorCode: 'VALIDATION_ERROR',
-        message: detail,
+        message: zodDetail,
         requestId,
         timestamp,
       };

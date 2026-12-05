@@ -1,8 +1,9 @@
-import type {
-  AdminUserItem,
-  AuthenticatedSchool,
-  FacultyCatalogItem,
-  UserStatus,
+import {
+  ACTIVE_CONSENT_VERSION,
+  type AdminUserItem,
+  type AuthenticatedSchool,
+  type FacultyCatalogItem,
+  type UserStatus,
 } from '@campusmente/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditOutcome, Prisma, UserRole, UserStatus as PrismaUserStatus } from '@prisma/client';
@@ -136,7 +137,13 @@ export class PrismaIdentityRepository implements IdentityRepositoryPort {
 
   async hasActiveConsent(userId: string): Promise<boolean> {
     const active = await this.prisma.consent.findFirst({
-      where: { userId, revokedAt: null },
+      where: {
+        userId,
+        version: ACTIVE_CONSENT_VERSION,
+        acceptedScreening: true,
+        acceptedAiProcessing: true,
+        revokedAt: null,
+      },
       select: { id: true },
     });
     return active !== null;
