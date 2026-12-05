@@ -5,16 +5,20 @@ import { CacheModule } from './infrastructure/cache/cache.module';
 import { CryptoModule } from './infrastructure/crypto/crypto.module';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { QueueModule } from './infrastructure/queue/queue.module';
+import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
+import { IdentityModule } from './modules/identity/identity.module';
 
 @Module({
   imports: [
     DatabaseModule,
     CryptoModule,
     CacheModule,
+    SecurityModule,
     QueueModule,
     StorageModule,
     BackupModule,
+    IdentityModule,
     HealthModule,
   ],
 })
