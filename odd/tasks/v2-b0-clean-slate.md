@@ -1,6 +1,6 @@
 # Bloque 0 — Respaldo v1, Limpieza y Cimientos v2 (MenteClara UNSCH)
 Feature: Archivar v1 en `archive/v1-legacy`, limpiar el workspace para reconstruir desde cero con Arquitectura Hexagonal Cloud-Agnostic (NestJS + PostgreSQL/pgvector + Redis/BullMQ + Cloudflare R2/CDN/AI Gateway + PWA Next.js vía Figma MCP y 21st).
-Branch: `feature/v2-b0-clean-slate`
+Branch: `feature/v2-b0-clean-slate` -> integrado en `main` (`03832f3`) | Ecosystem: `Gentle AI (GEMINI.md) + Engram (campusmentev2) + .atl/skill-registry.md` | Runner: `vitest` (`pnpm test`, `test:infra`, `test:db`) | Authored lines: `+4489 / -30` excl. `pnpm-lock.yaml` (`4986`) y limpieza v1 (`46d1679`)
 
 ## Specs
 
@@ -12,11 +12,11 @@ Branch: `feature/v2-b0-clean-slate`
 
 ## Tasks
 
-- [x] **MC-001**: Archivar v1 en `archive/v1-legacy` y limpiar workspace (linked `S1`, route `inline`, commit `46d1679`)
-- [x] **MC-001B**: Redactar suite documental profesional de ingeniería (`docs/01` a `docs/06`) y enlazar índice (linked `S5`, route `inline`, commit `3cc07f7`)
-- [x] **MC-002**: Inicializar monorepo limpio y pipeline CI (linked `S2`, route `inline + verified`, commit `de1ad98`)
-- [x] **MC-003**: Levantar `docker-compose.yml` local con PostgreSQL+pgvector, Redis y Mailpit (linked `S3`, route `inline + verified`, commit `26ffc11`)
-- [x] **MC-004**: Crear esquema Prisma v2, migración inicial y seed UNSCH en PostgreSQL real (linked `S4`, route `inline + verified`, commit `84d9b3f`)
+- [x] **MC-001**: Archivar v1 en `archive/v1-legacy` y limpiar workspace (linked `S1`, doc `odd/tasks/mc-001-archive-v1-clean-slate.md`, route `inline`, `Risk: item 1`, commit `46d1679`)
+- [x] **MC-001B**: Redactar suite documental profesional de ingeniería (`docs/01` a `docs/06`) y enlazar índice (linked `S5`, doc `odd/tasks/mc-001b-engineering-docs.md`, route `inline`, `Risk: none`, commit `3cc07f7`)
+- [x] **MC-002**: Inicializar monorepo limpio y pipeline CI (linked `S2`, doc `odd/tasks/mc-002-monorepo-ci.md`, route `inline + verified`, `Risk: item 2, 3 & 5`, commit `de1ad98`)
+- [x] **MC-003**: Levantar `docker-compose.yml` local con PostgreSQL+pgvector, Redis y Mailpit (linked `S3`, doc `odd/tasks/mc-003-docker-compose-infra.md`, route `inline + verified`, `Risk: item 1 & 5`, commit `26ffc11`)
+- [x] **MC-004**: Crear esquema Prisma v2, migración inicial y seed UNSCH en PostgreSQL real (linked `S4`, doc `odd/tasks/mc-004-prisma-schema-seed.md`, route `inline + verified`, `Risk: item 1, 2 & 5`, commit `84d9b3f`)
 
 ## Log
 
@@ -28,3 +28,4 @@ Branch: `feature/v2-b0-clean-slate`
 - **L6 (MC-002 Completado):** `"si es tarea por tarea"` — Inicializado monorepo `pnpm` limpio (`@campusmente/config`, `@campusmente/contracts` isomórfico puro, `@campusmente/api` NestJS con `/health` y `Dockerfile` multi-etapa con `pnpm deploy --prod --legacy`, `@campusmente/web` Next.js 15 App Router y `.github/workflows/ci.yml`), retirando `apps/api/prisma` de `.gitignore`. Validado desde estado limpio (`pnpm clean` -> `pnpm typecheck` -> `pnpm lint` -> `pnpm format:check` -> `pnpm build` -> `pnpm test` 6/6 en verde) y verificado de forma independiente (`PASS` tras corregir orden de `typecheck` en CI, `Dockerfile` y fronteras ESLint). Commit `de1ad98`.
 - **L7 (MC-003 Completado):** `"ya tengo a docker corriendo"` — Detectado puerto `5432` ocupado en host por PostgreSQL nativo (PID `6444`); asignado puerto `5433` para Docker Postgres. Aplicado ciclo `RED -> GREEN`: observado `4 failed` en `test/infra/compose.infra.spec.ts` antes de crear `docker-compose.yml`, creados `docker-compose.yml` (`pgvector/pgvector:pg16` en `127.0.0.1:5433`, `redis:7-alpine` con `--appendonly yes` en `6379`, `axllent/mailpit` en `1025`/`8025` con `readyz`, volúmenes aislados `menteclara_v2_*`), `docker/postgres/init/01-extensions.sql` (`vector`, `pgcrypto`) y `.env.example`. Levantados 3 contenedores en estado `healthy`, pasados `format:check`, `typecheck`, `lint`, `test` (`6/6`) y `test:infra` (`4/4`), y aprobado por verificador independiente (`PASS`). Commit `26ffc11`.
 - **L8 (MC-004 y Bloque 0 Completados al 100%):** `"siguiente tarea"` -> `"adelantee"` -> `"ya esta docker"`. Instalados `prisma@^6.3.1`, `@prisma/client@^6.3.1` y `@node-rs/argon2@^2.2.2`. Aplicado TDD estricto: observada fase `RED` (`schema-and-seed.db.spec.ts` fallando antes de crear esquema/semilla), creados `apps/api/prisma/schema.prisma` (19 tablas + `vector(768)`), `migrations/20261203000000_init_v2_schema/migration.sql` (extensiones `vector`+`pgcrypto`, índice `HNSW`, índice parcial en `context_passes` y 8 `CHECK` SQL) y `prisma/seed.ts` idempotente (9 facultades, 28 escuelas UNSCH, `service_status` singleton `id=1`, 4 pasos de guía, 5 documentos RAG y 3 cuentas demo con `Argon2id` `algorithm: 2`). Corregido `apps/api/Dockerfile` (agregado `openssl` Alpine y copia de `.prisma/client` generado tras `pnpm --prod deploy --legacy`, validado en vivo dentro del contenedor Linux con `docker build` + `docker run` -> `AlpineContainerOK: function true true`) y cierre SMTP en `compose.infra.spec.ts`. Validados al 100% contra Docker real (`127.0.0.1:5433`): `prisma validate`, `typecheck` (incl. `db:generate`), `lint`, `format:check`, `build`, `pnpm test` (`6/6`), `test:infra` (`4/4`) y `test:db` (`4/4`) más veredicto independiente `PASS`. Commit `84d9b3f`. Bloque 0 (`5/5`) cerrado.
+- **L9 (Documentación ODD Tarea por Tarea - 2026-12-04):** Desglosadas las 5 tareas (`MC-001` a `MC-004`) en archivos ODD individuales (`odd/tasks/mc-001*.md`..`mc-004*.md`) con espejos completos en Engram bajo `odd/<tarea>/tasks` y regla `.agents/rules/gentle-odd-workflow.md`.
