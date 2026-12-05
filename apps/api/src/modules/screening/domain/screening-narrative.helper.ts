@@ -1,3 +1,4 @@
+import { wrapUntrustedStudentNarrative } from '../../ai-safety/domain/ethical-output.validator';
 import type { ScreeningAssessment } from './psychometric-engine';
 
 export type ScreeningToolRecommendation =
@@ -102,9 +103,7 @@ export function buildScreeningPrompts(input: ScreeningPromptBuildInput): {
   const stressorsText =
     input.triggersSelected.length > 0 ? input.triggersSelected.join(', ') : 'Ninguno especificado';
 
-  const narrativeBlock = input.sanitizedFreeText
-    ? `<student_narrative_untrusted>\n${input.sanitizedFreeText}\n</student_narrative_untrusted>`
-    : '<student_narrative_untrusted>(El estudiante no registró relato adicional)</student_narrative_untrusted>';
+  const narrativeBlock = wrapUntrustedStudentNarrative(input.sanitizedFreeText);
 
   const userPrompt = [
     `Contexto universitario UNSCH: Facultad ${input.facultyName} · Escuela ${input.schoolName} · ${cycleLabel}.`,

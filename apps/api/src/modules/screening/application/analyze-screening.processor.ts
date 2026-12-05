@@ -1,8 +1,9 @@
 import { ScreeningAiOutputSchema, type ScreeningSseEvent } from '@campusmente/contracts';
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { AI_ROUTER_PORT, AiRouterPort } from '../../../core/ports/ai-router.port';
 import { CRYPTO_PORT, CryptoPort } from '../../../core/ports/crypto.port';
 import { QUEUE_NAMES, QUEUE_PORT, QueuePort } from '../../../core/ports/queue.port';
+import { CompoundAiOrchestrator } from '../../ai-safety/application/compound-ai.orchestrator';
+import { extractScreeningOutputTextFields } from '../../ai-safety/domain/ethical-output.validator';
 import { RAG_RETRIEVER_PORT, RagRetrieverPort } from '../../rag/application/ports/rag.port';
 import type { ScreeningAssessment } from '../domain/psychometric-engine';
 import {
@@ -66,8 +67,8 @@ export class AnalyzeScreeningProcessor implements OnModuleInit {
     private readonly screeningEvents: ScreeningEventsPort,
     @Inject(RAG_RETRIEVER_PORT)
     private readonly ragRetriever: RagRetrieverPort,
-    @Inject(AI_ROUTER_PORT)
-    private readonly aiRouter: AiRouterPort,
+    @Inject(CompoundAiOrchestrator)
+    private readonly aiOrchestrator: CompoundAiOrchestrator,
     @Inject(QUEUE_PORT)
     private readonly queuePort: QueuePort,
     @Inject(CRYPTO_PORT)
@@ -169,17 +170,24 @@ export class AnalyzeScreeningProcessor implements OnModuleInit {
       ragChunks: ragSnippets,
     });
 
-    const aiResult = await this.aiRouter.generateStructured({
+    const aiResult = await this.aiOrchestrator.generateEthicallyValidated({
       tier: 'REASONING',
       systemPrompt,
       userPrompt,
       schema: ScreeningAiOutputSchema,
+      extractTextFields: extractScreeningOutputTextFields,
       fallbackFactory: () =>
         buildDeterministicScreeningFallback({
           assessment: assessmentSnapshot,
           triggersSelected: record.triggersSelected,
           ragChunks: ragSnippets,
         }),
+      auditContext: {
+        actorUserId: record.userId,
+        actorRole: 'STUDENT',
+        resourceType: 'SCREENING',
+        resourceId: record.id,
+      },
     });
 
     const psychologistBriefEncrypted = await this.cryptoPort.encryptText(
