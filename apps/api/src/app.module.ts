@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { HealthModule } from './health/health.module';
+import { AuditModule } from './infrastructure/audit/audit.module';
 import { BackupModule } from './infrastructure/backup/backup.module';
 import { CacheModule } from './infrastructure/cache/cache.module';
 import { CryptoModule } from './infrastructure/crypto/crypto.module';
@@ -14,6 +15,7 @@ import { IdentityModule } from './modules/identity/identity.module';
   imports: [
     DatabaseModule,
     CryptoModule,
+    AuditModule,
     CacheModule,
     SecurityModule,
     QueueModule,

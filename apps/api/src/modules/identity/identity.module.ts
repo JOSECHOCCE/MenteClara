@@ -11,6 +11,7 @@ import { PublicCalmService } from './application/public-calm.service';
 import { AdminUsersController } from './presentation/admin-users.controller';
 import { AuthController } from './presentation/auth.controller';
 import { ConsentsController } from './presentation/consents.controller';
+import { ClinicalPrivacyGuard } from './presentation/guards/clinical-privacy.guard';
 import { CsrfGuard } from './presentation/guards/csrf.guard';
 import { RedisRateLimitGuard } from './presentation/guards/redis-rate-limit.guard';
 import { RequireActiveConsentGuard } from './presentation/guards/require-active-consent.guard';
@@ -49,6 +50,7 @@ import { PublicFacultiesController } from './presentation/public-faculties.contr
     RolesGuard,
     RedisRateLimitGuard,
     RequireActiveConsentGuard,
+    ClinicalPrivacyGuard,
   ],
   exports: [
     IDENTITY_REPOSITORY_PORT,
@@ -59,6 +61,7 @@ import { PublicFacultiesController } from './presentation/public-faculties.contr
     RolesGuard,
     RedisRateLimitGuard,
     RequireActiveConsentGuard,
+    ClinicalPrivacyGuard,
   ],
 })
 export class IdentityModule {}
