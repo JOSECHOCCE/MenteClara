@@ -10,6 +10,7 @@ import { QueueModule } from './infrastructure/queue/queue.module';
 import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { AiSafetyModule } from './modules/ai-safety/ai-safety.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { CalmToolsModule } from './modules/calm-tools/calm-tools.module';
 import { CheckinsModule } from './modules/checkins/checkins.module';
 import { ContextPassesModule } from './modules/context-passes/context-passes.module';
@@ -37,6 +38,7 @@ import { ScreeningModule } from './modules/screening/screening.module';
     CalmToolsModule,
     CheckinsModule,
     ContextPassesModule,
+    AnalyticsModule,
     HealthModule,
   ],
 })

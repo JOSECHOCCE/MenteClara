@@ -6,3 +6,4 @@ export * from './screening.schemas';
 export * from './calm-tools.schemas';
 export * from './checkins.schemas';
 export * from './context-passes.schemas';
+export * from './analytics.schemas';
