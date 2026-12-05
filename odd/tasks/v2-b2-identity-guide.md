@@ -2,7 +2,7 @@
 
 Feature: Construir identidad basada en sesiones opacas `HttpOnly` en Redis, protección CSRF sincronizada, Rate Limiting distribuido, RBAC de 3 roles (`STUDENT`, `PSYCHOLOGIST`, `ADMIN`), gestión administrativa de usuarios (`RF-ADM-02`), consentimiento informado versionado, rutas públicas de calma, Guía Visual UNSCH en CDN y bitácora inmutable `audit_logs` + `ClinicalPrivacyGuard`.
 Branch: `feature/v2-b2-identity-guide` | Delivery strategy: `ask-on-risk` | Ecosystem: `Gentle AI (GEMINI.md) + .agents/rules/gentle-odd-workflow.md + Engram (campusmentev2) + .atl/skill-registry.md`
-Test runner: `vitest` (`pnpm test` + `pnpm --filter @campusmente/api run test:integration` al cierre global) | Running authored lines: `5153` (`MC-IDN-001` `2666` + `MC-IDN-002` `1219` + `MC-IDN-003` `1268`; consultar `chained-pr` al completar Bloque 2)
+Test runner: `vitest` (`pnpm test` + `pnpm --filter @campusmente/api run test:infra` + `test:db` + `test:integration` en cierre global) | Running authored lines: `6098` (`MC-IDN-001` `2666` + `MC-IDN-002` `1219` + `MC-IDN-003` `1268` + `MC-IDN-004` `945`; Bloque 2 `4/4` COMPLETADO — consultar integración/`chained-pr`)
 
 ## Specs
 
@@ -16,7 +16,7 @@ Test runner: `vitest` (`pnpm test` + `pnpm --filter @campusmente/api run test:in
 - [x] **MC-IDN-001**: Implementar autenticación por sesión `HttpOnly` en Redis, CSRF, Rate-Limit, RBAC 3 roles y `/api/v1/admin/users` (linked `S1`, doc `odd/tasks/mc-idn-001-auth-rbac.md`, route `inline + verified`, `Risk: item 2, 3 & 4`, commit `f4d02ca`)
 - [x] **MC-IDN-002**: Implementar gestión de consentimiento informado versionado y rutas públicas de calma (linked `S2`, doc `odd/tasks/mc-idn-002-consents-calm.md`, route `inline + verified`, `Risk: item 1, 2 & 3`, commit `25db181`)
 - [x] **MC-IDN-003**: Implementar módulo de Guía Visual UNSCH con CDN y *Cache-Aside* (linked `S3`, doc `odd/tasks/mc-idn-003-guide-cdn-cache.md`, route `inline + verified`, `Risk: item 1, 2 & 3`, commit `e421d47`)
-- [ ] **MC-IDN-004**: Implementar bitácora inmutable `audit_logs` y `ClinicalPrivacyGuard` (linked `S4`, route `inline`, commit `pending`)
+- [x] **MC-IDN-004**: Implementar bitácora inmutable `audit_logs` y `ClinicalPrivacyGuard` (linked `S4`, doc `odd/tasks/mc-idn-004-audit-clinical-privacy.md`, route `inline + verified`, `Risk: item 2 & 3`, commit `b42861f`)
 
 ## Log
 
@@ -26,3 +26,5 @@ Test runner: `vitest` (`pnpm test` + `pnpm --filter @campusmente/api run test:in
 - **L4 (Cierre `MC-IDN-002` - 2026-12-04):** Completada y verificada `MC-IDN-002` (`25db181`, `1219` líneas autoradas) con pruebas focalizadas exclusivas de la tarea (`consents-contracts` `3/3`, `require-active-consent.guard` `4/4`, `consent-calm.integration` `3/3`), `typecheck` y `eslint` limpios y dictamen `PASS` en `S1–S4` del verificador independiente. Pendiente confirmación explícita para iniciar `MC-IDN-003`.
 - **L5 (Inicio `MC-IDN-003` - 2026-12-04):** `"comit continua"` — Regla `.agents/rules/gentle-odd-workflow.md` registrada en `83bfcd2`; creado documento ODD [mc-idn-003-guide-cdn-cache.md](odd/tasks/mc-idn-003-guide-cdn-cache.md) y su espejo en Engram previo a pruebas `RED -> GREEN` focalizadas exclusivamente en `MC-IDN-003`.
 - **L6 (Cierre `MC-IDN-003` - 2026-12-04):** Completada y verificada `MC-IDN-003` (`e421d47`, `1268` líneas autoradas) con pruebas focalizadas exclusivas de la tarea (`guide-contracts` `3/3`, `guide-image.policy` `2/2`, `guide-cdn-cache.integration` `2/2`), `prettier`/`typecheck`/`eslint` limpios y dictamen `PASS` en `S1–S4` del verificador independiente. Pendiente confirmación explícita para iniciar `MC-IDN-004` (y al cierre del Bloque 2 ejecutar compuerta global `3.5`).
+- **L7 (Inicio `MC-IDN-004` - 2026-12-04):** `"si"` (confirmando `MC-IDN-004`) — Creado documento ODD [mc-idn-004-audit-clinical-privacy.md](odd/tasks/mc-idn-004-audit-clinical-privacy.md) y su espejo en Engram previo a pruebas `RED -> GREEN` focalizadas exclusivamente en `MC-IDN-004`.
+- **L8 (Cierre `MC-IDN-004` y Bloque 2 4/4 - 2026-12-04):** Completada y verificada `MC-IDN-004` (`b42861f`, `945` líneas autoradas; verificador `63219f1f` `PASS` en `S1–S4`, `4` archivos / `9/9` focalizados). Ejecutada compuerta global de cierre Bloque 2 (`3.5`) con `exit 0`: `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm build` (`contracts`, `api`, `web next build`), `pnpm test` (`contracts 12/12`, `web 1/1`, `api 26/26`), `test:infra` (`4/4` en re-corrida `task-2175` tras timeout inicial `5041ms` de Mailpit `8025` en `task-2170`), `test:db` (`4/4`) y `test:integration` (`8` archivos, `31/31`) — total **`78/78`** pruebas automatizadas reales en verde. Bloque 2 (`4/4`, `6098` líneas) listo para confirmación de integración a `main`, `push` y arranque del Bloque 3.
