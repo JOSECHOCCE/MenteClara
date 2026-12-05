@@ -7,6 +7,7 @@ import { DatabaseModule } from './infrastructure/database/database.module';
 import { QueueModule } from './infrastructure/queue/queue.module';
 import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
+import { GuideModule } from './modules/guide/guide.module';
 import { IdentityModule } from './modules/identity/identity.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { IdentityModule } from './modules/identity/identity.module';
     StorageModule,
     BackupModule,
     IdentityModule,
+    GuideModule,
     HealthModule,
   ],
 })
