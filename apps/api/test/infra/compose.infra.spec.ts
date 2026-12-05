@@ -12,10 +12,22 @@ const REDIS_PORT = Number(process.env['REDIS_PORT'] ?? 6379);
 const MAILPIT_SMTP_PORT = Number(process.env['MAILPIT_SMTP_PORT'] ?? 1025);
 const MAILPIT_UI_PORT = Number(process.env['MAILPIT_UI_PORT'] ?? 8025);
 
-function probeTcp(port: number, payload?: string, waitForData = true): Promise<string> {
+function probeTcp(
+  port: number,
+  payload?: string,
+  waitForData = true,
+  closePayload?: string,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection({ host: '127.0.0.1', port });
     let buffer = '';
+    let settled = false;
+
+    const finish = (value: string) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
 
     socket.setTimeout(3000);
     socket.on('connect', () => {
@@ -25,19 +37,32 @@ function probeTcp(port: number, payload?: string, waitForData = true): Promise<s
       }
       if (!waitForData) {
         socket.end();
-        resolve('connected');
+        finish('connected');
       }
     });
     socket.on('data', (chunk) => {
       buffer += chunk.toString('utf8');
+      if (closePayload !== undefined) {
+        socket.end(closePayload);
+        finish(buffer);
+        return;
+      }
       socket.end();
     });
-    socket.on('end', () => resolve(buffer));
+    socket.on('end', () => finish(buffer));
     socket.on('timeout', () => {
       socket.destroy();
-      reject(new Error(`TCP timeout connecting to 127.0.0.1:${port}`));
+      if (!settled) {
+        settled = true;
+        reject(new Error(`TCP timeout connecting to 127.0.0.1:${port}`));
+      }
     });
-    socket.on('error', (err) => reject(err));
+    socket.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
   });
 }
 
@@ -70,12 +95,14 @@ describe('MC-003 Local Docker Infrastructure (Postgres pgvector, Redis, Mailpit)
   });
 
   it('serves Mailpit SMTP banner on 1025 and Web API info on 8025', async () => {
-    const banner = await probeTcp(MAILPIT_SMTP_PORT);
+    const banner = await probeTcp(MAILPIT_SMTP_PORT, undefined, true, 'QUIT\r\n');
     expect(banner).toMatch(/^220 /);
 
-    const response = await fetch(`http://127.0.0.1:${MAILPIT_UI_PORT}/api/v1/info`);
+    const response = await fetch(`http://127.0.0.1:${MAILPIT_UI_PORT}/api/v1/info`, {
+      signal: AbortSignal.timeout(5000),
+    });
     expect(response.status).toBe(200);
-  });
+  }, 15_000);
 
   it('reports healthy status for postgres, redis and mailpit containers', async () => {
     const { stdout } = await execFileAsync('docker', ['compose', 'ps', '--format', 'json'], {

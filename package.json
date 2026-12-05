@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "pnpm --filter @campusmente/contracts run build && pnpm --filter @campusmente/api --filter @campusmente/web run build",
-    "typecheck": "pnpm --filter @campusmente/contracts run build && pnpm --recursive run typecheck",
+    "typecheck": "pnpm --filter @campusmente/api run db:generate && pnpm --filter @campusmente/contracts run build && pnpm --recursive run typecheck",
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "format": "prettier --write .",

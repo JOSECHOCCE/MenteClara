@@ -1,0 +1,438 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  PSYCHOLOGIST
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum KnowledgeIndexStatus {
+  PENDING
+  INDEXED
+  FAILED
+}
+
+enum ScreeningStatus {
+  SCORED
+  AI_COMPLETED
+  AI_FALLBACK
+  CRISIS_LOCKED
+}
+
+enum RiskLevel {
+  MINIMAL
+  MILD
+  MODERATE
+  HIGH
+  CRISIS
+}
+
+enum ScreeningDimension {
+  ANXIETY
+  MOOD
+  ACADEMIC_BURNOUT
+  SLEEP
+  ACUTE_RISK
+}
+
+enum DimensionSeverity {
+  MINIMAL
+  MILD
+  MODERATE
+  MODERATELY_SEVERE
+  SEVERE
+  CRITICAL
+}
+
+enum CalmToolType {
+  BREATHING
+  GROUNDING_54321
+  COGNITIVE_REFRAMER
+  ACADEMIC_UNBLOCKER
+}
+
+enum ContextPassStatus {
+  ACTIVE
+  ATTENDED
+  REVOKED
+  EXPIRED
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  ERROR
+}
+
+enum BackupTrigger {
+  CRON
+  MANUAL_ADMIN
+}
+
+enum BackupStatus {
+  COMPLETED
+  FAILED
+  VERIFIED
+}
+
+model Faculty {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(20)
+  name      String   @db.VarChar(200)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  schools School[]
+
+  @@map("faculties")
+}
+
+model School {
+  id        String   @id @default(uuid()) @db.Uuid
+  facultyId String   @map("faculty_id") @db.Uuid
+  code      String   @unique @db.VarChar(20)
+  name      String   @db.VarChar(200)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  faculty    Faculty     @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  users      User[]
+  screenings Screening[]
+
+  @@index([facultyId], map: "idx_schools_faculty_id")
+  @@map("schools")
+}
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  email         String     @unique(map: "ux_users_email") @db.VarChar(255)
+  passwordHash  String     @map("password_hash") @db.Text
+  role          UserRole
+  displayAlias  String?    @map("display_alias") @db.VarChar(120)
+  schoolId      String?    @map("school_id") @db.Uuid
+  academicCycle Int?       @map("academic_cycle") @db.SmallInt
+  status        UserStatus @default(ACTIVE)
+  lastLoginAt   DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school                School?             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sessions              Session[]
+  consents              Consent[]
+  screenings            Screening[]
+  crisisEvents          CrisisEvent[]
+  calmToolSessions      CalmToolSession[]
+  dailyCheckins         DailyCheckin[]
+  issuedPasses          ContextPass[]       @relation("StudentIssuedPasses")
+  attendedPasses        ContextPass[]       @relation("PsychologistAttendedPasses")
+  updatedGuideSteps     WellnessGuideStep[]
+  updatedServiceStatus  ServiceStatus[]
+  auditLogs             AuditLog[]
+
+  @@index([schoolId], map: "idx_users_school_id")
+  @@map("users")
+}
+
+model Session {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash") @db.Char(64)
+  csrfSecretHash String    @map("csrf_secret_hash") @db.Char(64)
+  ipHash         String    @map("ip_hash") @db.Char(64)
+  userAgent      String?   @map("user_agent") @db.VarChar(512)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_sessions_user_id")
+  @@map("sessions")
+}
+
+model Consent {
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  version                 String    @db.VarChar(32)
+  acceptedScreening       Boolean   @map("accepted_screening")
+  acceptedAiProcessing    Boolean   @map("accepted_ai_processing")
+  acceptedAnonymizedStats Boolean   @map("accepted_anonymized_stats")
+  ipHash                  String    @map("ip_hash") @db.Char(64)
+  acceptedAt              DateTime  @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  revokedAt               DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, version], map: "idx_consents_user_version")
+  @@map("consents")
+}
+
+model WellnessGuideStep {
+  id                String   @id @default(uuid()) @db.Uuid
+  stepNumber        Int      @unique @map("step_number") @db.SmallInt
+  slug              String   @unique @db.VarChar(120)
+  title             String   @db.VarChar(160)
+  summary           String   @db.VarChar(320)
+  instructionsMd    String   @map("instructions_md") @db.Text
+  imageKey          String?  @map("image_key") @db.VarChar(255)
+  imageCdnUrl       String?  @map("image_cdn_url") @db.VarChar(512)
+  locationHint      String?  @map("location_hint") @db.VarChar(200)
+  requiredDocuments Json     @map("required_documents")
+  isPublished       Boolean  @default(true) @map("is_published")
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("wellness_guide_steps")
+}
+
+model ServiceStatus {
+  id                  Int      @id @default(1) @db.SmallInt
+  isOpenToday         Boolean  @map("is_open_today")
+  attentionHours      String   @map("attention_hours") @db.VarChar(160)
+  locationName        String   @map("location_name") @db.VarChar(200)
+  locationReference   String   @map("location_reference") @db.VarChar(320)
+  announcementBanner  String?  @map("announcement_banner") @db.Text
+  emergencyPhoneUnsch String   @map("emergency_phone_unsch") @db.VarChar(60)
+  updatedById         String?  @map("updated_by_id") @db.Uuid
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("service_status")
+}
+
+model KnowledgeDocument {
+  id              String               @id @default(uuid()) @db.Uuid
+  slug            String               @unique @db.VarChar(120)
+  title           String               @db.VarChar(200)
+  dimensionTag    String               @map("dimension_tag") @db.VarChar(40)
+  sourceReference String               @map("source_reference") @db.VarChar(240)
+  contentMd       String               @map("content_md") @db.Text
+  checksumSha256  String               @map("checksum_sha256") @db.Char(64)
+  indexStatus     KnowledgeIndexStatus @default(PENDING) @map("index_status")
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  chunks KnowledgeChunk[]
+
+  @@map("knowledge_documents")
+}
+
+model KnowledgeChunk {
+  id         String                      @id @default(uuid()) @db.Uuid
+  documentId String                      @map("document_id") @db.Uuid
+  chunkIndex Int                         @map("chunk_index") @db.SmallInt
+  content    String                      @db.Text
+  tokenCount Int                         @map("token_count") @db.SmallInt
+  embedding  Unsupported("vector(768)")?
+  metadata   Json
+  createdAt  DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex], map: "ux_knowledge_chunks_doc_idx")
+  @@map("knowledge_chunks")
+}
+
+model Screening {
+  id                    String          @id @default(uuid()) @db.Uuid
+  userId                String          @map("user_id") @db.Uuid
+  schoolIdSnapshot      String          @map("school_id_snapshot") @db.Uuid
+  academicCycleSnapshot Int?            @map("academic_cycle_snapshot") @db.SmallInt
+  status                ScreeningStatus
+  overallRiskLevel      RiskLevel       @map("overall_risk_level")
+  triggersSelected      Json            @map("triggers_selected")
+  freeTextEncrypted     String?         @map("free_text_encrypted") @db.Text
+  encryptionKeyVersion  Int?            @map("encryption_key_version") @db.SmallInt
+  aiJobId               String?         @map("ai_job_id") @db.VarChar(128)
+  completedAt           DateTime        @default(now()) @map("completed_at") @db.Timestamptz(6)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user             User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school           School                     @relation(fields: [schoolIdSnapshot], references: [id], onDelete: Restrict)
+  answers          ScreeningAnswer[]
+  dimensionScores  ScreeningDimensionScore[]
+  aiReport         AiPreclinicalReport?
+  crisisEvent      CrisisEvent?
+  contextPasses    ContextPass[]
+  calmToolSessions CalmToolSession[]
+
+  @@index([userId, completedAt(sort: Desc)], map: "idx_screenings_user_completed")
+  @@index([schoolIdSnapshot, completedAt(sort: Desc), overallRiskLevel], map: "idx_screenings_school_completed_risk")
+  @@map("screenings")
+}
+
+model ScreeningAnswer {
+  id             String   @id @default(uuid()) @db.Uuid
+  screeningId    String   @map("screening_id") @db.Uuid
+  instrumentCode String   @map("instrument_code") @db.VarChar(40)
+  questionCode   String   @map("question_code") @db.VarChar(40)
+  rawValue       Int      @map("raw_value") @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  screening Screening @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+
+  @@unique([screeningId, questionCode], map: "ux_screening_answers_question")
+  @@map("screening_answers")
+}
+
+model ScreeningDimensionScore {
+  id                String             @id @default(uuid()) @db.Uuid
+  screeningId       String             @map("screening_id") @db.Uuid
+  dimension         ScreeningDimension
+  rawScore          Int                @map("raw_score") @db.SmallInt
+  maxScore          Int                @map("max_score") @db.SmallInt
+  normalizedPct     Decimal            @map("normalized_pct") @db.Decimal(5, 2)
+  severity          DimensionSeverity
+  interpretationKey String             @map("interpretation_key") @db.VarChar(80)
+
+  screening Screening @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+
+  @@unique([screeningId, dimension], map: "ux_screening_dimension_scores_dim")
+  @@map("screening_dimension_scores")
+}
+
+model AiPreclinicalReport {
+  id                         String   @id @default(uuid()) @db.Uuid
+  screeningId                String   @unique @map("screening_id") @db.Uuid
+  studentEmpathicSummary     String   @map("student_empathic_summary") @db.Text
+  identifiedStressors        Json     @map("identified_stressors")
+  recommendedTools           Json     @map("recommended_tools")
+  ragChunkIds                Json     @map("rag_chunk_ids")
+  psychologistBriefEncrypted String   @map("psychologist_brief_encrypted") @db.Text
+  encryptionKeyVersion       Int      @map("encryption_key_version") @db.SmallInt
+  modelUsed                  String   @map("model_used") @db.VarChar(120)
+  tierUsed                   String   @map("tier_used") @db.VarChar(40)
+  gatewayCached              Boolean  @default(false) @map("gateway_cached")
+  latencyMs                  Int      @map("latency_ms")
+  totalTokens                Int      @map("total_tokens")
+  fallbackUsed               Boolean  @default(false) @map("fallback_used")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  screening Screening @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+
+  @@map("ai_preclinical_reports")
+}
+
+model CrisisEvent {
+  id                      String    @id @default(uuid()) @db.Uuid
+  screeningId             String    @unique @map("screening_id") @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  triggerSource           String    @map("trigger_source") @db.VarChar(60)
+  acknowledgedResourcesAt DateTime? @map("acknowledged_resources_at") @db.Timestamptz(6)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  screening Screening @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_crisis_events_user_id")
+  @@map("crisis_events")
+}
+
+model CalmToolSession {
+  id                         String       @id @default(uuid()) @db.Uuid
+  userId                     String?      @map("user_id") @db.Uuid
+  screeningId                String?      @map("screening_id") @db.Uuid
+  toolType                   CalmToolType @map("tool_type")
+  preDistressLevel           Int?         @map("pre_distress_level") @db.SmallInt
+  postDistressLevel          Int?         @map("post_distress_level") @db.SmallInt
+  structuredPayloadEncrypted String?      @map("structured_payload_encrypted") @db.Text
+  encryptionKeyVersion       Int?         @map("encryption_key_version") @db.SmallInt
+  completed                  Boolean      @default(true)
+  durationSeconds            Int?         @map("duration_seconds")
+  createdAt                  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  screening Screening? @relation(fields: [screeningId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_calm_tool_sessions_user_created")
+  @@map("calm_tool_sessions")
+}
+
+model DailyCheckin {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  checkinDate          DateTime @map("checkin_date") @db.Date
+  moodScore            Int      @map("mood_score") @db.SmallInt
+  sleepScore           Int      @map("sleep_score") @db.SmallInt
+  academicLoadScore    Int      @map("academic_load_score") @db.SmallInt
+  shortNoteEncrypted   String?  @map("short_note_encrypted") @db.Text
+  encryptionKeyVersion Int?     @map("encryption_key_version") @db.SmallInt
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, checkinDate], map: "ux_daily_checkins_user_date")
+  @@index([userId, checkinDate(sort: Desc)], map: "idx_daily_checkins_user_date")
+  @@map("daily_checkins")
+}
+
+model ContextPass {
+  id                         String            @id @default(uuid()) @db.Uuid
+  userId                     String            @map("user_id") @db.Uuid
+  screeningId                String            @map("screening_id") @db.Uuid
+  qrTokenHash                String            @unique @map("qr_token_hash") @db.Char(64)
+  shortCodeHash              String            @unique @map("short_code_hash") @db.Char(64)
+  shortCodeHint              String            @map("short_code_hint") @db.Char(2)
+  encryptedClinicalSnapshot  String            @map("encrypted_clinical_snapshot") @db.Text
+  encryptionKeyVersion       Int               @map("encryption_key_version") @db.SmallInt
+  status                     ContextPassStatus @default(ACTIVE)
+  expiresAt                  DateTime          @map("expires_at") @db.Timestamptz(6)
+  revokedAt                  DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  attendedAt                 DateTime?         @map("attended_at") @db.Timestamptz(6)
+  attendedByPsychologistId   String?           @map("attended_by_psychologist_id") @db.Uuid
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  student      User      @relation("StudentIssuedPasses", fields: [userId], references: [id], onDelete: Cascade)
+  screening    Screening @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+  psychologist User?     @relation("PsychologistAttendedPasses", fields: [attendedByPsychologistId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status], map: "idx_context_passes_user_status")
+  @@map("context_passes")
+}
+
+model AuditLog {
+  id           String       @id @default(uuid()) @db.Uuid
+  actorUserId  String?      @map("actor_user_id") @db.Uuid
+  actorRole    String?      @map("actor_role") @db.VarChar(32)
+  action       String       @db.VarChar(80)
+  resourceType String       @map("resource_type") @db.VarChar(60)
+  resourceId   String?      @map("resource_id") @db.VarChar(120)
+  outcome      AuditOutcome
+  ipHash       String?      @map("ip_hash") @db.Char(64)
+  metadata     Json?
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc), action, outcome], map: "idx_audit_logs_created_action")
+  @@map("audit_logs")
+}
+
+model BackupRecord {
+  id                   String        @id @default(uuid()) @db.Uuid
+  triggeredBy          BackupTrigger @map("triggered_by")
+  storageKey           String        @unique @map("storage_key") @db.VarChar(255)
+  sizeBytes            BigInt        @map("size_bytes")
+  checksumSha256       String        @map("checksum_sha256") @db.Char(64)
+  encryptionKeyVersion Int           @map("encryption_key_version") @db.SmallInt
+  status               BackupStatus
+  durationMs           Int           @map("duration_ms")
+  errorMessage         String?       @map("error_message") @db.Text
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("backup_records")
+}
