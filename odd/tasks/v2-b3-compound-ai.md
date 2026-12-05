@@ -1,0 +1,26 @@
+# Bloque 3 — Sistema de IA Compuesta, `RAG` Vectorial, Tamizaje de 5 Dimensiones y Crisis
+
+Feature: Construir la pasarela IA `Cloudflare AI Gateway` + `ModelRouter` (`REASONING` / `FAST` / `EMBEDDING` + `AI_FALLBACK`), biblioteca psicoeducativa UNSCH con indexación vectorial BullMQ en `pgvector`, motor psicométrico determinista de 5 dimensiones + `CrisisFirewall`, pipeline de tamizaje híbrido en dos velocidades (`< 100 ms` + Worker BullMQ + `SSE`) y `EthicalOutputValidator` con suite *Red-Teaming*.
+Branch: `feature/v2-b3-compound-ai` | Delivery strategy: `ask-on-risk` | Ecosystem: `Gentle AI (GEMINI.md) + .agents/rules/gentle-odd-workflow.md + Engram (campusmentev2) + .atl/skill-registry.md`
+Test runner: `vitest` (focalizado por tarea en curso según regla `3.4`; compuerta global al cierre del bloque según regla `3.5`) | Running authored lines: `1126` (`MC-AI-001` `1126`)
+
+## Specs
+
+- S1 (`MC-AI-001`): Implementar `AiRouterPort` (`generateStructured`, `embedTexts`, `getMetricsSnapshot`), política de enrutamiento `ModelRouter` (`REASONING` `18s`, `FAST` `4.5s`, `EMBEDDING` `3s`) y adaptador HTTP real `CloudflareAiGatewayAdapter` con conmutación automática por timeout/`429`/`5xx`, telemetría (`latencyMs`, `gatewayCached`, `totalTokens`, `fallbackUsed`) y degradación limpia `AI_FALLBACK`.
+- S2 (`MC-AI-002`): Implementar corpus psicoeducativo UNSCH, segmentador semántico, Worker BullMQ `RagIndexProcessor` (`rag.index`) y `PgVectorRetriever` sobre índice `HNSW` en PostgreSQL `pgvector`.
+- S3 (`MC-AI-003`): Implementar `PsychometricEngine` determinista de 5 dimensiones (`GAD7`, `PHQ9`, `BURNOUT_UNSCH`, `SLEEP_BRIEF`, `SAFETY_CHECK`) y `CrisisFirewall` en `< 5 ms`.
+- S4 (`MC-AI-004`): Implementar pipeline de tamizaje híbrido en dos velocidades (`/api/v1/screenings*`, Worker `AnalyzeScreeningProcessor`, cifrado `AES-256-GCM` y canal `SSE` en Redis Pub/Sub).
+- S5 (`MC-AI-005`): Implementar `EthicalOutputValidator` (`Zod` + aislamiento `<student_narrative_untrusted>` + filtro clínico/farmacológico) y suite *Red-Teaming* de $\ge 20$ vectores adversariales con registro en `audit_logs`.
+
+## Tasks
+
+- [x] **MC-AI-001**: Conectar Cloudflare AI Gateway y `ModelRouter` (`REASONING` / `FAST` / `EMBEDDING` / `AI_FALLBACK`) (linked `S1`, doc `odd/tasks/mc-ai-001-gateway-model-router.md`, route `inline + verified`, `Risk: item 3 & 4`, commit `8675a79`)
+- [ ] **MC-AI-002**: Implementar biblioteca psicoeducativa e indexación vectorial asíncrona `RAG` en `pgvector` (linked `S2`, route `inline`, commit `pending`)
+- [ ] **MC-AI-003**: Implementar motor psicométrico determinista de 5 dimensiones y `CrisisFirewall` (linked `S3`, route `inline`, commit `pending`)
+- [ ] **MC-AI-004**: Implementar pipeline de tamizaje híbrido de dos velocidades (`< 100 ms` + Worker BullMQ + `SSE`) (linked `S4`, route `inline`, commit `pending`)
+- [ ] **MC-AI-005**: Implementar `EthicalOutputValidator` y suite *Red-Teaming* anti-inyección (linked `S5`, route `inline`, commit `pending`)
+
+## Log
+
+- **L1 (Inicio Bloque 3 - 2026-12-04):** `"adelante ahz la tarea 1"` — Creada rama `feature/v2-b3-compound-ai` desde `feature/v2-b2-identity-guide` (`d398304`, sin merge ni `push` pendientes de autorización); generados documentos ODD de Bloque 3 y `MC-AI-001` con espejos completos en Engram previo a iniciar ciclo TDD focalizado.
+- **L2 (Cierre `MC-AI-001` - 2026-12-04):** Completada y verificada `MC-AI-001` (`8675a79`, `1126` líneas autoradas) con pruebas focalizadas exclusivas de la tarea (`model-router.policy` `2/2`, `ai-gateway-router.integration` `5/5`), `prettier`/`typecheck`/`eslint` limpios y dictamen `PASS` en `S1–S4` del verificador independiente. Pendiente confirmación explícita para iniciar `MC-AI-002`.
