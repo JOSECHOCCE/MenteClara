@@ -13,7 +13,7 @@
     "test:unit": "vitest run --dir src --passWithNoTests",
     "test:infra": "vitest run test/infra/compose.infra.spec.ts",
     "test:db": "vitest run test/db/schema-and-seed.db.spec.ts",
-    "test:integration": "vitest run test/integration",
+    "test:integration": "vitest run --no-file-parallelism test/integration",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts"

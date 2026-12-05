@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   CreateScreeningRequest,
   CreateScreeningResponse,
@@ -107,7 +108,12 @@ export class ScreeningService {
       { freeText: sanitizedFreeText },
     );
 
-    const academicSnapshot = await this.screeningRepository.getStudentAcademicSnapshot(userId);
+    const [academicSnapshot, freeTextEncrypted] = await Promise.all([
+      this.screeningRepository.getStudentAcademicSnapshot(userId),
+      sanitizedFreeText !== null
+        ? this.cryptoPort.encryptText(sanitizedFreeText, `screening:freetext:${userId}`)
+        : Promise.resolve<string | null>(null),
+    ]);
     if (!academicSnapshot) {
       throw new DomainHttpException(
         400,
@@ -116,17 +122,13 @@ export class ScreeningService {
       );
     }
 
-    let freeTextEncrypted: string | null = null;
-    let encryptionKeyVersion: number | null = null;
-    if (sanitizedFreeText !== null) {
-      freeTextEncrypted = await this.cryptoPort.encryptText(
-        sanitizedFreeText,
-        `screening:freetext:${userId}`,
-      );
-      encryptionKeyVersion = this.cryptoPort.getActiveKeyVersion();
-    }
+    const encryptionKeyVersion =
+      freeTextEncrypted !== null ? this.cryptoPort.getActiveKeyVersion() : null;
+    const screeningId = randomUUID();
+    const plannedAiJobId = assessment.crisis.triggered ? null : `assessment-analyze-${screeningId}`;
 
     const created = await this.screeningRepository.createScreening({
+      id: screeningId,
       userId,
       schoolIdSnapshot: academicSnapshot.schoolId,
       academicCycleSnapshot: academicSnapshot.academicCycle,
@@ -135,6 +137,7 @@ export class ScreeningService {
       triggersSelected: dto.triggersSelected,
       freeTextEncrypted,
       encryptionKeyVersion,
+      aiJobId: plannedAiJobId,
       answers: buildScreeningAnswers(dto),
       dimensions: assessment.dimensions.map((d) => ({
         dimension: d.dimension,
@@ -191,17 +194,16 @@ export class ScreeningService {
       };
     }
 
-    const { jobId } = await this.queuePort.enqueue<AnalyzeScreeningJobPayload>(
+    await this.queuePort.enqueue<AnalyzeScreeningJobPayload>(
       QUEUE_NAMES.ASSESSMENT_ANALYZE,
       {
         screeningId: created.id,
         userId,
       },
       {
-        jobId: `assessment-analyze-${created.id}`,
+        jobId: plannedAiJobId!,
       },
     );
-    await this.screeningRepository.updateAiJobId(created.id, jobId);
 
     return {
       screeningId: created.id,

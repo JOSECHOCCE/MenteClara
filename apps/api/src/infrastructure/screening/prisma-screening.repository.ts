@@ -140,26 +140,30 @@ export class PrismaScreeningRepository implements ScreeningRepositoryPort {
   async createScreening(
     input: CreateScreeningRecordInput,
   ): Promise<{ id: string; completedAt: Date }> {
-    return this.prisma.$transaction(async (tx) => {
-      const screening = await tx.screening.create({
-        data: {
-          userId: input.userId,
-          schoolIdSnapshot: input.schoolIdSnapshot,
-          academicCycleSnapshot: input.academicCycleSnapshot,
-          status: input.status,
-          overallRiskLevel: input.overallRiskLevel,
-          triggersSelected: input.triggersSelected,
-          freeTextEncrypted: input.freeTextEncrypted,
-          encryptionKeyVersion: input.encryptionKeyVersion,
-          answers: {
-            create: input.answers.map((answer) => ({
+    return this.prisma.screening.create({
+      data: {
+        ...(input.id ? { id: input.id } : {}),
+        userId: input.userId,
+        schoolIdSnapshot: input.schoolIdSnapshot,
+        academicCycleSnapshot: input.academicCycleSnapshot,
+        status: input.status,
+        overallRiskLevel: input.overallRiskLevel,
+        triggersSelected: input.triggersSelected,
+        freeTextEncrypted: input.freeTextEncrypted,
+        encryptionKeyVersion: input.encryptionKeyVersion,
+        ...(input.aiJobId !== undefined ? { aiJobId: input.aiJobId } : {}),
+        answers: {
+          createMany: {
+            data: input.answers.map((answer) => ({
               instrumentCode: answer.instrumentCode,
               questionCode: answer.questionCode,
               rawValue: answer.rawValue,
             })),
           },
-          dimensionScores: {
-            create: input.dimensions.map((dim) => ({
+        },
+        dimensionScores: {
+          createMany: {
+            data: input.dimensions.map((dim) => ({
               dimension: dim.dimension,
               rawScore: dim.rawScore,
               maxScore: dim.maxScore,
@@ -168,24 +172,22 @@ export class PrismaScreeningRepository implements ScreeningRepositoryPort {
               interpretationKey: dim.interpretationKey,
             })),
           },
-          ...(input.crisisTriggerSource !== null
-            ? {
-                crisisEvent: {
-                  create: {
-                    userId: input.userId,
-                    triggerSource: input.crisisTriggerSource,
-                  },
+        },
+        ...(input.crisisTriggerSource !== null
+          ? {
+              crisisEvent: {
+                create: {
+                  userId: input.userId,
+                  triggerSource: input.crisisTriggerSource,
                 },
-              }
-            : {}),
-        },
-        select: {
-          id: true,
-          completedAt: true,
-        },
-      });
-
-      return screening;
+              },
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        completedAt: true,
+      },
     });
   }
 

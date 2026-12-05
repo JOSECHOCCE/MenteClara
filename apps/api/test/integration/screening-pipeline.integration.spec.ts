@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureAppMiddleware } from '../../src/app.factory';
 import { AppModule } from '../../src/app.module';
 import { CRYPTO_PORT, type CryptoPort } from '../../src/core/ports/crypto.port';
+import { QUEUE_PORT, type QueuePort } from '../../src/core/ports/queue.port';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service';
 import { BULLMQ_QUEUE_OPTIONS } from '../../src/infrastructure/queue/bullmq-queue.adapter';
 import { REDIS_SCREENING_EVENTS_OPTIONS } from '../../src/infrastructure/screening/redis-screening-events.adapter';
@@ -318,6 +319,7 @@ describe('MC-AI-004 Hybrid Two-Speed Screening Pipeline, BullMQ Worker & Redis S
     cryptoPort = moduleRef.get<CryptoPort>(CRYPTO_PORT);
     processor = moduleRef.get<AnalyzeScreeningProcessor>(AnalyzeScreeningProcessor);
     await processor.startWorker();
+    await moduleRef.get<QueuePort>(QUEUE_PORT).getQueuesHealth();
 
     const school = await prisma.school.findFirstOrThrow();
     schoolId = school.id;

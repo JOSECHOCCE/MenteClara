@@ -32,6 +32,7 @@ export interface ScreeningDimensionRecord {
 }
 
 export interface CreateScreeningRecordInput {
+  id?: string;
   userId: string;
   schoolIdSnapshot: string;
   academicCycleSnapshot: number | null;
@@ -40,6 +41,7 @@ export interface CreateScreeningRecordInput {
   triggersSelected: string[];
   freeTextEncrypted: string | null;
   encryptionKeyVersion: number | null;
+  aiJobId?: string | null;
   answers: ScreeningAnswerInput[];
   dimensions: ScreeningDimensionRecord[];
   crisisTriggerSource: string | null;
