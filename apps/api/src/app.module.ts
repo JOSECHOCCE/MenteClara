@@ -11,6 +11,7 @@ import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { GuideModule } from './modules/guide/guide.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { RagModule } from './modules/rag/rag.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { IdentityModule } from './modules/identity/identity.module';
     QueueModule,
     StorageModule,
     BackupModule,
+    RagModule,
     IdentityModule,
     GuideModule,
     HealthModule,
