@@ -2,7 +2,7 @@
 
 Feature: Construir la pasarela IA `Cloudflare AI Gateway` + `ModelRouter` (`REASONING` / `FAST` / `EMBEDDING` + `AI_FALLBACK`), biblioteca psicoeducativa UNSCH con indexación vectorial BullMQ en `pgvector`, motor psicométrico determinista de 5 dimensiones + `CrisisFirewall`, pipeline de tamizaje híbrido en dos velocidades (`< 100 ms` + Worker BullMQ + `SSE`) y `EthicalOutputValidator` con suite *Red-Teaming*.
 Branch: `feature/v2-b3-compound-ai` | Delivery strategy: `ask-on-risk` | Ecosystem: `Gentle AI (GEMINI.md) + .agents/rules/gentle-odd-workflow.md + Engram (campusmentev2) + .atl/skill-registry.md`
-Test runner: `vitest` (focalizado por tarea en curso según regla `3.4`; compuerta global al cierre del bloque según regla `3.5`) | Running authored lines: `1126` (`MC-AI-001` `1126`)
+Test runner: `vitest` (focalizado por tarea en curso según regla `3.4`; compuerta global al cierre del bloque según regla `3.5`) | Running authored lines: `2419` (`MC-AI-001` `1126` + `MC-AI-002` `1293`)
 
 ## Specs
 
@@ -15,7 +15,7 @@ Test runner: `vitest` (focalizado por tarea en curso según regla `3.4`; compuer
 ## Tasks
 
 - [x] **MC-AI-001**: Conectar Cloudflare AI Gateway y `ModelRouter` (`REASONING` / `FAST` / `EMBEDDING` / `AI_FALLBACK`) (linked `S1`, doc `odd/tasks/mc-ai-001-gateway-model-router.md`, route `inline + verified`, `Risk: item 3 & 4`, commit `8675a79`)
-- [ ] **MC-AI-002**: Implementar biblioteca psicoeducativa e indexación vectorial asíncrona `RAG` en `pgvector` (linked `S2`, route `inline`, commit `pending`)
+- [x] **MC-AI-002**: Implementar biblioteca psicoeducativa e indexación vectorial asíncrona `RAG` en `pgvector` (linked `S2`, doc `odd/tasks/mc-ai-002-rag-pgvector.md`, route `inline + verified`, `Risk: item 1, 3 & 4`, commit `1c3dfca`)
 - [ ] **MC-AI-003**: Implementar motor psicométrico determinista de 5 dimensiones y `CrisisFirewall` (linked `S3`, route `inline`, commit `pending`)
 - [ ] **MC-AI-004**: Implementar pipeline de tamizaje híbrido de dos velocidades (`< 100 ms` + Worker BullMQ + `SSE`) (linked `S4`, route `inline`, commit `pending`)
 - [ ] **MC-AI-005**: Implementar `EthicalOutputValidator` y suite *Red-Teaming* anti-inyección (linked `S5`, route `inline`, commit `pending`)
@@ -24,3 +24,5 @@ Test runner: `vitest` (focalizado por tarea en curso según regla `3.4`; compuer
 
 - **L1 (Inicio Bloque 3 - 2026-12-04):** `"adelante ahz la tarea 1"` — Creada rama `feature/v2-b3-compound-ai` desde `feature/v2-b2-identity-guide` (`d398304`, sin merge ni `push` pendientes de autorización); generados documentos ODD de Bloque 3 y `MC-AI-001` con espejos completos en Engram previo a iniciar ciclo TDD focalizado.
 - **L2 (Cierre `MC-AI-001` - 2026-12-04):** Completada y verificada `MC-AI-001` (`8675a79`, `1126` líneas autoradas) con pruebas focalizadas exclusivas de la tarea (`model-router.policy` `2/2`, `ai-gateway-router.integration` `5/5`), `prettier`/`typecheck`/`eslint` limpios y dictamen `PASS` en `S1–S4` del verificador independiente. Pendiente confirmación explícita para iniciar `MC-AI-002`.
+- **L3 (Inicio `MC-AI-002` - 2026-12-04):** `"si"` (confirmando `MC-AI-002`) — Creado documento ODD [mc-ai-002-rag-pgvector.md](odd/tasks/mc-ai-002-rag-pgvector.md) y su espejo en Engram previo a pruebas `RED -> GREEN` focalizadas exclusivamente en `MC-AI-002`.
+- **L4 (Cierre `MC-AI-002` - 2026-12-04):** Completada y verificada `MC-AI-002` (`1c3dfca`, `1293` líneas autoradas) con pruebas focalizadas exclusivas de la tarea (`semantic-chunker.spec` `2/2`, `rag-pgvector.integration.spec` `2/2`), `prettier`/`typecheck`/`eslint` limpios y dictamen `PASS` en `S1–S4` del verificador independiente (`1fca6cfe`). Avance del Bloque 3: `2/5`. Pendiente confirmación explícita para iniciar `MC-AI-003`.
