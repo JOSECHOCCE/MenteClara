@@ -11,6 +11,7 @@ import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { AiSafetyModule } from './modules/ai-safety/ai-safety.module';
 import { CalmToolsModule } from './modules/calm-tools/calm-tools.module';
+import { CheckinsModule } from './modules/checkins/checkins.module';
 import { GuideModule } from './modules/guide/guide.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { RagModule } from './modules/rag/rag.module';
@@ -33,6 +34,7 @@ import { ScreeningModule } from './modules/screening/screening.module';
     GuideModule,
     ScreeningModule,
     CalmToolsModule,
+    CheckinsModule,
     HealthModule,
   ],
 })
