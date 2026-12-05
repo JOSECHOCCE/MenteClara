@@ -88,6 +88,31 @@ export class BullMqQueueAdapter implements QueuePort, OnModuleDestroy {
 
     const sanitizedJobId = options?.jobId ? this.sanitizeJobId(options.jobId) : undefined;
 
+    if (options?.repeat) {
+      const schedulerId = sanitizedJobId ?? `${queueName}-cron`;
+      const scheduledJob = await queue.upsertJobScheduler(
+        schedulerId,
+        {
+          pattern: options.repeat.pattern,
+          tz: options.repeat.tz,
+        },
+        {
+          name: queueName,
+          data,
+          opts: {
+            attempts,
+            backoff: {
+              type: 'exponential',
+              delay: backoffDelayMs,
+            },
+            removeOnComplete: COMPLETE_RETENTION_COUNT,
+            removeOnFail: FAIL_RETENTION_COUNT,
+          },
+        },
+      );
+      return { jobId: String(scheduledJob.id ?? schedulerId) };
+    }
+
     const job = await queue.add(queueName, data, {
       jobId: sanitizedJobId,
       attempts,

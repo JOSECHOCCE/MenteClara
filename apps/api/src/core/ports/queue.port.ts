@@ -35,6 +35,10 @@ export interface EnqueueJobOptions {
   attempts?: number;
   backoffDelayMs?: number;
   delayMs?: number;
+  repeat?: {
+    pattern: string;
+    tz?: string;
+  };
 }
 
 export interface QueueJobContext<T = unknown> {
