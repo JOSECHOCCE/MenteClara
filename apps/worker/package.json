@@ -1,0 +1,24 @@
+{
+  "name": "@campusmente/worker",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node dry-run.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@campusmente/contracts": "workspace:*",
+    "pg": "^8.17.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.15.0",
+    "cf": "1.1.0",
+    "typescript": "^5.7.3",
+    "vite": "^8.4.2",
+    "vitest": "^3.0.5"
+  }
+}
