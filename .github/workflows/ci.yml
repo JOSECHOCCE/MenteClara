@@ -80,26 +80,9 @@ jobs:
           }
           pnpm --filter @campusmente/worker exec cf deploy
           pnpm --filter @campusmente/web exec cf deploy
-      - name: Check public login and private service binding
-        shell: bash
+      - name: Check public login and private service binding in Chrome
+        timeout-minutes: 2
         run: |
-          check_endpoint() {
-            local path="$1" status
-            for delay in 5 10 15 0; do
-              status=$(curl --silent --show-error --max-time 20 --output "$RUNNER_TEMP/probe" \
-                --write-out '%{http_code}' "https://menteclara.world$path") || status=000
-              echo "$path HTTP $status"
-              if [[ "$status" == 200 ]]; then
-                if [[ "$path" == /login ]]; then
-                  grep -q 'Iniciar sesión' "$RUNNER_TEMP/probe" && return 0
-                else
-                  jq -e '.csrfToken | type == "string" and length > 0' "$RUNNER_TEMP/probe" >/dev/null && return 0
-                fi
-              fi
-              if [[ "$delay" == 0 ]]; then return 1; fi
-              sleep "$delay"
-            done
-          }
-          trap 'rm -f "$RUNNER_TEMP/probe"' EXIT
-          check_endpoint /login
-          check_endpoint /api/v1/auth/csrf
+          npm install --prefix "$RUNNER_TEMP/probe" --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
+          cp .github/scripts/check-live.mjs "$RUNNER_TEMP/probe/"
+          node "$RUNNER_TEMP/probe/check-live.mjs"
