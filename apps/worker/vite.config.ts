@@ -7,7 +7,9 @@ export default defineConfig({
   // The workspace package emits CommonJS for Nest. Workerd needs ESM in dev.
   resolve: {
     alias: {
-      '@campusmente/contracts': fileURLToPath(new URL('../../packages/contracts/src/index.ts', import.meta.url)),
+      '@campusmente/contracts': fileURLToPath(
+        new URL('../../packages/contracts/src/index.ts', import.meta.url),
+      ),
     },
   },
 });

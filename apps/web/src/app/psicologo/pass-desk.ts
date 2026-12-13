@@ -1,6 +1,9 @@
 import {
-  AttendContextPassResponseSchema, ResolveContextPassRequestSchema, ResolveContextPassResponseSchema,
-  type ContextPassClinicalSnapshot, type ResolveContextPassRequest,
+  AttendContextPassResponseSchema,
+  ResolveContextPassRequestSchema,
+  ResolveContextPassResponseSchema,
+  type ContextPassClinicalSnapshot,
+  type ResolveContextPassRequest,
 } from '@campusmente/contracts';
 import type { createHttpClient } from '../../lib/api/http-client';
 
@@ -19,6 +22,8 @@ export function createPassDesk(http: Pick<ReturnType<typeof createHttpClient>, '
   };
 }
 
-export function hasAlert(snapshot: Pick<ContextPassClinicalSnapshot, 'crisisDetected' | 'overallRiskLevel'>) {
+export function hasAlert(
+  snapshot: Pick<ContextPassClinicalSnapshot, 'crisisDetected' | 'overallRiskLevel'>,
+) {
   return snapshot.crisisDetected || snapshot.overallRiskLevel === 'CRISIS';
 }

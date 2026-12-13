@@ -48,7 +48,9 @@ export function Breathing({ onFinish, sound = false }: PracticeProps & { sound?:
     tone.connect(gain).connect(context.destination);
     tone.start();
     tone.stop(context.currentTime + 0.7);
-    return () => { void context.close(); };
+    return () => {
+      void context.close();
+    };
   }, [phase, sound, state.running]);
   const finished = state.elapsedSeconds > 0 && state.elapsedSeconds % 64 === 0 && !state.running;
   const labels = ['Inhala', 'Mantén', 'Exhala', 'Descansa'];

@@ -5,23 +5,49 @@ import { WellnessMap } from '../src/features/home/wellness-map';
 import { createHttpClient } from '../src/lib/api/http-client';
 
 const detail: ScreeningDetailResponse = {
-  screeningId: 'e7100af9-1cb9-480b-b176-488327bf3f50', status: 'SCORED',
-  overallRiskLevel: 'MILD', crisisDetected: false, completedAt: '2026-12-11T02:00:00.000Z',
-  schoolIdSnapshot: 'e7100af9-1cb9-480b-b176-488327bf3f51', academicCycleSnapshot: 2,
-  triggersSelected: [], crisis: null, aiReport: null,
-  dimensions: (['ANXIETY','MOOD','SLEEP','ACADEMIC_BURNOUT','ACUTE_RISK'] as const).map(dimension => ({
-    dimension, severity: 'MINIMAL', rawScore: 0, maxScore: 4, normalizedPct: 0, interpretationKey: 'test',
-  })),
+  screeningId: 'e7100af9-1cb9-480b-b176-488327bf3f50',
+  status: 'SCORED',
+  overallRiskLevel: 'MILD',
+  crisisDetected: false,
+  completedAt: '2026-12-11T02:00:00.000Z',
+  schoolIdSnapshot: 'e7100af9-1cb9-480b-b176-488327bf3f51',
+  academicCycleSnapshot: 2,
+  triggersSelected: [],
+  crisis: null,
+  aiReport: null,
+  dimensions: (['ANXIETY', 'MOOD', 'SLEEP', 'ACADEMIC_BURNOUT', 'ACUTE_RISK'] as const).map(
+    (dimension) => ({
+      dimension,
+      severity: 'MINIMAL',
+      rawScore: 0,
+      maxScore: 4,
+      normalizedPct: 0,
+      interpretationKey: 'test',
+    }),
+  ),
 };
 const report = {
-  empathicReflection: 'Reflexión de prueba', dimensionConnections: ['Conexión de prueba'],
-  recommendedTools: ['ACADEMIC_UNBLOCKER' as const], suggestUnschVisit: true,
-  practicalNextStep: 'Paso de prueba', ragChunkIds: [], modelUsed: 'test', tierUsed: 'test',
-  fallbackUsed: false, createdAt: detail.completedAt,
+  empathicReflection: 'Reflexión de prueba',
+  dimensionConnections: ['Conexión de prueba'],
+  recommendedTools: ['ACADEMIC_UNBLOCKER' as const],
+  suggestUnschVisit: true,
+  practicalNextStep: 'Paso de prueba',
+  ragChunkIds: [],
+  modelUsed: 'test',
+  tierUsed: 'test',
+  fallbackUsed: false,
+  createdAt: detail.completedAt,
 };
 function render(changes: Partial<ScreeningDetailResponse>) {
-  return renderToStaticMarkup(<WellnessMap initial={{ ...detail, ...changes }}
-    http={createHttpClient()} onHistory={vi.fn()} onGuide={vi.fn()} onTool={vi.fn()} />);
+  return renderToStaticMarkup(
+    <WellnessMap
+      initial={{ ...detail, ...changes }}
+      http={createHttpClient()}
+      onHistory={vi.fn()}
+      onGuide={vi.fn()}
+      onTool={vi.fn()}
+    />,
+  );
 }
 
 describe('Wellness map', () => {
@@ -45,9 +71,20 @@ describe('Wellness map', () => {
     expect(html).not.toContain('Lectura con IA');
   });
   it('prioritizes crisis support over any report or chart', () => {
-    const html = render({ status: 'CRISIS_LOCKED', crisisDetected: true, aiReport: report,
-      crisis: { triggerSource: 'test', acknowledgedResourcesAt: null,
-        protocol: { emergencyContacts: [], safetySteps: ['Paso urgente'], groundingBreathing: 'Pausa' } } });
+    const html = render({
+      status: 'CRISIS_LOCKED',
+      crisisDetected: true,
+      aiReport: report,
+      crisis: {
+        triggerSource: 'test',
+        acknowledgedResourcesAt: null,
+        protocol: {
+          emergencyContacts: [],
+          safetySteps: ['Paso urgente'],
+          groundingBreathing: 'Pausa',
+        },
+      },
+    });
     expect(html).toContain('Paso urgente');
     expect(html).not.toContain('Tu mapa de bienestar');
     expect(html).not.toContain(report.empathicReflection);

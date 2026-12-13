@@ -7,7 +7,9 @@ export default defineConfig({
   // The Nest build emits CommonJS. Resolve schemas directly for Worker SSR.
   resolve: {
     alias: {
-      '@campusmente/contracts': fileURLToPath(new URL('../../packages/contracts/src/index.ts', import.meta.url)),
+      '@campusmente/contracts': fileURLToPath(
+        new URL('../../packages/contracts/src/index.ts', import.meta.url),
+      ),
     },
   },
   plugins: [

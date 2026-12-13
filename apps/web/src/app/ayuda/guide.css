@@ -1,80 +1,324 @@
-.home-shell.guide-page { background: #fafaf6; }
-.home-modal.guide-modal { width: min(100%, 1104px); max-height: 94dvh; }
-.guide-modal > header { position: sticky; top: -25px; background: #fcfbf8; z-index: 2; align-items: center; }
-.visit { max-width: 1054px; margin: 40px auto; color: #183f32; font-size: 15px; overflow-wrap: anywhere; }
-.guide-modal .visit { margin: 8px auto 0; }
-.visit h1, .visit h2, .visit h3 { font: 600 32px/1.16 Fraunces, Georgia, serif; letter-spacing: -.025em; margin: 18px 0 12px; }
-.visit h1 { font-size: 48px; margin: 0 0 10px; }
-.visit p { color: #556d61; line-height: 1.55; font-size: 17px; }
-.visit small { font-size: 11px; text-transform: uppercase; font-weight: 600; letter-spacing: .09em; color: #526f60; }
-.visit-info { display: flex; align-items: center; gap: 22px; background: #e3efe3; padding: 24px 28px; border-radius: 20px; margin: 26px 0 32px; }
-.visit-info div { display: grid; gap: 7px; }
-.visit-info div + div { border-left: 1px solid #b7d0bd; padding-left: 28px; margin-left: auto; }
-.visit-info strong { font-size: 16px; font-weight: 600; }
-.visit .visit-notice { margin-bottom: 20px; padding: 15px; background: #fbeedc; border-radius: 16px; }
-.visit nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
-.visit button { font-weight: 600; min-height: 44px; }
-.visit nav button { display: flex; align-items: center; gap: 12px; text-align: left; }
-.visit-steps { margin-bottom: 22px; }
-.visit-steps button { padding: 0 0 14px; border-bottom: 3px solid #dce5db; color: #597062; }
-.visit-steps span { display: grid; place-items: center; width: 33px; height: 33px; background: #ebefe7; border-radius: 50%; }
-.visit-steps button:is([aria-current],:hover) { border-color: #226348; color: #164833; }
-.visit-steps [aria-current] span { background: #20543f; color: white; }
-.visit-card { display: grid; grid-template-columns: 56% 44%; background: white; border-radius: 24px; border: 1px solid #dfe6dd; overflow: hidden; }
-.visit-scene { position: relative; min-height: 398px; }
-.visit-scene img { object-fit: cover; }
-.visit-copy { padding: 32px; display: flex; flex-direction: column; justify-content: space-between; gap: 22px; }
-.visit-copy small { display: inline-block; color: #914916; background: #fbeedc; border-radius: 20px; padding: 7px 14px; }
-.visit-copy .visit-hint { font-size: 15px; margin-top: 16px; }
-.visit-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.visit-actions .home-primary { border-radius: 14px; min-width: 165px; font-size: 15px !important; }
-.visit-strip { margin-top: 26px; }
-.visit-strip button { padding: 7px; border: 2px solid transparent; border-radius: 16px; }
-.visit-strip img { width: 46%; border-radius: 10px; }
-.visit-strip button:is([aria-current],:hover) { border-color: #39745b; background: white; }
+.home-shell.guide-page {
+  background: #fafaf6;
+}
+.home-modal.guide-modal {
+  width: min(100%, 1104px);
+  max-height: 94dvh;
+}
+.guide-modal > header {
+  position: sticky;
+  top: -25px;
+  background: #fcfbf8;
+  z-index: 2;
+  align-items: center;
+}
+.visit {
+  max-width: 1054px;
+  margin: 40px auto;
+  color: #183f32;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.guide-modal .visit {
+  margin: 8px auto 0;
+}
+.visit h1,
+.visit h2,
+.visit h3 {
+  font:
+    600 32px/1.16 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  margin: 18px 0 12px;
+}
+.visit h1 {
+  font-size: 48px;
+  margin: 0 0 10px;
+}
+.visit p {
+  color: #556d61;
+  line-height: 1.55;
+  font-size: 17px;
+}
+.visit small {
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: #526f60;
+}
+.visit-info {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  background: #e3efe3;
+  padding: 24px 28px;
+  border-radius: 20px;
+  margin: 26px 0 32px;
+}
+.visit-info div {
+  display: grid;
+  gap: 7px;
+}
+.visit-info div + div {
+  border-left: 1px solid #b7d0bd;
+  padding-left: 28px;
+  margin-left: auto;
+}
+.visit-info strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.visit .visit-notice {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #fbeedc;
+  border-radius: 16px;
+}
+.visit nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.visit button {
+  font-weight: 600;
+  min-height: 44px;
+}
+.visit nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.visit-steps {
+  margin-bottom: 22px;
+}
+.visit-steps button {
+  padding: 0 0 14px;
+  border-bottom: 3px solid #dce5db;
+  color: #597062;
+}
+.visit-steps span {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  background: #ebefe7;
+  border-radius: 50%;
+}
+.visit-steps button:is([aria-current], :hover) {
+  border-color: #226348;
+  color: #164833;
+}
+.visit-steps [aria-current] span {
+  background: #20543f;
+  color: white;
+}
+.visit-card {
+  display: grid;
+  grid-template-columns: 56% 44%;
+  background: white;
+  border-radius: 24px;
+  border: 1px solid #dfe6dd;
+  overflow: hidden;
+}
+.visit-scene {
+  position: relative;
+  min-height: 398px;
+}
+.visit-scene img {
+  object-fit: cover;
+}
+.visit-copy {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+}
+.visit-copy small {
+  display: inline-block;
+  color: #914916;
+  background: #fbeedc;
+  border-radius: 20px;
+  padding: 7px 14px;
+}
+.visit-copy .visit-hint {
+  font-size: 15px;
+  margin-top: 16px;
+}
+.visit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.visit-actions .home-primary {
+  border-radius: 14px;
+  min-width: 165px;
+  font-size: 15px !important;
+}
+.visit-strip {
+  margin-top: 26px;
+}
+.visit-strip button {
+  padding: 7px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+}
+.visit-strip img {
+  width: 46%;
+  border-radius: 10px;
+}
+.visit-strip button:is([aria-current], :hover) {
+  border-color: #39745b;
+  background: white;
+}
 @media (max-width: 1240px) {
-  .visit-card { grid-template-columns: 50% 50%; }
-  .visit-copy { padding: 22px; }
-  .visit-info { gap: 12px; padding: 20px; }
-  .visit-info div + div { padding-left: 14px; }
-  .visit-info strong { font-size: 14px; }
-  .visit-strip button { gap: 6px; font-size: 13px; }
+  .visit-card {
+    grid-template-columns: 50% 50%;
+  }
+  .visit-copy {
+    padding: 22px;
+  }
+  .visit-info {
+    gap: 12px;
+    padding: 20px;
+  }
+  .visit-info div + div {
+    padding-left: 14px;
+  }
+  .visit-info strong {
+    font-size: 14px;
+  }
+  .visit-strip button {
+    gap: 6px;
+    font-size: 13px;
+  }
 }
 @media (max-width: 1050px) {
-  .visit { max-width: 660px; margin: 20px auto; }
-  .visit-card { grid-template-columns: 100%; }
-  .visit-scene { min-height: 0; aspect-ratio: 3/2; }
-  .visit-strip { display: none !important; }
-  .visit-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; position: relative; padding: 16px; margin: 18px 0; }
-  .visit-info img { position: absolute; width: 22px; left: 15px; top: 24px; }
-  .visit-info div:first-of-type { grid-column: span 2; border-bottom: 1px solid #bdd4c3; padding: 0 0 12px 30px; }
-  .visit-info div + div { border: none; padding: 0; margin: 0; }
-  .visit-info div:nth-child(2):last-child { grid-column: span 2; }
-  .visit nav { gap: 4px; }
-  .visit-steps { margin-bottom: 14px; }
-  .visit-steps button { flex-direction: column; gap: 6px; font-size: 12px; padding-bottom: 9px; }
-  .visit-steps span { height: 28px; width: 28px; }
+  .visit {
+    max-width: 660px;
+    margin: 20px auto;
+  }
+  .visit-card {
+    grid-template-columns: 100%;
+  }
+  .visit-scene {
+    min-height: 0;
+    aspect-ratio: 3/2;
+  }
+  .visit-strip {
+    display: none !important;
+  }
+  .visit-info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    position: relative;
+    padding: 16px;
+    margin: 18px 0;
+  }
+  .visit-info img {
+    position: absolute;
+    width: 22px;
+    left: 15px;
+    top: 24px;
+  }
+  .visit-info div:first-of-type {
+    grid-column: span 2;
+    border-bottom: 1px solid #bdd4c3;
+    padding: 0 0 12px 30px;
+  }
+  .visit-info div + div {
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+  .visit-info div:nth-child(2):last-child {
+    grid-column: span 2;
+  }
+  .visit nav {
+    gap: 4px;
+  }
+  .visit-steps {
+    margin-bottom: 14px;
+  }
+  .visit-steps button {
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    padding-bottom: 9px;
+  }
+  .visit-steps span {
+    height: 28px;
+    width: 28px;
+  }
 }
 @media (max-width: 600px) {
-  .home-modal-backdrop:has(.guide-modal) { padding: 6px; }
-  .home-modal.guide-modal { padding: 14px; }
-  .guide-modal > header { top: -14px; }
-  .visit { margin-top: 12px; }
-  .visit h1 { font-size: 34px; }
-  .visit p { font-size: 15px; }
-  .visit-info div { gap: 4px; }
-  .visit-info strong { font-size: 13px; }
-  .visit small { font-size: 10px; }
-  .visit-card { border-radius: 20px; }
-  .visit-copy { padding: 18px; gap: 16px; }
-  .visit-copy p { font-size: 14px; }
-  .visit h2, .visit h3 { font-size: 25px; margin: 12px 0 8px; }
-  .visit-copy .visit-hint { font-size: 13px; margin-top: 10px; }
-  .visit-actions button { font-size: 14px !important; }
-  .visit-actions .home-primary { padding: 0 14px; min-width: 0; }
+  .home-modal-backdrop:has(.guide-modal) {
+    padding: 6px;
+  }
+  .home-modal.guide-modal {
+    padding: 14px;
+  }
+  .guide-modal > header {
+    top: -14px;
+  }
+  .visit {
+    margin-top: 12px;
+  }
+  .visit h1 {
+    font-size: 34px;
+  }
+  .visit p {
+    font-size: 15px;
+  }
+  .visit-info div {
+    gap: 4px;
+  }
+  .visit-info strong {
+    font-size: 13px;
+  }
+  .visit small {
+    font-size: 10px;
+  }
+  .visit-card {
+    border-radius: 20px;
+  }
+  .visit-copy {
+    padding: 18px;
+    gap: 16px;
+  }
+  .visit-copy p {
+    font-size: 14px;
+  }
+  .visit h2,
+  .visit h3 {
+    font-size: 25px;
+    margin: 12px 0 8px;
+  }
+  .visit-copy .visit-hint {
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  .visit-actions button {
+    font-size: 14px !important;
+  }
+  .visit-actions .home-primary {
+    padding: 0 14px;
+    min-width: 0;
+  }
 }
 @media (max-width: 375px) {
-  .visit-steps button { font-size: 10px; }
-  .visit-copy { padding: 12px; }
-  .visit-actions .home-primary { font-size: 12px !important; }
+  .visit-steps button {
+    font-size: 10px;
+  }
+  .visit-copy {
+    padding: 12px;
+  }
+  .visit-actions .home-primary {
+    font-size: 12px !important;
+  }
 }

@@ -56,8 +56,15 @@
   animation: calm-cycle 16s linear infinite;
 }
 @keyframes calm-cycle {
-  0%, 75%, 100% { transform: scale(0.64); }
-  25%, 50% { transform: scale(1); }
+  0%,
+  75%,
+  100% {
+    transform: scale(0.64);
+  }
+  25%,
+  50% {
+    transform: scale(1);
+  }
 }
 .calm-flower-paused .calm-flower-petals {
   animation-play-state: paused;

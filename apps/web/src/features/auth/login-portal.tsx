@@ -59,8 +59,7 @@ export function LoginPortal() {
             <header>
               <h2>
                 Bienvenido
-                <br />{' '}
-                <em>de vuelta.</em>
+                <br /> <em>de vuelta.</em>
               </h2>
               <p>Ingresa con tu correo institucional para continuar.</p>
             </header>

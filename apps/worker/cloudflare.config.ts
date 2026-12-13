@@ -1,6 +1,6 @@
 import { bindings, defineConfig, defineWorker, triggers } from 'cf/config';
 import { maxRetries } from './src/metrics.ts';
-const queueName='menteclara-analysis';
+const queueName = 'menteclara-analysis';
 const appId = process.env['MC_APP_HYPERDRIVE_ID'] ?? 'f190490066d642149744b7e3a3934df9';
 if (appId && !/^[a-f0-9]{32}$/.test(appId)) throw Error('Invalid MC_APP_HYPERDRIVE_ID');
 
@@ -21,22 +21,33 @@ export default defineConfig({
       logs: { enabled: true, invocationLogs: false },
       traces: { enabled: false },
     },
-    triggers: [triggers.queue({
-      name:queueName, deadLetterQueue:'menteclara-analysis-dlq',
-      maxBatchSize:1, maxBatchTimeout:1, maxConcurrency:1,
-      maxRetries, retryDelay:65,
-    })],
+    triggers: [
+      triggers.queue({
+        name: queueName,
+        deadLetterQueue: 'menteclara-analysis-dlq',
+        maxBatchSize: 1,
+        maxBatchTimeout: 1,
+        maxConcurrency: 1,
+        maxRetries,
+        retryDelay: 65,
+      }),
+    ],
     env: {
-      AI: bindings.ai({dev:{remote:true}}),
-      ANALYSIS_QUEUE: bindings.queue({name:queueName}),
+      AI: bindings.ai({ dev: { remote: true } }),
+      ANALYSIS_QUEUE: bindings.queue({ name: queueName }),
       MC_MASTER_KEY: bindings.secret(),
       // Recovery mail (Brevo HTTPS API). Secrets live in .dev.vars / Cloudflare, never in git.
       BREVO_API_KEY: bindings.secret(),
       BREVO_FROM: bindings.secret(),
       APP_URL: bindings.secret(),
-      ...(appId ? { APP_DB: bindings.hyperdrive({
-        id: appId, dev: { remote: process.env['MC_REMOTE_DB'] === 'true' },
-      }) } : {}),
+      ...(appId
+        ? {
+            APP_DB: bindings.hyperdrive({
+              id: appId,
+              dev: { remote: process.env['MC_REMOTE_DB'] === 'true' },
+            }),
+          }
+        : {}),
       HYPERDRIVE: bindings.hyperdrive({
         id,
         dev: { remote: process.env['MC_REMOTE_DB'] === 'true' },

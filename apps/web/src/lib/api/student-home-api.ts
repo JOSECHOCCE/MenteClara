@@ -16,10 +16,14 @@ export function createStudentHomeApi(http: ReturnType<typeof createHttpClient>) 
       return AuthenticatedUserSchema.parse(await http.get('/api/v1/auth/me'));
     },
     async trends(period: '7d' | '30d' = '7d') {
-      return CheckinTrendsResponseSchema.parse(await http.get('/api/v1/checkins/trends?window=' + period));
+      return CheckinTrendsResponseSchema.parse(
+        await http.get('/api/v1/checkins/trends?window=' + period),
+      );
     },
     async screenings(page = 1) {
-      return ListScreeningsResponseSchema.parse(await http.get('/api/v1/screenings?page=' + page + '&limit=5'));
+      return ListScreeningsResponseSchema.parse(
+        await http.get('/api/v1/screenings?page=' + page + '&limit=5'),
+      );
     },
     async saveCheckin(input: UpsertDailyCheckinRequest) {
       const payload = UpsertDailyCheckinRequestSchema.parse(input);

@@ -1,6 +1,8 @@
 import {
-  ActiveContextPassResponseSchema, IssueContextPassRequestSchema,
-  IssueContextPassResponseSchema, RevokeContextPassResponseSchema,
+  ActiveContextPassResponseSchema,
+  IssueContextPassRequestSchema,
+  IssueContextPassResponseSchema,
+  RevokeContextPassResponseSchema,
 } from '@campusmente/contracts';
 import type { createHttpClient } from './http-client';
 
@@ -15,7 +17,9 @@ export function createPassApi(http: ReturnType<typeof createHttpClient>) {
       return IssueContextPassResponseSchema.parse(await http.post(path, input));
     },
     async revoke(id: string) {
-      return RevokeContextPassResponseSchema.parse(await http.post(path + '/' + encodeURIComponent(id) + '/revoke'));
+      return RevokeContextPassResponseSchema.parse(
+        await http.post(path + '/' + encodeURIComponent(id) + '/revoke'),
+      );
     },
   };
 }

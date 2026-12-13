@@ -1,26 +1,119 @@
-.psy footer .accountLink {text-align:left;justify-content:start;padding:12px 8px;border-top:1px solid #ffffff30}
-.psy footer .accountLink div {background:none;color:inherit;margin:0;padding:0;min-width:0;font-size:16px}
-.psy .accountLink em {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px/1.7 system-ui;opacity:.85}
-.psy .accountLink span,.psy .badge span {background:#dcefe1;border-radius:50%;color:#153f36}
-.psy .accountLink[aria-current=true] {background:#315b50}
-.psy .professional {max-width:1080px;margin:42px auto}
-.psy .professional .pair {align-items:start;grid-template-columns:1.2fr 1fr;margin-top:26px}
-.psy .professional section {min-width:0}
-.psy .professional .badge {display:flex;align-items:center;gap:18px;margin-bottom:26px}
-.psy .professional .badge span {font:700 22px Georgia;display:grid;place-items:center;flex:none;width:66px;height:66px}
-.psy .professional h2 {font-size:25px;margin-top:6px}
-.psy .professional .mint img {width:48px;margin-bottom:20px}
-.psy .professional p {margin:14px 0;line-height:1.6}
-.psy .professional label {display:block;font-size:15px;font-weight:600}
-.psy .professional input {display:block;margin-top:7px;border-radius:12px;padding:12px 14px;width:100%;border:1px solid #bdd4c8;background:white;font-weight:400;font-size:16px}
-.psy .professional input[type=hidden] {display:none}
-.psy .professional input:read-only {background:#f0f3ef;color:#426456}
-.psy .professional input:focus {outline:2px solid #25634b;outline-offset:2px}
-.psy .professional .toggle {border:1px solid #729988;padding:10px 18px}
-.psy .professional form {margin-top:18px}
-@media(max-width:1060px){
-  .psy .professional .pair {grid-template-columns:1fr}
-  .psy .professional {margin:24px auto}
-  .psy .professional .badge span {width:48px;height:48px;font-size:17px}
-  .psy .professional .badge h2 {font-size:22px}
+.psy footer .accountLink {
+  text-align: left;
+  justify-content: start;
+  padding: 12px 8px;
+  border-top: 1px solid #ffffff30;
+}
+.psy footer .accountLink div {
+  background: none;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  font-size: 16px;
+}
+.psy .accountLink em {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 13px/1.7 system-ui;
+  opacity: 0.85;
+}
+.psy .accountLink span,
+.psy .badge span {
+  background: #dcefe1;
+  border-radius: 50%;
+  color: #153f36;
+}
+.psy .accountLink[aria-current='true'] {
+  background: #315b50;
+}
+.psy .professional {
+  max-width: 1080px;
+  margin: 42px auto;
+}
+.psy .professional .pair {
+  align-items: start;
+  grid-template-columns: 1.2fr 1fr;
+  margin-top: 26px;
+}
+.psy .professional section {
+  min-width: 0;
+}
+.psy .professional .badge {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+.psy .professional .badge span {
+  font: 700 22px Georgia;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 66px;
+  height: 66px;
+}
+.psy .professional h2 {
+  font-size: 25px;
+  margin-top: 6px;
+}
+.psy .professional .mint img {
+  width: 48px;
+  margin-bottom: 20px;
+}
+.psy .professional p {
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.psy .professional label {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.psy .professional input {
+  display: block;
+  margin-top: 7px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  width: 100%;
+  border: 1px solid #bdd4c8;
+  background: white;
+  font-weight: 400;
+  font-size: 16px;
+}
+.psy .professional input[type='hidden'] {
+  display: none;
+}
+.psy .professional input:read-only {
+  background: #f0f3ef;
+  color: #426456;
+}
+.psy .professional input:focus {
+  outline: 2px solid #25634b;
+  outline-offset: 2px;
+}
+.psy .professional .toggle {
+  border: 1px solid #729988;
+  padding: 10px 18px;
+}
+.psy .professional form {
+  margin-top: 18px;
+}
+@media (max-width: 1060px) {
+  .psy .professional .pair {
+    grid-template-columns: 1fr;
+  }
+  .psy .professional {
+    margin: 24px auto;
+  }
+  .psy .professional .badge span {
+    width: 48px;
+    height: 48px;
+    font-size: 17px;
+  }
+  .psy .professional .badge h2 {
+    font-size: 22px;
+  }
 }
