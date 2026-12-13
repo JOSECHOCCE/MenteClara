@@ -5,9 +5,23 @@ import {
   LoginRequestSchema,
   PublicFacultiesResponseSchema,
   RegisterStudentRequestSchema,
+  PasswordResetRequestSchema,
+  PasswordResetConfirmRequestSchema,
+  PasswordResetResponseSchema,
 } from '../src';
 
 describe('MC-IDN-001 Identity contracts (isomorphic Zod)', () => {
+  it('validates recovery requests and rejects weak passwords, malformed tokens and extra fields', () => {
+    expect(PasswordResetRequestSchema.parse({ email: ' STUDENT@EXAMPLE.COM ' })).toEqual({ email: 'student@example.com' });
+    expect(PasswordResetRequestSchema.safeParse({ email: 'not-an-email' }).success).toBe(false);
+    const dto = { token: 'a'.repeat(43), password: 'long-enough-password' };
+    expect(PasswordResetConfirmRequestSchema.parse(dto)).toEqual(dto);
+    expect(PasswordResetConfirmRequestSchema.safeParse({ ...dto, token: 'bad' }).success).toBe(false);
+    expect(PasswordResetConfirmRequestSchema.safeParse({ ...dto, password: 'short' }).success).toBe(false);
+    expect(PasswordResetConfirmRequestSchema.safeParse({ ...dto, password: 'a'.repeat(129) }).success).toBe(false);
+    expect(PasswordResetRequestSchema.safeParse({ email: 'student@example.com', redirect: 'https://evil.example' }).success).toBe(false);
+    expect(PasswordResetResponseSchema.safeParse({ ok: true, token: 'secret' }).success).toBe(false);
+  });
   it('validates and normalizes student registration payloads', () => {
     const valid = RegisterStudentRequestSchema.parse({
       email: '  Alumno.UNSCH@Example.COM ',

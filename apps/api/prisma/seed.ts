@@ -8,7 +8,7 @@ interface FacultySeed {
   schools: ReadonlyArray<{ code: string; name: string }>;
 }
 
-const UNSCH_CATALOG: ReadonlyArray<FacultySeed> = [
+export const UNSCH_CATALOG: ReadonlyArray<FacultySeed> = [
   {
     code: 'FIMGC',
     name: 'Facultad de Ingeniería de Minas, Geología y Civil',

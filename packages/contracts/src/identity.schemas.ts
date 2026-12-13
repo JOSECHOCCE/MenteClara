@@ -54,6 +54,20 @@ export const LoginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+export const PasswordResetRequestSchema = z.object({
+  email: z.string().trim().email().max(255).transform((value) => value.toLowerCase()),
+}).strict();
+export type PasswordResetRequest = z.infer<typeof PasswordResetRequestSchema>;
+
+export const PasswordResetConfirmRequestSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  password: z.string().min(10).max(128),
+}).strict();
+export type PasswordResetConfirmRequest = z.infer<typeof PasswordResetConfirmRequestSchema>;
+
+export const PasswordResetResponseSchema = z.object({ ok: z.literal(true) }).strict();
+export type PasswordResetResponse = z.infer<typeof PasswordResetResponseSchema>;
+
 export const AuthenticatedSchoolSchema = SchoolSummarySchema.extend({
   facultyCode: z.string().min(1),
   facultyName: z.string().min(1),
