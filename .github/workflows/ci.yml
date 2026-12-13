@@ -80,7 +80,14 @@ jobs:
           }
           pnpm --filter @campusmente/worker exec cf deploy
           pnpm --filter @campusmente/web exec cf deploy
-      - name: Check public login and private service binding in Chrome
+      - name: Verify live form and secure session through the deployed web Worker
+        timeout-minutes: 2
+        working-directory: apps/web/smoke
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node check-live.mjs
+      - name: Check public domain in Chrome and report edge challenges
         timeout-minutes: 2
         run: |
           npm install --prefix "$RUNNER_TEMP/probe" --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
