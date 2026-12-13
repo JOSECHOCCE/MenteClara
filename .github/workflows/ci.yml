@@ -43,3 +43,44 @@ jobs:
 
       - name: Run unit and HTTP contract tests
         run: pnpm test
+
+  deploy:
+    name: Deploy MenteClara to Cloudflare
+    needs: quality-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: menteclara-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @campusmente/contracts build
+      - name: Check both Worker bundles
+        run: |
+          pnpm --filter @campusmente/worker build
+          pnpm --filter @campusmente/web exec cf deploy --dry-run
+      - name: Update private API before public web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Missing Cloudflare deployment credentials"
+            exit 1
+          }
+          pnpm --filter @campusmente/worker exec cf deploy
+          pnpm --filter @campusmente/web exec cf deploy
+      - name: Check public login and private service binding
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 20 https://menteclara.world/login -o /dev/null
+          curl --fail --silent --show-error --retry 3 --max-time 20 https://menteclara.world/api/v1/auth/csrf | jq -e '.csrfToken | length > 0' >/dev/null

@@ -3,6 +3,7 @@ import { bindings, defineConfig, defineWorker } from 'cf/config';
 export default defineConfig({
   worker: defineWorker({
     name: 'menteclara-unsch-web',
+    domains: ['menteclara.world'],
     entrypoint: './src/worker.ts',
     compatibilityDate: '2026-12-12',
     compatibilityFlags: ['nodejs_compat'],
@@ -13,7 +14,7 @@ export default defineConfig({
       notFoundHandling: 'none',
       runWorkerFirst: ['/*', '!/_next/static/*'],
     },
-    observability: { enabled: true },
+    observability: { redactQueryString: true, logs: { enabled: true, invocationLogs: false } },
     env: {
       ASSETS: bindings.assets(),
       // Same-origin API: the browser only talks to this Worker, which forwards /api/v1/* privately.
