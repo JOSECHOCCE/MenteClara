@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@campusmente/contracts": "workspace:*",
-    "pg": "^8.17.0"
+    "pg": "^8.17.0",
+    "zod": "3.24.1"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",

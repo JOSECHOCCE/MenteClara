@@ -1,10 +1,12 @@
 import { Client } from 'pg';
+import { analyze } from './analysis';
 import {
   HealthResponseSchema, PublicFacultiesResponseSchema,
   PublicGuideStatusResponseSchema, PublicGuideStepsResponseSchema,
 } from '@campusmente/contracts';
 
-type Env = { HYPERDRIVE?: { connectionString: string } };
+import { privateApi, type PrivateEnv } from './private';
+type Env = PrivateEnv & { HYPERDRIVE?: { connectionString: string } };
 
 const queries = new Map([
   ['/api/v1/public/faculties', `
@@ -39,10 +41,14 @@ function catalog(data: unknown, ttl: number) {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  queue: analyze,
+  async fetch(request: Request, env: Env, execution?: {waitUntil(task:Promise<void>):void}): Promise<Response> {
     const path = new URL(request.url).pathname;
     const sql = queries.get(path);
     if (!sql && path !== '/health') {
+      if (path.startsWith('/api/v1/') && env.APP_DB && env.MC_MASTER_KEY && env.MC_MASTER_KEY.length >= 43) {
+        return privateApi(request, env.APP_DB.connectionString, env.MC_MASTER_KEY,env,execution);
+      }
       return failure(path.startsWith('/api/v1/') ? 503 : 404, 'Ruta no disponible en este servicio.');
     }
     if (request.method !== 'GET') return failure(405, 'Se requiere GET.');
