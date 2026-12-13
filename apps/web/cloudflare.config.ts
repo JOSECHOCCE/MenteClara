@@ -1,9 +1,9 @@
-import { bindings, defineConfig, defineWorker } from 'cf/config';
+import { bindings, defineConfig, defineWorker, triggers } from 'cf/config';
 
 export default defineConfig({
   worker: defineWorker({
     name: 'menteclara-unsch-web',
-    domains: ['menteclara.world'],
+    triggers: [triggers.fetch({ pattern: 'menteclara.world/*', zone: 'menteclara.world' })],
     entrypoint: './src/worker.ts',
     compatibilityDate: '2026-12-12',
     compatibilityFlags: ['nodejs_compat'],
