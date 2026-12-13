@@ -62,7 +62,9 @@ async function dispatch(ctx:Context,actor:{userId:string;role:Role},mail:Private
   if(!professional && !(await current(ctx)).hasActiveConsent) fail(403,'CONSENT_REQUIRED','Confirma tu consentimiento.');
   const enqueue=(id:string)=>{
     const producer=mail.ANALYSIS_QUEUE;
-    if(producer && mail.AI) queue(async()=>{await producer.send(id).catch(()=>console.warn('Analysis queue unavailable'));});
+    if(producer && mail.AI) queue(async()=>{
+      await producer.send(id).catch(()=>console.warn({event:'analysis_enqueue_failed'}));
+    });
   };
   return (await passes(ctx)) ?? (await screening(ctx,enqueue)) ?? (await wellness(ctx)) ??
     fail(404,'VALIDATION_ERROR','Ruta no disponible.');

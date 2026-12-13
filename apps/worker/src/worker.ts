@@ -1,5 +1,6 @@
 import { Client } from 'pg';
 import { analyze } from './analysis';
+import { measureRequest } from './metrics';
 import {
   HealthResponseSchema, PublicFacultiesResponseSchema,
   PublicGuideStatusResponseSchema, PublicGuideStepsResponseSchema,
@@ -40,8 +41,7 @@ function catalog(data: unknown, ttl: number) {
   return Response.json(data, {headers: {'Cache-Control': 'public, max-age=' + ttl}});
 }
 
-export default {
-  queue: analyze,
+const api = {
   async fetch(request: Request, env: Env, execution?: {waitUntil(task:Promise<void>):void}): Promise<Response> {
     const path = new URL(request.url).pathname;
     const sql = queries.get(path);
@@ -82,5 +82,12 @@ export default {
     } finally {
       await client.end().catch(() => undefined);
     }
+  },
+};
+
+export default {
+  queue: analyze,
+  fetch(...args:Parameters<typeof api.fetch>) {
+    return measureRequest(()=>api.fetch(...args));
   },
 };

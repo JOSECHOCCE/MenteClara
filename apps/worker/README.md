@@ -1,9 +1,37 @@
-# API pública de MenteClara en Workers
+# API de MenteClara en Workers
 
-Este adaptador independiente sirve únicamente solicitudes GET a `/health`,
-`/api/v1/public/faculties`, `/api/v1/public/guide/steps` y `/api/v1/public/guide/status`.
-La sonda solo comprueba el proceso. La guía devuelve 404 cuando falta el registro de estado.
-La API de NestJS sigue atendiendo las operaciones privadas. No redirigir el frontend completo a este Worker.
+El Worker web reenvía las solicitudes de la API al Worker privado. La ruta `/health` solo comprueba el proceso.
+
+## Recuperación del análisis
+
+La evaluación conserva un resultado inmediato. La cola `menteclara-analysis` recibe solo el identificador
+de la evaluación. El consumidor vuelve a comprobar el consentimiento y excluye las alertas de crisis.
+Tres fallos consecutivos de la IA, incluidas respuestas inválidas o esperas de más de 12 segundos,
+abren el circuito durante 60 segundos. El siguiente intento válido lo cierra si tiene éxito.
+El estado se comparte en PostgreSQL mediante la clave reservada `workers-ai:analysis`.
+
+Cloudflare reintenta una vez después de 65 segundos. Si el segundo intento falla, el mensaje pasa a
+`menteclara-analysis-dlq`. La revisión es manual. Si se decide reintentar tras resolver el incidente,
+reenviar solo el identificador a la cola original. Los resultados ya completados se omiten.
+
+## Métricas en Cloudflare
+
+En Workers & Pages, abrir `menteclara-unsch-api` y consultar los registros de Observability.
+Usar el mismo intervalo para comparar el volumen, la latencia y los errores.
+
+| Evento | Qué revisar |
+| --- | --- |
+| `api_request` | Percentil 95 de `duration_ms` y proporción de respuestas con `status` de 500 a 599. Los 401 y 403 indican accesos rechazados. |
+| `analysis` | Duración por intento y recuento por `outcome`. `completed` guardó la recomendación, `skipped` omitió el trabajo, `ai_unavailable` indica fallo de inferencia, `circuit_open` una pausa y `failed` otro error. |
+| `analysis_enqueue_failed` | Falló el envío a la cola. El resultado inicial sigue disponible. |
+
+Para los reintentos, filtrar `retry=true`. Si aparece `retries_exhausted=true`, comprobar en
+Queues el número real de mensajes pendientes de `menteclara-analysis-dlq`.
+El indicador de último intento no confirma por sí mismo la entrega en la DLQ.
+En la cola principal, revisar el tamaño y la antigüedad del trabajo más antiguo.
+
+Los eventos propios excluyen rutas, datos de sesión, texto del estudiante e identificadores.
+La configuración desactiva los registros automáticos de invocación y las trazas de la API.
 
 ## Verificación local
 

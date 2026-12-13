@@ -21,6 +21,7 @@ it.runIf(process.env.MC_LOCAL_DB)('registers, screens, shares and closes a pass 
       catch(e){console.error((e as Error).message);throw e;}
     }) as typeof db.query);
     const send=vi.fn(async(_id:string)=>{});
+    const metrics=vi.spyOn(console,'log').mockImplementation(()=>{});
     const run=vi.fn(async(_model:string,_payload:unknown)=>({response:'ACADEMIC_UNBLOCKER'}));
     const env={APP_DB:{connectionString},MC_MASTER_KEY:randomUUID()+randomUUID(),
       AI:{run},ANALYSIS_QUEUE:{send},
@@ -54,11 +55,33 @@ it.runIf(process.env.MC_LOCAL_DB)('registers, screens, shares and closes a pass 
     const {screeningId}=await student('screenings',{gad7:zero(7),phq9:zero(9),burnoutUnsch:zero(5),sleepBrief:zero(4),safetyDirectConfirmation:0});
     expect(send).toHaveBeenCalledWith(screeningId);
     const batch={messages:[{body:screeningId}]};
+    for(let i=0;i<3;i++){
+      run.mockRejectedValueOnce(new Error('Provider unavailable'));
+      await expect(api.queue(batch,env)).rejects.toThrow('AI_UNAVAILABLE');
+    }
+    await expect(api.queue({messages:[{body:screeningId,attempts:2}]},env)).rejects.toThrow('AI_CIRCUIT_OPEN');
+    expect(run).toHaveBeenCalledTimes(3);
+    expect((await student('screenings/'+screeningId)).status).toBe('AI_FALLBACK');
+    await query("UPDATE worker_request_limits SET expires_at=now()-interval '1 second' WHERE bucket='workers-ai:analysis'");
+    run.mockClear();
     await api.queue(batch,env);
+    expect((await query("SELECT hits FROM worker_request_limits WHERE bucket='workers-ai:analysis'")).rows[0].hits).toBe(0);
     await api.queue(batch,env);
     expect(run).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(run.mock.calls)).not.toContain(screeningId);
     expect((await student('screenings/'+screeningId)).aiReport.recommendedTools[0]).toBe('ACADEMIC_UNBLOCKER');
+    const events=metrics.mock.calls.map(([event])=>event);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({event:'api_request',status:401,duration_ms:expect.any(Number)}),
+      expect.objectContaining({event:'analysis',outcome:'circuit_open',attempt:2,retries_exhausted:true}),
+      expect.objectContaining({event:'analysis',outcome:'ai_unavailable',attempt:1}),
+      expect.objectContaining({event:'analysis',outcome:'completed'}),
+      expect.objectContaining({event:'analysis',outcome:'skipped'}),
+    ]));
+    const logged=JSON.stringify(metrics.mock.calls);
+    for(const value of [user.id,screeningId,email,password,'ACADEMIC_UNBLOCKER','mc_session','csrfToken']) {
+      expect(logged).not.toContain(value);
+    }
     await student('checkins',{moodScore:4,sleepScore:3,academicLoadScore:2});
     await student('calm-tools/sessions',{toolType:'BREATHING',screeningId});
     const {shortCode,passId}=await student('context-passes',{screeningId});

@@ -1,4 +1,5 @@
 import { bindings, defineConfig, defineWorker, triggers } from 'cf/config';
+import { maxRetries } from './src/metrics.ts';
 const queueName='menteclara-analysis';
 const appId = process.env['MC_APP_HYPERDRIVE_ID'] ?? 'f190490066d642149744b7e3a3934df9';
 if (appId && !/^[a-f0-9]{32}$/.test(appId)) throw Error('Invalid MC_APP_HYPERDRIVE_ID');
@@ -15,8 +16,16 @@ export default defineConfig({
     compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
     workersDev: false,
     previewUrls: false,
-    observability: { enabled: true, traces: { enabled: true } },
-    triggers: [triggers.queue({name:queueName,maxBatchSize:1,maxBatchTimeout:1,maxRetries:1,maxConcurrency:1})],
+    observability: {
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+      traces: { enabled: false },
+    },
+    triggers: [triggers.queue({
+      name:queueName, deadLetterQueue:'menteclara-analysis-dlq',
+      maxBatchSize:1, maxBatchTimeout:1, maxConcurrency:1,
+      maxRetries, retryDelay:65,
+    })],
     env: {
       AI: bindings.ai({dev:{remote:true}}),
       ANALYSIS_QUEUE: bindings.queue({name:queueName}),
