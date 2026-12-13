@@ -1,0 +1,111 @@
+.recovery-panel {
+  padding-top: 70px;
+}
+.recovery-content {
+  max-width: 416px;
+  margin: 0 auto;
+}
+.recovery-back {
+  display: inline-block;
+  font-size: 12px;
+}
+.recovery-content h2 {
+  margin: 22px 0 0;
+  font:
+    40px/1.2 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+.recovery-content .recovery-reset-title {
+  font-size: 32px;
+}
+.recovery-intro {
+  margin: 6px 0 29px;
+  color: #52635c;
+  font-size: 13px;
+  line-height: 22px;
+}
+.recovery-form {
+  display: flex;
+  flex-direction: column;
+}
+.recovery-form label {
+  margin-bottom: 5px;
+  font-size: 12px;
+  line-height: 15px;
+}
+.recovery-form input {
+  width: 100%;
+  height: 46px;
+  border: 1px solid #dbd6c9;
+  border-radius: 9px;
+  background: white;
+  padding: 0 13px;
+  color: #14261f;
+  font-size: 12px;
+}
+.recovery-form > input,
+.recovery-form > .login-password {
+  margin-bottom: 12px;
+}
+.recovery-form .login-password input {
+  height: 48px;
+  padding-right: 78px;
+}
+.recovery-form .login-password button {
+  min-height: 40px;
+}
+.recovery-form .login-submit {
+  margin-top: 8px;
+  height: 50px;
+}
+.recovery-form input:focus-visible,
+.recovery-content a:focus-visible,
+.recovery-content button:focus-visible {
+  outline: 2px solid #1f5c46;
+  outline-offset: 3px;
+}
+.recovery-return {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 13px;
+}
+.recovery-content .recovery-action {
+  height: 50px;
+  color: white;
+}
+.recovery-confirmation .recovery-intro {
+  margin-top: 14px;
+  margin-bottom: 47px;
+}
+.recovery-confirmation h2 {
+  font-size: 42px;
+}
+.recovery-reset-title + .recovery-intro {
+  margin-top: 12px;
+}
+@media (max-width: 767px) {
+  .recovery-panel {
+    padding-top: 32px;
+  }
+  .recovery-content h2 {
+    margin-top: 22px;
+    font-size: 29px;
+  }
+  .recovery-content .recovery-reset-title {
+    font-size: 25px;
+  }
+  .recovery-intro {
+    margin-top: 20px;
+    margin-bottom: 29px;
+  }
+  .recovery-reset-title + .recovery-intro {
+    margin-top: 20px;
+  }
+  .recovery-confirmation .recovery-intro {
+    margin-top: 26px;
+  }
+  .recovery-confirmation h2 {
+    font-size: 32px;
+  }
+}

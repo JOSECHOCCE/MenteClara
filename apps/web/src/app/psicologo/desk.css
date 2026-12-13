@@ -1,0 +1,111 @@
+.psy{--rail:clamp(215px,16.2vw,260px);min-height:100dvh;background:#f8f9f5;color:#153f36;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+.psy :is(h1,h2,h3,strong){font:700 28px/1.18 Georgia,serif;letter-spacing:-.02em}
+.psy h1{font-size:clamp(32px,3vw,46px);margin:12px 0}
+.psy h3{font-size:23px;margin-top:18px}
+.psy small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.13em;font-weight:600}
+.psy button,.psy footer b,.psy header span,.psy .topic,.psy .notice,.psy .score{display:flex;align-items:center;gap:12px}
+.psy button{font-weight:600;min-height:44px;justify-content:center;border-radius:12px;transition:background .15s}
+.psy button:disabled{opacity:.55;cursor:not-allowed}
+.psy button:hover:enabled{background:#62917520}
+.psy .primary{background:#20543f;color:white;padding:11px 30px;min-width:fit-content}
+.psy .primary:hover:enabled{background:#103c30}
+.psy aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#153f36;color:white;display:flex;flex-direction:column;padding:28px 14px 16px;overflow:auto;z-index:4;font-size:15px}
+.psy aside header{padding:0 10px 26px;border-bottom:1px solid #ffffff40}
+.psy aside small{margin:10px 0 0;color:#d2e5dd}
+.psy nav small{margin:34px 10px 16px}
+.psy aside button,.psy footer>b{justify-content:start;width:100%;padding:13px 14px;margin:5px 0}
+.psy aside button:hover:enabled{background:#ffffff18}
+.psy aside button[aria-current=true]{background:#ddf0e1;color:#153f36}
+.psy aside img,.psy header img,.psy .notice img{width:20px;height:20px;object-fit:contain}
+.psy footer{margin-top:auto;padding-top:36px}
+.psy footer div{background:#ffffff12;border-radius:16px;padding:18px;margin-bottom:24px;font-size:14px;color:#d2e5dd}
+.psy footer div b{margin-bottom:14px;color:white}
+.psy footer>b{border-top:1px solid #ffffff30;padding:18px 8px 4px}
+.psy footer span,.psy .topic b{flex:none;display:grid;place-items:center;width:36px;height:36px;background-size:contain;color:#153f36}
+.psy main{margin-left:var(--rail);padding:0 clamp(26px,3.1vw,54px) 44px}
+.psy .line{display:flex;align-items:center;gap:20px;justify-content:space-between}
+.psy main>header{height:88px;border-bottom:1px solid #dae5de;margin-bottom:20px}
+.psy main>header+h1,.psy main>small+h1{margin-top:68px}
+.psy main>p,.psy .identity{color:#47665c;font-size:18px}
+.psy .identity h1{color:#153f36}
+.psy .pair{display:grid;grid-template-columns:1fr 1.1fr;gap:24px;margin:38px 0 22px}
+.psy :is(section,.card,.notice,dialog,.mint){border-radius:22px;padding:clamp(20px,2vw,34px)}
+.psy .card,.psy dialog{background:white;border:1px solid #d5e1d9;color:inherit}
+.psy .mint{background:#e2efe2}
+.psy .blue{background:#e6eefb;color:#234a83}
+.psy .center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px}
+.psy .center p,.psy form p,.psy .results p{font-size:15px;color:#48695c}
+.psy .qr{position:relative;width:190px;height:153px;border-radius:20px;background:#ffffffa0;display:grid;place-items:center}
+.psy .qr img{position:absolute;width:106px;height:106px}
+.psy .qr img+img{width:64px;height:64px}
+.psy .entry .primary{width:100%;margin-top:auto}
+.psy .center .primary{max-width:330px}
+.psy form{display:flex;flex-direction:column;gap:20px}
+.psy .digits{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:12px;cursor:text}
+.psy .digits input{position:absolute;inset:0;width:100%;opacity:0;cursor:text}
+.psy .digits span{display:grid;place-items:center;border:1px solid #b9d5c5;background:#f8faf7;border-radius:12px;height:clamp(62px,6vw,88px);font-size:32px;font-weight:700}
+.psy .digits:focus-within span{border-color:#20543f}
+.psy video{max-height:340px;border-radius:14px}
+.psy .tabs{display:flex;border-bottom:1px solid #d5e1d9;margin-top:16px}
+.psy .tabs button{padding:14px 32px;border-radius:0;border-bottom:4px solid transparent}
+.psy .tabs button[aria-current=true]{border-color:#20543f}
+.psy main>section{margin-top:24px}
+.psy .mint.line button{flex:none}
+.psy .mint h2{margin-top:24px;font-size:32px}
+.psy .mint.line img{width:100px;margin-right:4%}
+.psy .results{grid-template-columns:1.35fr 1fr;margin-top:22px}
+.psy .results h2{margin-bottom:18px}
+.psy .results .blue p{color:inherit;margin:15px 0}
+.psy .results .blue>img{width:48px;margin-bottom:24px}
+.psy .score{padding:13px 0;font-size:15px}
+.psy .score img{width:30px;height:30px;object-fit:contain}
+.psy .score meter{margin-left:auto;width:36%;height:20px}
+.psy meter::-webkit-meter-bar{border:0;background:#e8ede9}
+.psy meter::-webkit-meter-optimum-value{background:currentColor;border-radius:20px}
+.psy .score b{margin-left:auto;white-space:nowrap}
+.psy .score meter+b{margin-left:0;min-width:66px;text-align:right}
+.psy .blue .score{background:#ffffffad;border-radius:12px;margin:12px 0;padding:12px;color:#153f36}
+.psy .topic{margin:24px 0}
+.psy .warning,.psy [role=alert]{color:#94351d;background:#fbe6dc;padding:18px;border-radius:16px}
+.psy .warning img{float:left;width:36px;margin:0 18px 40px 0}
+.psy .warning p,.psy dialog p{margin:16px 0}
+.psy dialog{margin:auto;width:min(540px,94vw)}
+.psy dialog::backdrop,.psy .veil{background:#102920a8}
+.psy .mobile,.psy .veil{display:none}
+@media(max-width:1100px){
+.psy .pair.results{grid-template-columns:1fr}
+.psy .digits{gap:5px}
+.psy .pair.entry{gap:12px;grid-template-columns: .9fr 1.1fr}
+.psy .entry>*{min-width:0}
+}
+@media(max-width:900px){
+.psy .mobile{display:flex}
+.psy .veil,.psy .veil:hover:enabled{display:block;position:fixed;inset:0;background:#102920a8;z-index:3;border-radius:0}
+.psy aside{display:none;width:min(300px,87vw)}
+.psy aside.open{display:flex}
+.psy aside .close{position:absolute;top:12px;right:8px;width:44px;padding:0;justify-content:center;font-size:28px}
+.psy main{margin:0;padding:0 20px 32px}
+.psy main>header{height:72px;margin:0 -20px 26px;padding:0 16px;background:#153f36;color:white;gap:14px}
+.psy main>header strong{margin-right:auto;font-size:24px}
+.psy header .mobile:is(button){width:44px;background:#ffffff18;font-size:22px}
+.psy main>header :is(small,span),.psy .code section,.psy .scan form,.psy .identity button,.psy .mint.line img{display:none}
+.psy main>small+h1,.psy h1{margin:16px 0;font-size:30px}
+.psy main>p,.psy .identity{font-size:16px}
+.psy .pair.entry{grid-template-columns:1fr;gap:18px;margin:24px 0 18px}
+.psy .entry button.mint{justify-content:start;font:700 20px Georgia}
+.psy .entry button.mint img{width:20px}
+.psy .digits{gap:6px;margin:0}
+.psy .digits span{height:56px;font-size:24px;border-radius:9px}
+.psy form .primary{margin-top:20px}
+.psy .tabs button{padding:12px;font-size:15px}
+.psy .line:not(header){flex-wrap:wrap;gap:6px}
+.psy .line small{font-size:10px}
+.psy :is(h2,.mint h2){font-size:23px}
+.psy .score{font-size:14px;gap:6px}
+.psy .score img{width:22px;height:22px}
+.psy .score meter{width:22%;min-width:24px}
+.psy .score meter+b{min-width:48px}
+.psy .notice{font-size:14px;align-items:start}
+.psy .primary{width:100%}
+.psy dialog button{width:100%}
+}

@@ -1,0 +1,190 @@
+@font-face {
+  font-family: Fraunces;
+  src: url('/inicio/fraunces-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url('/inicio/inter-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+.home-shell {
+  --home-ink: #173a2c;
+  --home-muted: #687b6e;
+  --home-green: #1f523c;
+  min-height: 100vh;
+  display: flex;
+  background: #f6f3ec;
+  color: var(--home-ink);
+  font-family: Inter, system-ui, sans-serif;
+}
+.home-shell button { font: inherit; cursor: pointer; }
+.home-shell button:focus-visible, .home-shell input:focus-visible + span {
+  outline: 3px solid #4f8666;
+  outline-offset: 3px;
+}
+.home-shell button:disabled { opacity: .55; cursor: not-allowed; }
+.home-shell h1, .home-shell h2, .home-shell p { margin: 0; }
+.home-loading { min-height: 100vh; display: grid; place-content: center; gap: 12px; background: #f6f3ec; color: #173a2c; }
+.home-desktop-sidebar { width: 250px; flex: 0 0 250px; }
+.home-sidebar {
+  position: sticky; top: 0; height: 100vh; min-height: 700px; padding: 31px 16px 26px;
+  display: flex; flex-direction: column; background: #fcfbf8; border-right: 1px solid #e8e8df;
+}
+.home-sidebar-brand { position: relative; padding: 0 12px 30px; border-bottom: 1px solid #e9ebe3; }
+.home-sidebar-brand strong, .home-mobile-brand strong { display: block; color: #173a2c; font: 600 24px Fraunces, Georgia, serif; }
+.home-sidebar-brand span, .home-mobile-brand small { display: block; margin-top: 5px; color: #78877b; font-size: 10px; font-weight: 600; }
+.home-nav-heading { padding: 27px 13px 14px; color: #819084; font-size: 10px; font-weight: 600; }
+.home-nav { display: grid; gap: 6px; }
+.home-nav button {
+  position: relative; min-height: 49px; display: flex; align-items: center; gap: 16px;
+  padding: 0 15px; border: 0; border-radius: 12px; color: #586a5c; background: transparent;
+  text-align: left; font-size: 14px; font-weight: 500; transition: background .2s ease;
+}
+.home-nav button:hover { background: #eef3ed; }
+.home-nav button.is-active { color: #184c37; background: #e0ede0; font-weight: 650; }
+.home-nav button.is-active::before {
+  content: ''; position: absolute; left: 1px; top: 12px; height: 25px; width: 3px;
+  border-radius: 3px; background: #215c40;
+}
+.home-sidebar-help { margin: auto 2px 28px; padding: 18px 15px; border-radius: 16px; background: #e8efe8; }
+.home-eyebrow, .home-sidebar-help > span { color: #688271; font-size: 10px; font-weight: 650; letter-spacing: .025em; }
+.home-sidebar-help h2 { margin-top: 10px; font: 600 16px Fraunces, Georgia, serif; }
+.home-sidebar-help p { margin-top: 9px; color: #5f7164; font-size: 12px; line-height: 1.45; }
+.home-sidebar-help button, .home-sidebar-user button, .home-text-action, .home-section-heading button {
+  border: 0; padding: 0; color: #1d6748; background: transparent; font-size: 12px; font-weight: 650;
+}
+.home-sidebar-help button { margin-top: 11px; }
+.home-sidebar-user { display: flex; align-items: center; gap: 10px; padding: 21px 10px 0; border-top: 1px solid #e9ebe3; }
+.home-sidebar-user > div { min-width: 0; flex: 1; }
+.home-sidebar-user strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.home-sidebar-user div button { margin-top: 3px; color: #809084; font-size: 10px; font-weight: 400; text-align: left; }
+.home-sidebar-user .home-logout { max-width: 54px; font-size: 10px; text-align: right; }
+.home-avatar { width: 38px; height: 38px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #dfeadf; color: #265e43; font-size: 15px; font-weight: 650; }
+.home-main { min-width: 0; flex: 1; padding: 0 44px 28px 40px; }
+.home-topbar { height: 67px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e4e8e0; color: #89978b; font-size: 10px; font-weight: 600; }
+.home-mobile-brand, .home-mobile-avatar, .home-menu-button, .home-drawer-close, .home-drawer-layer { display: none; }
+.home-content { max-width: 1250px; margin: 0 auto; }
+.home-welcome { padding: 24px 0 27px; }
+.home-welcome h1 { font: 600 36px/1.2 Fraunces, Georgia, serif; letter-spacing: -.025em; }
+.home-welcome p { margin-top: 10px; color: #6c7b70; font-size: 14px; }
+.home-hero-grid { display: grid; grid-template-columns: minmax(0, 740fr) minmax(280px, 346fr); gap: 20px; }
+.home-assessment { min-width: 0; min-height: 286px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(215px, 286px); overflow: hidden; border-radius: 22px; background: #f0e8d9; }
+.home-assessment-copy { display: flex; flex-direction: column; align-items: flex-start; padding: 29px 30px 27px; }
+.home-assessment-copy h2, .home-checkin h2 { margin-top: 20px; font: 600 32px/1.2 Fraunces, Georgia, serif; letter-spacing: -.015em; }
+.home-assessment-copy p { max-width: 375px; margin-top: 16px; color: #526b5a; font-size: 13px; line-height: 1.5; }
+.home-primary { min-height: 45px; padding: 0 26px; border: 0; border-radius: 12px; color: #fff; background: #1f523c; font-size: 13px !important; font-weight: 650 !important; transition: background .2s ease, transform .2s ease; }
+.home-primary:hover:not(:disabled) { background: #2c694b; transform: translateY(-2px); }
+.home-assessment-copy .home-primary { margin-top: auto; }
+.home-primary span { margin-left: 8px; }
+.home-carousel { position: relative; min-height: 286px; overflow: hidden; background: #e7dfd2; }
+.home-carousel-image { object-fit: cover; opacity: 0; transition: opacity .45s ease; }
+.home-carousel-image.is-visible { opacity: 1; }
+.home-carousel-controls { position: absolute; left: 12px; bottom: 10px; z-index: 1; display: flex; align-items: center; min-height: 32px; padding: 2px 6px; border-radius: 20px; background: #173a2ce6; }
+.home-carousel-dot { width: 23px; height: 28px; display: grid; place-items: center; border: 0; background: transparent; }
+.home-carousel-dot::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9bb7a4; transition: background .2s ease, transform .2s ease; }
+.home-carousel-dot.is-active::before { background: #fff; transform: scale(1.15); }
+.home-carousel-toggle { width: 35px; min-height: 28px; border: 0; color: #fff; background: transparent; font-size: 13px !important; }
+.home-checkin { min-width: 0; padding: 27px 25px 21px; border-radius: 22px; background: #e4ede3; }
+.home-checkin h2 { margin-top: 20px; font-size: 27px; }
+.home-score-group { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.home-score-group legend { font-size: 13px; font-weight: 600; }
+.home-checkin .home-score-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.home-score-group p { margin: 8px 0 12px; color: #5a7260; font-size: 13px; }
+.home-scores { display: flex; flex-wrap: wrap; gap: 12px; }
+.home-score { position: relative; cursor: pointer; }
+.home-score input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.home-score span { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: #547b60; background: #f7faf5; font-size: 13px; font-weight: 600; transition: background .2s ease, color .2s ease; }
+.home-score:hover span { background: #d1e1d1; }
+.home-score.is-selected span { color: #fff; background: #245b3f; }
+.home-text-action { margin-top: 20px; font-size: 13px !important; }
+.home-small-error { margin-top: 8px !important; color: #8e3b30; font-size: 11px; }
+.home-tools { margin-top: 38px; }
+.home-section-heading { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.home-section-heading h2 { font: 600 25px Fraunces, Georgia, serif; }
+.home-section-heading p { margin-top: 8px; color: #758579; font-size: 13px; }
+.home-tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.home-tool-card { position: relative; min-height: 194px; padding: 21px; display: flex; flex-direction: column; align-items: flex-start; border: 0; border-radius: 22px; color: #183b2c; text-align: left; transition: transform .2s ease, box-shadow .2s ease; }
+.home-tool-card:hover { transform: translateY(-4px); box-shadow: 0 10px 24px #183b2c17; }
+.home-tool-1 { background: #e8f2e8; } .home-tool-2 { background: #f3ebdf; } .home-tool-3 { background: #e8ede3; }
+.home-tool-symbol { width: 55px; height: 55px; display: grid; place-items: center; border-radius: 18px; color: #42775a; background: #ffffffa6; font-size: 25px; }
+.home-tool-category { position: absolute; left: 82px; top: 27px; color: #85948a; font-size: 9px; font-weight: 650; }
+.home-tool-card strong { margin-top: 8px; font: 600 19px Fraunces, Georgia, serif; }
+.home-tool-description { max-width: 260px; margin-top: 8px; color: #687b6e; font-size: 12px; line-height: 1.4; }
+.home-tool-link { margin-top: auto; padding-top: 10px; color: #2a6949; font-size: 11px; font-weight: 650; }
+.home-guide { margin-top: 26px; padding: 25px 26px; min-height: 143px; display: flex; justify-content: space-between; align-items: center; gap: 20px; border-radius: 20px; background: #eef1e9; }
+.home-guide h2 { margin-top: 10px; font: 600 22px Fraunces, Georgia, serif; }
+.home-guide p { margin-top: 11px; color: #647568; font-size: 13px; }
+.home-guide > button { flex: 0 0 auto; min-height: 47px; padding: 0 26px; border: 0; border-radius: 12px; color: #215840; background: #fff; font-size: 12px; font-weight: 650; }
+.home-privacy { margin: 32px 0 0 !important; color: #819086; font-size: 11px; }
+.home-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: #10251bb3; }
+.home-modal { width: min(100%, 540px); max-height: min(90vh, 780px); overflow-y: auto; padding: 25px; border-radius: 20px; background: #fcfbf8; box-shadow: 0 20px 70px #10251b45; }
+.home-modal header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.home-modal h2 { font: 600 25px Fraunces, Georgia, serif; }
+.home-modal > p { margin-top: 14px; color: #526b5a; line-height: 1.5; font-size: 14px; }
+.home-modal-close, .home-drawer-close { width: 42px; height: 42px; border: 0; border-radius: 12px; color: #1d523b; background: #e5f0e5; font-size: 26px !important; line-height: 1; }
+.home-modal form .home-score-group { margin-top: 24px; }
+.home-modal form .home-primary { margin-top: 24px; }
+.home-modal-notice { margin-top: 18px !important; color: #225c40 !important; }
+.home-guide-step { padding-top: 14px; margin-top: 14px; border-top: 1px solid #e4e8e0; }
+.home-guide-step h3 { margin: 0 0 8px; font-size: 15px; }
+.home-guide-step p { margin-top: 6px; color: #526b5a; white-space: pre-wrap; font-size: 13px; line-height: 1.5; }
+.home-crisis { margin-top: 20px; padding: 16px; border-radius: 12px; background: #fff0ec; color: #773b2d; }
+.home-crisis p { margin-top: 8px; font-size: 13px; }
+@media (max-width: 1050px) and (min-width: 761px) {
+  .home-main { padding-inline: 24px; }
+  .home-hero-grid { grid-template-columns: 1fr; }
+  .home-assessment { grid-template-columns: minmax(0, 1fr) 286px; }
+}
+@media (max-width: 760px) {
+  .home-shell { display: block; background: #f7f6f1; }
+  .home-desktop-sidebar { display: none; }
+  .home-main { padding: 0 20px 24px; }
+  .home-topbar { height: 76px; justify-content: flex-start; gap: 12px; border: 0; }
+  .home-menu-button { width: 44px; height: 44px; display: grid; place-items: center; flex: 0 0 auto; border: 0; border-radius: 13px; background: #e5f0e5; }
+  .home-mobile-brand { display: block; }
+  .home-mobile-brand strong { font-size: 23px; }
+  .home-mobile-brand small { margin-top: 0; font-size: 9px; }
+  .home-mobile-avatar { display: grid; margin-left: auto; width: 36px; height: 36px; }
+  .home-breadcrumb, .home-university { display: none; }
+  .home-welcome { padding: 16px 0 22px; }
+  .home-welcome h1 { font-size: 30px; }
+  .home-welcome p { margin-top: 7px; font-size: 13px; }
+  .home-hero-grid { grid-template-columns: 1fr; gap: 20px; }
+  .home-assessment { grid-template-columns: 1fr; }
+  .home-carousel { grid-row: 1; min-height: 150px; }
+  .home-carousel-controls { left: auto; right: 10px; bottom: 7px; }
+  .home-assessment-copy { min-height: 210px; padding: 21px 20px 17px; }
+  .home-assessment-copy h2 { margin-top: 12px; font-size: 25px; }
+  .home-assessment-copy p { margin-top: 12px; font-size: 12px; }
+  .home-assessment-copy .home-primary { margin-top: 21px; min-height: 42px; }
+  .home-checkin { padding: 20px; }
+  .home-checkin h2 { margin-top: 13px; font-size: 22px; }
+  .home-desktop-break { display: none; }
+  .home-score-group { margin-top: 11px; }
+  .home-tools { margin-top: 28px; }
+  .home-section-heading h2 { font-size: 24px; }
+  .home-section-heading button { display: none; }
+  .home-tool-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+  .home-tool-card { min-height: 101px; padding: 17px 18px 14px 74px; border-radius: 17px; }
+  .home-tool-symbol { position: absolute; top: 18px; left: 16px; width: 45px; height: 45px; border-radius: 14px; }
+  .home-tool-category { display: none; }
+  .home-tool-card strong { margin: 0; font-size: 17px; }
+  .home-tool-description { margin-top: 5px; font-size: 11px; }
+  .home-tool-link { padding-top: 8px; }
+  .home-guide { display: block; padding: 20px; }
+  .home-guide h2 { font-size: 20px; }
+  .home-guide p { font-size: 12px; }
+  .home-guide > button { min-height: 38px; margin-top: 12px; padding: 0; background: transparent; }
+  .home-drawer-layer { position: fixed; inset: 0; z-index: 40; display: block; }
+  .home-drawer-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #14261f59; }
+  .home-drawer-layer .home-sidebar { position: absolute; left: 0; top: 0; width: min(290px, 85vw); height: 100%; min-height: 0; overflow-y: auto; box-shadow: 10px 0 35px #10251b20; }
+  .home-drawer-close { position: absolute; display: block; top: -6px; right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-shell *, .home-shell *::before, .home-shell *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

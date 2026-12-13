@@ -1,0 +1,81 @@
+.consent-panel {
+  padding-top: 68px;
+}
+.consent-content {
+  max-width: 460px;
+  margin: 0 auto;
+}
+.consent-brand,
+.consent-version {
+  font-size: 12px;
+  color: #65736b;
+}
+.consent-content h2 {
+  font:
+    38px/1.1 Georgia,
+    serif;
+  margin: 30px 0 0;
+  letter-spacing: -0.03em;
+}
+.consent-intro {
+  margin: 15px 0 25px;
+  font-size: 14px;
+  color: #65736b;
+}
+.consent-option {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 15px;
+  margin-bottom: 12px;
+  background: white;
+  border: 1px solid #ddd6c8;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.consent-option input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  margin: 1px 0 0;
+  accent-color: #1f5c46;
+}
+.consent-option > span,
+.consent-option small {
+  display: block;
+}
+.consent-option strong {
+  font-weight: 600;
+}
+.consent-option small {
+  color: #65736b;
+  margin: 4px 0 7px;
+}
+.consent-option span span {
+  display: block;
+  color: #51635b;
+  line-height: 1.45;
+}
+.consent-revoke {
+  color: #65736b;
+  font-size: 12px;
+  margin: 24px 0;
+}
+.consent-back {
+  display: block;
+  margin: 20px 0;
+  text-align: center;
+  font-size: 12px;
+}
+.consent-saved p {
+  margin: 12px 0;
+  color: #51635b;
+}
+@media (max-width: 767px) {
+  .consent-panel {
+    padding-top: 26px;
+  }
+  .consent-content h2 {
+    font-size: 30px;
+  }
+}

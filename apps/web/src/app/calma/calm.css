@@ -1,0 +1,380 @@
+.home-shell:has(.calm) {
+  background: #fafaf6;
+}
+.calm {
+  --font-fraunces: Fraunces;
+  max-width: 1054px;
+  margin: 40px auto;
+  color: #183f32;
+  font:
+    16px/1.5 Inter,
+    sans-serif;
+}
+.calm h1,
+.calm h2,
+.calm-card strong,
+.calm footer strong,
+.calm blockquote {
+  font:
+    600 clamp(32px, 3.5vw, 48px)/1.18 Fraunces,
+    Georgia,
+    serif;
+}
+.calm small {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.calm .calm-sub {
+  font-size: 19px;
+  margin: 15px 0 44px;
+  color: #556d61;
+}
+.calm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.calm .calm-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  position: relative;
+  min-height: 258px;
+  padding: 30px 36% 30px 30px;
+  border-radius: 27px;
+  background: #dfefe4;
+  color: #215942;
+}
+.calm-card:nth-child(2) {
+  background: #f9ead8;
+  color: #854823;
+}
+.calm-card:nth-child(3),
+.calm-journal aside,
+.calm-journal blockquote {
+  background: #eae6f6;
+  color: #524379;
+}
+.calm-card:nth-child(4) {
+  background: #e3eef8;
+  color: #2c5277;
+}
+.calm-card strong {
+  font-size: clamp(23px, 2vw, 28px);
+  margin: 25px 0 12px;
+}
+.calm-card b {
+  margin-top: auto;
+  padding-top: 22px;
+  font-weight: 600;
+}
+.calm-card:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.calm-orbit,
+.calm-bloom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 158px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: auto;
+}
+.calm-card .calm-orbit,
+.calm-card .calm-bloom {
+  position: absolute;
+  right: 5%;
+  top: 53%;
+  transform: translateY(-50%);
+  width: 30%;
+}
+.calm-orbit {
+  background: radial-gradient(circle, #ffffff80 51%, transparent 52%);
+  border: 1px solid #79543133;
+  outline: 1px solid #79543126;
+  outline-offset: 10px;
+}
+.calm-orbit:after,
+.calm-orbit:before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1px solid #79543133;
+}
+.calm-orbit:after {
+  inset: 0 auto auto 50%;
+  background: currentColor;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 4px #ffffff80;
+}
+.calm-orbit img {
+  width: 62%;
+  height: auto;
+}
+.calm-bloom i,
+.calm-bloom:after {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  background: #36927155;
+  border-radius: 50%;
+}
+.calm-bloom i:nth-child(even) {
+  background: #8fc99280;
+}
+.calm-bloom:after {
+  content: '';
+  width: 30%;
+  height: 30%;
+  background: #f8f8e7;
+  box-shadow: 0 0 0 14px #daf1ca66;
+}
+.calm footer,
+.calm-extremes,
+.calm-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.calm footer {
+  border-top: 1px solid #d4ded6;
+  margin-top: 48px;
+  padding-top: 26px;
+}
+.calm footer strong {
+  font-size: 23px;
+}
+.calm .calm-primary,
+.calm .calm-secondary {
+  border-radius: 15px;
+  padding: 14px 26px;
+  min-height: 54px;
+  font-size: 15px;
+  font-weight: 600;
+  color: white;
+  background: #20543f;
+}
+.calm .calm-secondary {
+  background: white;
+  color: #20543f;
+  border: 1px solid #bed0c3;
+}
+.calm .calm-primary:hover {
+  background: #153a2c;
+}
+.calm .calm-secondary:hover {
+  background: #edf4ed;
+}
+.calm .calm-back {
+  margin-bottom: 32px;
+  font-weight: 500;
+  color: #20543f;
+}
+.calm-rating,
+.calm-support {
+  max-width: 880px;
+  margin: 32px auto;
+  background: white;
+  border: 1px solid #dfe6dd;
+  border-radius: 32px;
+  text-align: center;
+  padding: 40px 8%;
+}
+.calm-rating .calm-orbit,
+.calm-rating .calm-bloom {
+  width: 94px;
+  margin-bottom: 30px;
+}
+.calm-rating h1 {
+  font-size: clamp(28px, 3vw, 39px);
+  margin: 26px 0 16px;
+}
+.calm-rating p,
+.calm-extremes {
+  color: #556d61;
+}
+.calm-levels {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 9px;
+  margin-top: 34px;
+}
+.calm-levels label {
+  position: relative;
+  cursor: pointer;
+}
+.calm-levels input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.calm-levels span {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  aspect-ratio: 1;
+  background: #f2f6ef;
+  border-radius: 18px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.calm-levels input:checked + span {
+  background: #20543f;
+  color: white;
+}
+.calm-extremes {
+  margin: 16px 0 24px;
+  font-size: 14px;
+}
+.calm-buttons {
+  justify-content: center;
+  margin-top: 38px;
+}
+.calm-buttons button {
+  min-width: 220px;
+}
+.calm-journal {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  gap: 4%;
+  margin-top: 35px;
+}
+.calm-journal aside {
+  border-radius: 29px;
+  padding: 70px 35px;
+}
+.calm-journal aside h1 {
+  margin: 64px 0 22px;
+  font-size: 40px;
+}
+.calm-journal form,
+.calm-journal > div,
+.calm-support {
+  display: grid;
+  gap: 22px;
+  text-align: left;
+  align-content: start;
+}
+.calm-journal form {
+  padding: 12px 0;
+}
+.calm-journal label,
+.calm-journal h3 {
+  font-weight: 600;
+  font-size: 20px;
+}
+.calm-journal textarea,
+.calm-journal select {
+  display: block;
+  background: white;
+  border: 1px solid #ccd9d0;
+  border-radius: 16px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 17px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.calm-journal textarea {
+  min-height: 94px;
+  resize: vertical;
+}
+.calm-journal h2 {
+  font-size: 35px;
+}
+.calm-journal blockquote {
+  margin: 0;
+  padding: 26px;
+  font-size: 24px;
+  line-height: 1.4;
+  border-radius: 20px;
+}
+.calm-journal button {
+  justify-self: end;
+}
+.calm-journal p,
+.calm-journal blockquote {
+  overflow-wrap: anywhere;
+}
+.calm > p[role='alert'] {
+  padding: 18px;
+  color: #8a3526;
+}
+@media (max-width: 1060px) {
+  .calm-grid {
+    grid-template-columns: 1fr;
+  }
+  .calm .calm-card {
+    min-height: 225px;
+  }
+  .calm-card .calm-orbit,
+  .calm-card .calm-bloom {
+    max-width: 155px;
+  }
+  .calm-journal {
+    grid-template-columns: 100%;
+    gap: 26px;
+  }
+  .calm-journal aside {
+    padding: 22px;
+  }
+  .calm-journal aside h1 {
+    margin: 5px 0 14px;
+    font-size: 29px;
+  }
+  .calm-journal .calm-orbit {
+    width: 72px;
+    float: right;
+    margin: 10px 10px 14px 25px;
+  }
+  .calm-rating {
+    padding: 32px 5%;
+  }
+}
+@media (max-width: 680px) {
+  .calm {
+    margin-top: 22px;
+  }
+  .calm .calm-card {
+    padding: 24px 37% 24px 20px;
+    font-size: 14px;
+  }
+  .calm-levels {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .calm-levels span {
+    font-size: 17px;
+    border-radius: 12px;
+  }
+  .calm-extremes {
+    font-size: 12px;
+  }
+  .calm-buttons button,
+  .calm footer button {
+    width: 100%;
+    min-width: 0;
+  }
+  .calm-journal label {
+    font-size: 17px;
+  }
+  .calm .calm-sub {
+    margin-bottom: 24px;
+  }
+  .calm-card strong {
+    font-size: 21px;
+  }
+}

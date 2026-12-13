@@ -1,0 +1,83 @@
+.register-panel {
+  padding-top: 68px;
+}
+.register-content {
+  max-width: 416px;
+  margin: 0 auto;
+}
+.register-back {
+  font-size: 12px;
+}
+.register-content h1,
+.register-success h2 {
+  margin: 38px 0 0;
+  font:
+    44px/1.1 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+.register-intro,
+.register-success p {
+  margin: 12px 0 26px;
+  color: #65736b;
+  font-size: 14px;
+}
+.register-form,
+.register-academic > div {
+  display: flex;
+  flex-direction: column;
+}
+.register-form label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.register-form input,
+.register-form select {
+  width: 100%;
+  height: 46px;
+  border: 1px solid #d7d0c4;
+  border-radius: 9px;
+  background: white;
+  color: #14261f;
+  padding: 0 14px;
+}
+.register-form input:focus-visible,
+.register-form select:focus-visible {
+  outline: 2px solid #1f5c46;
+  outline-offset: 2px;
+}
+.register-form > input,
+.register-form > select,
+.register-form > .login-password,
+.register-academic {
+  margin-bottom: 14px;
+}
+.register-form .login-password button {
+  min-height: 38px;
+}
+.register-academic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.register-form select {
+  min-width: 0;
+}
+.register-form .login-submit {
+  margin-top: 4px;
+  height: 50px;
+}
+@media (max-width: 767px) {
+  .register-panel {
+    padding-top: 24px;
+  }
+  .register-content h1,
+  .register-success h2 {
+    margin-top: 32px;
+    font-size: 34px;
+  }
+  .register-academic {
+    grid-template-columns: 1fr;
+  }
+}
