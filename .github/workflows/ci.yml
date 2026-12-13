@@ -81,6 +81,25 @@ jobs:
           pnpm --filter @campusmente/worker exec cf deploy
           pnpm --filter @campusmente/web exec cf deploy
       - name: Check public login and private service binding
+        shell: bash
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 20 https://menteclara.world/login -o /dev/null
-          curl --fail --silent --show-error --retry 3 --max-time 20 https://menteclara.world/api/v1/auth/csrf | jq -e '.csrfToken | length > 0' >/dev/null
+          check_endpoint() {
+            local path="$1" status
+            for delay in 5 10 15 0; do
+              status=$(curl --silent --show-error --max-time 20 --output "$RUNNER_TEMP/probe" \
+                --write-out '%{http_code}' "https://menteclara.world$path") || status=000
+              echo "$path HTTP $status"
+              if [[ "$status" == 200 ]]; then
+                if [[ "$path" == /login ]]; then
+                  grep -q 'Iniciar sesión' "$RUNNER_TEMP/probe" && return 0
+                else
+                  jq -e '.csrfToken | type == "string" and length > 0' "$RUNNER_TEMP/probe" >/dev/null && return 0
+                fi
+              fi
+              if [[ "$delay" == 0 ]]; then return 1; fi
+              sleep "$delay"
+            done
+          }
+          trap 'rm -f "$RUNNER_TEMP/probe"' EXIT
+          check_endpoint /login
+          check_endpoint /api/v1/auth/csrf
